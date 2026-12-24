@@ -1,0 +1,369 @@
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use uuid::Uuid;
+
+use super::migrations::migrate;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub instructions: String,
+    pub default_model: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chat {
+    pub id: String,
+    pub project_id: Option<String>,
+    pub title: String,
+    pub model: String,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    pub id: i64,
+    pub chat_id: String,
+    pub role: String,
+    pub text: String,
+}
+
+pub struct Store {
+    connection: Connection,
+}
+
+fn now_seconds() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn new_id() -> String {
+    Uuid::new_v4().to_string()
+}
+
+fn chat_from_row(row: &Row<'_>) -> rusqlite::Result<Chat> {
+    Ok(Chat {
+        id: row.get("id")?,
+        project_id: row.get("project_id")?,
+        title: row.get("title")?,
+        model: row.get("model")?,
+        pinned: row.get::<_, i64>("pinned")? != 0,
+    })
+}
+
+impl Store {
+    /// Opens (and creates) the database file and brings it to the latest schema.
+    pub fn open(path: &Path) -> rusqlite::Result<Self> {
+        Self::from_connection(Connection::open(path)?)
+    }
+
+    pub fn open_in_memory() -> rusqlite::Result<Self> {
+        Self::from_connection(Connection::open_in_memory()?)
+    }
+
+    fn from_connection(mut connection: Connection) -> rusqlite::Result<Self> {
+        connection.pragma_update(None, "foreign_keys", 1_i64)?;
+        migrate(&mut connection)?;
+        Ok(Self { connection })
+    }
+
+    pub fn create_project(
+        &self,
+        name: &str,
+        instructions: &str,
+        default_model: &str,
+    ) -> rusqlite::Result<Project> {
+        let project = Project {
+            id: new_id(),
+            name: name.to_owned(),
+            instructions: instructions.to_owned(),
+            default_model: default_model.to_owned(),
+        };
+        self.connection.execute(
+            "INSERT INTO projects (id, name, instructions, default_model, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                project.id,
+                project.name,
+                project.instructions,
+                project.default_model,
+                now_seconds()
+            ],
+        )?;
+        Ok(project)
+    }
+
+    pub fn get_project(&self, id: &str) -> rusqlite::Result<Option<Project>> {
+        self.connection
+            .query_row(
+                "SELECT id, name, instructions, default_model FROM projects WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok(Project {
+                        id: row.get(0)?,
+                        name: row.get(1)?,
+                        instructions: row.get(2)?,
+                        default_model: row.get(3)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// Deleting a project keeps its chats; they become standalone chats.
+    pub fn delete_project(&self, id: &str) -> rusqlite::Result<()> {
+        self.connection
+            .execute("DELETE FROM projects WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn create_chat(
+        &self,
+        title: &str,
+        project_id: Option<&str>,
+        model: &str,
+    ) -> rusqlite::Result<Chat> {
+        let chat = Chat {
+            id: new_id(),
+            project_id: project_id.map(str::to_owned),
+            title: title.to_owned(),
+            model: model.to_owned(),
+            pinned: false,
+        };
+        let now = now_seconds();
+        self.connection.execute(
+            "INSERT INTO chats (id, project_id, title, model, pinned, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5)",
+            params![chat.id, chat.project_id, chat.title, chat.model, now],
+        )?;
+        Ok(chat)
+    }
+
+    pub fn get_chat(&self, id: &str) -> rusqlite::Result<Option<Chat>> {
+        self.connection
+            .query_row(
+                "SELECT id, project_id, title, model, pinned FROM chats WHERE id = ?1",
+                [id],
+                chat_from_row,
+            )
+            .optional()
+    }
+
+    pub fn move_chat(&self, id: &str, project_id: Option<&str>) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE chats SET project_id = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, project_id, now_seconds()],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_pinned(&self, id: &str, pinned: bool) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE chats SET pinned = ?2 WHERE id = ?1",
+            params![id, pinned as i64],
+        )?;
+        Ok(())
+    }
+
+    /// Replaces all tags of a chat.
+    pub fn set_tags(&mut self, id: &str, tags: &[&str]) -> rusqlite::Result<()> {
+        let transaction = self.connection.transaction()?;
+        transaction.execute("DELETE FROM chat_tags WHERE chat_id = ?1", [id])?;
+        for tag in tags {
+            transaction.execute(
+                "INSERT OR IGNORE INTO chat_tags (chat_id, tag) VALUES (?1, ?2)",
+                params![id, tag],
+            )?;
+        }
+        transaction.commit()
+    }
+
+    pub fn get_tags(&self, id: &str) -> rusqlite::Result<Vec<String>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT tag FROM chat_tags WHERE chat_id = ?1 ORDER BY tag")?;
+        statement
+            .query_map([id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()
+    }
+
+    /// Deleting a chat deletes its messages and tags.
+    pub fn delete_chat(&self, id: &str) -> rusqlite::Result<()> {
+        self.connection
+            .execute("DELETE FROM chats WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    pub fn add_message(&self, chat_id: &str, role: &str, text: &str) -> rusqlite::Result<Message> {
+        let now = now_seconds();
+        self.connection.execute(
+            "INSERT INTO messages (chat_id, role, text, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![chat_id, role, text, now],
+        )?;
+        self.connection.execute(
+            "UPDATE chats SET updated_at = ?2 WHERE id = ?1",
+            params![chat_id, now],
+        )?;
+        Ok(Message {
+            id: self.connection.last_insert_rowid(),
+            chat_id: chat_id.to_owned(),
+            role: role.to_owned(),
+            text: text.to_owned(),
+        })
+    }
+
+    /// Messages of a chat in the order they were added.
+    pub fn list_messages(&self, chat_id: &str) -> rusqlite::Result<Vec<Message>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, chat_id, role, text FROM messages WHERE chat_id = ?1 ORDER BY id",
+        )?;
+        statement
+            .query_map([chat_id], |row| {
+                Ok(Message {
+                    id: row.get(0)?,
+                    chat_id: row.get(1)?,
+                    role: row.get(2)?,
+                    text: row.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<Message>>>()
+    }
+
+    pub fn count_messages(&self, chat_id: &str) -> rusqlite::Result<i64> {
+        self.connection.query_row(
+            "SELECT COUNT(*) FROM messages WHERE chat_id = ?1",
+            [chat_id],
+            |row| row.get(0),
+        )
+    }
+}
+
+#[cfg(test)]
+#[allow(non_snake_case)]
+mod tests {
+    use super::*;
+
+    // The criterion ID in a test name links it to its acceptance criterion (E02-C1 ...).
+
+    #[test]
+    fn E02_C1_chat_with_and_without_a_project_is_read_back_unchanged() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store
+            .create_project("Infra", "Be careful.", "GPT-5")
+            .unwrap();
+        let standalone = store.create_chat("Quick question", None, "GPT-5").unwrap();
+        let inside = store
+            .create_chat("Server audit", Some(&project.id), "GPT-5")
+            .unwrap();
+
+        assert_eq!(store.get_chat(&standalone.id).unwrap(), Some(standalone));
+        assert_eq!(store.get_chat(&inside.id).unwrap(), Some(inside));
+        assert_eq!(store.get_project(&project.id).unwrap(), Some(project));
+    }
+
+    #[test]
+    fn E02_C2_messages_are_returned_in_the_order_they_were_added() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Order", None, "GPT-5").unwrap();
+        for text in ["one", "two", "three"] {
+            store.add_message(&chat.id, "user", text).unwrap();
+        }
+
+        let texts: Vec<String> = store
+            .list_messages(&chat.id)
+            .unwrap()
+            .into_iter()
+            .map(|message| message.text)
+            .collect();
+        assert_eq!(texts, ["one", "two", "three"]);
+    }
+
+    #[test]
+    fn E02_C3_deleting_a_project_keeps_its_chats_as_standalone_chats() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store.create_project("Writing", "", "").unwrap();
+        let chat = store.create_chat("Outline", Some(&project.id), "").unwrap();
+
+        store.delete_project(&project.id).unwrap();
+
+        let kept = store
+            .get_chat(&chat.id)
+            .unwrap()
+            .expect("chat still exists");
+        assert_eq!(kept.project_id, None);
+        assert_eq!(store.get_project(&project.id).unwrap(), None);
+    }
+
+    #[test]
+    fn E02_C4_deleting_a_chat_deletes_its_messages() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Temp", None, "").unwrap();
+        store.add_message(&chat.id, "user", "hello").unwrap();
+        store.add_message(&chat.id, "assistant", "hi").unwrap();
+
+        store.delete_chat(&chat.id).unwrap();
+
+        assert_eq!(store.get_chat(&chat.id).unwrap(), None);
+        assert_eq!(store.count_messages(&chat.id).unwrap(), 0);
+    }
+
+    #[test]
+    fn E02_C5_pin_and_tag_changes_are_saved_and_read_back() {
+        let mut store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Pinned", None, "").unwrap();
+
+        store.set_pinned(&chat.id, true).unwrap();
+        store
+            .set_tags(&chat.id, &["work", "ideas", "work"])
+            .unwrap();
+
+        assert!(store.get_chat(&chat.id).unwrap().unwrap().pinned);
+        assert_eq!(store.get_tags(&chat.id).unwrap(), ["ideas", "work"]);
+
+        store.set_pinned(&chat.id, false).unwrap();
+        store.set_tags(&chat.id, &[]).unwrap();
+        assert!(!store.get_chat(&chat.id).unwrap().unwrap().pinned);
+        assert!(store.get_tags(&chat.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn E02_C6_migrations_run_on_an_empty_database_and_are_safe_to_run_twice() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("chats.db");
+
+        let first = Store::open(&path).unwrap();
+        let chat = first.create_chat("Survives reopen", None, "").unwrap();
+        drop(first);
+
+        let second = Store::open(&path).unwrap();
+        assert_eq!(second.get_chat(&chat.id).unwrap(), Some(chat));
+    }
+
+    #[test]
+    fn a_chat_can_move_into_and_out_of_a_project() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store.create_project("Research", "", "").unwrap();
+        let chat = store.create_chat("Notes", None, "").unwrap();
+
+        store.move_chat(&chat.id, Some(&project.id)).unwrap();
+        assert_eq!(
+            store.get_chat(&chat.id).unwrap().unwrap().project_id,
+            Some(project.id)
+        );
+
+        store.move_chat(&chat.id, None).unwrap();
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().project_id, None);
+    }
+
+    #[test]
+    fn a_message_with_an_unknown_role_is_rejected() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Roles", None, "").unwrap();
+        assert!(store.add_message(&chat.id, "robot", "beep").is_err());
+    }
+}

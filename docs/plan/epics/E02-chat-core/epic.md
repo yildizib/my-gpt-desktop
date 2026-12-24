@@ -1,7 +1,7 @@
 ---
 id: E02
 title: Chat core
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal
@@ -13,7 +13,7 @@ A working local chat app: chats and projects stored in SQLite, a sidebar that gr
 - Message branching, attachments and PDF reading.
 
 ## Sub-tasks
-- T01 SQLite schema and data access (#)
+- T01 SQLite schema and data access (#5)
 - T02 Sidebar with projects and standalone chats (#)
 - T03 Chat view with streaming markdown (#)
 - T04 First provider with API key (#)

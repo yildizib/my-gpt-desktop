@@ -2,10 +2,10 @@
 id: T01
 epic: E02
 title: SQLite schema and data access
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 5
+branch: feature/5/sqlite-schema
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Store projects, chats and messages locally, with a nullable project on each chat, and leave room for the vault and outbound snapshots that E03 needs.

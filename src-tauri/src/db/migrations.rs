@@ -1,0 +1,49 @@
+use rusqlite::Connection;
+
+/// Forward-only migrations. The position in this list is the schema version.
+/// Add a new entry at the end for every schema change; never edit an old one.
+const MIGRATIONS: &[&str] = &[
+    // 1: projects, chats, messages and tags
+    "CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        instructions TEXT NOT NULL DEFAULT '',
+        default_model TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+    );
+    CREATE TABLE chats (
+        id TEXT PRIMARY KEY,
+        project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX chats_project_id ON chats(project_id);
+    CREATE TABLE messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX messages_chat_id ON messages(chat_id, id);
+    CREATE TABLE chat_tags (
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        tag TEXT NOT NULL,
+        PRIMARY KEY (chat_id, tag)
+    );",
+];
+
+/// Brings the database to the latest schema. Safe to run more than once.
+pub fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
+    let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(sql)?;
+        transaction.pragma_update(None, "user_version", (index + 1) as i64)?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
