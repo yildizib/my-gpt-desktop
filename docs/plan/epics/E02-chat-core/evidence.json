@@ -144,9 +144,9 @@
       "kind": "manual",
       "subtask": "T02",
       "text": "The sidebar is usable with the keyboard (new chat, move between chats).",
-      "result": "RED",
-      "date": "2026-12-25 00:33",
-      "note": "User answered no in the E02 gate; the cause is not yet specified."
+      "result": "GREEN",
+      "date": "2026-12-25 01:27",
+      "note": "Owner confirmed: Cmd+N, Cmd+K, arrow keys work and the double screen is gone (2026-12-25)"
     },
     "E02-C22": {
       "kind": "automatic",

@@ -5,7 +5,7 @@ status: created        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal
-Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fallback, and store every secret in the OS keychain.
+Sign in with OpenAI and Google accounts (OAuth first), keep API keys as the fallback (Claude: API key only), and store every secret in the OS keychain.
 
 ## Out of scope
 - Any provider behavior beyond authenticating (provider interface comes from E02).
@@ -16,10 +16,11 @@ Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fall
 - T02 Auth-method abstraction (`oauth` | `apiKey`) and keychain storage (#11)
 - T03 OpenAI OAuth with a localhost loopback callback (#12)
 - T04 Claude API key provider (#13)
-- T05 Claude OAuth, experimental and off by default if the terms forbid it (#) — not applicable: no-go in ADR 0004
-- T06 Settings screen for the four connections (#)
+- ~~T05 Claude OAuth~~ — dropped on 2026-12-25 with the owner's approval: Anthropic's terms forbid it (ADR 0004). Its criteria E04-C16..C18 were removed with it.
+- T06 Settings screen for the offered connections: OpenAI and Gemini (#)
 - T07 Gemini API key provider (#15)
 - T08 Gemini sign-in with a user-owned Google Cloud client (#17)
+- T09 Claude API key back in the UI, deliberately last (#)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
