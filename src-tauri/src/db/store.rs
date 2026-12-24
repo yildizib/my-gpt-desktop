@@ -222,6 +222,21 @@ impl Store {
         Ok(())
     }
 
+    /// Renames a chat. The title is trimmed and must not be empty; the order of the list is kept.
+    pub fn rename_chat(&self, id: &str, title: &str) -> rusqlite::Result<()> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(rusqlite::Error::InvalidParameterName(
+                "a chat title cannot be empty".to_owned(),
+            ));
+        }
+        self.connection.execute(
+            "UPDATE chats SET title = ?1 WHERE id = ?2",
+            params![title, id],
+        )?;
+        Ok(())
+    }
+
     pub fn set_model(&self, id: &str, model: &str) -> rusqlite::Result<()> {
         self.connection.execute(
             "UPDATE chats SET model = ?1 WHERE id = ?2",
@@ -478,6 +493,19 @@ mod tests {
 
         store.move_chat(&chat.id, None).unwrap();
         assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().project_id, None);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E02_C33_a_chat_can_be_renamed_and_an_empty_title_is_refused() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Old", None, "").unwrap();
+
+        store.rename_chat(&chat.id, "  New name ").unwrap();
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "New name");
+
+        assert!(store.rename_chat(&chat.id, "   ").is_err());
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "New name");
     }
 
     #[test]

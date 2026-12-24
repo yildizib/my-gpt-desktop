@@ -83,3 +83,66 @@ test("E02_C16 scrolling up during an answer stops the following", async ({ page 
 
   expect(Math.abs(after - before)).toBeLessThan(5);
 });
+
+test("E02_C32 the model and project pickers sit under the message box, not in the header", async ({
+  page,
+}) => {
+  await installTauriMock(page, { chats: [chat("c1", "First chat")] });
+  await page.goto("/");
+
+  await expect(page.locator(".composer").getByLabel("Model")).toBeVisible();
+  await expect(page.locator(".composer").getByLabel("Move to project")).toBeVisible();
+  await expect(page.locator(".head").getByLabel("Model")).toHaveCount(0);
+  await expect(page.locator(".head").getByLabel("Move to project")).toHaveCount(0);
+  await expect(page.locator(".head").getByLabel("Delete chat")).toBeVisible();
+});
+
+test("E02_C33 clicking the title renames the chat; Escape cancels; empty is refused", async ({
+  page,
+}) => {
+  await installTauriMock(page, { chats: [chat("c1", "First chat")] });
+  await page.goto("/");
+
+  await page.getByTitle("Rename chat").click();
+  await page.getByLabel("Chat title").fill("Trip plan");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".head h1")).toHaveText("Trip plan");
+  await expect(page.locator(".chat-item.active .title")).toHaveText("Trip plan");
+
+  await page.getByTitle("Rename chat").click();
+  await page.getByLabel("Chat title").fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".head h1")).toHaveText("Trip plan");
+
+  await page.getByTitle("Rename chat").click();
+  await page.getByLabel("Chat title").fill("   ");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".head h1")).toHaveText("Trip plan");
+});
+
+test("E02_C34 the project picker shows five projects, searches the rest and offers No project", async ({
+  page,
+}) => {
+  const names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Research notes"];
+  await installTauriMock(page, { chats: [chat("c1", "First chat")], projectNames: names });
+  await page.goto("/");
+
+  await page.getByLabel("Move to project").click();
+  await expect(page.getByRole("listbox", { name: "Projects" }).getByRole("option")).toHaveCount(6); // No project + 5
+  await expect(page.getByText("2 more, type to search")).toBeVisible();
+
+  await page.getByLabel("Search projects").fill("research");
+  await expect(page.getByRole("listbox", { name: "Projects" }).getByRole("option")).toHaveCount(1);
+  await page
+    .getByRole("listbox", { name: "Projects" })
+    .getByRole("option", { name: "Research notes" })
+    .click();
+  await expect(page.getByLabel("Move to project")).toContainText("Research notes");
+
+  await page.getByLabel("Move to project").click();
+  await page
+    .getByRole("listbox", { name: "Projects" })
+    .getByRole("option", { name: "No project" })
+    .click();
+  await expect(page.getByLabel("Move to project")).toContainText("No project");
+});

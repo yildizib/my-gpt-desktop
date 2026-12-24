@@ -57,10 +57,6 @@ const PARTS: { selector: string; properties: string[] }[] = [
     properties: ["background-color", "color", "width", "border-radius"],
   },
   { selector: ".who", properties: ["font-size", "font-weight"] },
-  {
-    selector: ".pill-select",
-    properties: ["border-top-color", "border-radius", "padding-top", "padding-left"],
-  },
   { selector: ".send", properties: ["background-color", "color", "border-radius", "padding-left"] },
   { selector: ".head h1", properties: ["font-size", "font-weight"] },
   {

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { composerKeyAction } from "./composer-keys";
+import { ModelPicker } from "./ModelPicker";
+import { ProjectPicker } from "./ProjectPicker";
 
 interface ComposerProps {
   modelName: string;
@@ -40,6 +42,8 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
             }}
           />
           <div className="box-row">
+            <ModelPicker />
+            <ProjectPicker />
             <span className="sp" />
             {streaming ? (
               <button type="button" className="send stop" onClick={onStop}>

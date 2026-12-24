@@ -45,6 +45,7 @@ export interface AppState {
   toggleProject(id: string): void;
   togglePinned(id: string): Promise<void>;
   moveChat(id: string, projectId: string | null): Promise<void>;
+  renameChat(id: string, title: string): Promise<void>;
   deleteChat(id: string): Promise<void>;
   setSearch(query: string): Promise<void>;
   loadMessages(chatId: string): Promise<void>;
@@ -211,6 +212,14 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
           if (projectId && !get().expandedProjectIds.includes(projectId)) {
             set({ expandedProjectIds: [...get().expandedProjectIds, projectId] });
           }
+        }),
+
+      renameChat: (id, title) =>
+        run(async () => {
+          const trimmed = title.trim();
+          if (trimmed === "") throw new Error("A chat title cannot be empty.");
+          await api.renameChat(id, trimmed);
+          await refreshChats();
         }),
 
       deleteChat: (id) =>

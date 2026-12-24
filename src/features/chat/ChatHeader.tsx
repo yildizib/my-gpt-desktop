@@ -1,55 +1,57 @@
+import { useState } from "react";
 import { useAppStore } from "../../store/use-app-store";
 
-/** Header of the open chat: title, model and project selectors, and delete, as in the agreed prototype. */
+/** Header of the open chat: the title (click to rename) and the delete button. */
 export function ChatHeader() {
-  const projects = useAppStore((state) => state.projects);
-  const models = useAppStore((state) => state.models);
   const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
-  const moveChat = useAppStore((state) => state.moveChat);
-  const setModel = useAppStore((state) => state.setModel);
+  const renameChat = useAppStore((state) => state.renameChat);
   const deleteChat = useAppStore((state) => state.deleteChat);
+  const [draft, setDraft] = useState<string | null>(null);
 
   if (!chat) return <div className="head" />;
+  const chatId = chat.id;
 
-  // a chat can hold a model the list no longer offers; keep it selectable so it is not silently changed
-  const options = models.some((model) => model.id === chat.model)
-    ? models
-    : [...models, { id: chat.model, name: chat.model }];
+  function finish(save: boolean) {
+    if (save && draft !== null && draft.trim() !== "" && draft.trim() !== chat?.title) {
+      void renameChat(chatId, draft);
+    }
+    setDraft(null);
+  }
 
   return (
     <div className="head">
-      <h1>{chat.title}</h1>
-      <select
-        className="pill-select"
-        aria-label="Model"
-        value={chat.model}
-        onChange={(event) => void setModel(chat.id, event.target.value)}
-      >
-        {options.map((model) => (
-          <option key={model.id} value={model.id}>
-            {model.name}
-          </option>
-        ))}
-      </select>
-      <select
-        className="pill-select"
-        aria-label="Move to project"
-        value={chat.projectId ?? ""}
-        onChange={(event) => void moveChat(chat.id, event.target.value || null)}
-      >
-        <option value="">No project</option>
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
+      {draft === null ? (
+        <h1>
+          <button
+            type="button"
+            className="title-btn"
+            title="Rename chat"
+            onClick={() => setDraft(chat.title)}
+          >
+            {chat.title}
+          </button>
+        </h1>
+      ) : (
+        <input
+          className="title-input"
+          aria-label="Chat title"
+          // biome-ignore lint/a11y/noAutofocus: the field replaces the title the user just clicked
+          autoFocus
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => finish(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") finish(true);
+            if (event.key === "Escape") finish(false);
+          }}
+        />
+      )}
       <button
         type="button"
         className="icon-btn"
         aria-label="Delete chat"
         title="Delete chat"
-        onClick={() => void deleteChat(chat.id)}
+        onClick={() => void deleteChat(chatId)}
       >
         🗑
       </button>

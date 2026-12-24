@@ -16,6 +16,7 @@ export interface MockMessage {
 }
 
 export interface MockOptions {
+  projectNames?: string[];
   chats?: MockChat[];
   messages?: MockMessage[];
   /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
@@ -73,7 +74,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       async invoke(command: string, args: Record<string, unknown>) {
         switch (command) {
           case "list_projects":
-            return [];
+            return (initial.projectNames ?? []).map((name, index) => ({
+              id: `p${index}`,
+              name,
+              instructions: "",
+              defaultModel: "",
+            }));
           case "list_chats":
             return chats;
           case "create_chat": {
@@ -99,6 +105,18 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             messages.push(added);
             return added;
           }
+          case "move_chat":
+            chats = chats.map((item) =>
+              item.id === args.id
+                ? { ...item, projectId: (args.projectId as string | null) ?? null }
+                : item,
+            );
+            return null;
+          case "rename_chat":
+            chats = chats.map((item) =>
+              item.id === args.id ? { ...item, title: String(args.title) } : item,
+            );
+            return null;
           case "set_pinned":
             chats = chats.map((item) =>
               item.id === args.id ? { ...item, pinned: Boolean(args.pinned) } : item,

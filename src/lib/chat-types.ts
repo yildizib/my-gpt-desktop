@@ -64,6 +64,7 @@ export interface ChatApi {
   listChats(): Promise<Chat[]>;
   createChat(title: string, projectId: string | null, model: string): Promise<Chat>;
   moveChat(id: string, projectId: string | null): Promise<void>;
+  renameChat(id: string, title: string): Promise<void>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   searchChatIds(query: string): Promise<string[]>;

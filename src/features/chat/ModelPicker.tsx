@@ -1,0 +1,29 @@
+import { useAppStore } from "../../store/use-app-store";
+
+/** Chooses the model of the open chat. */
+export function ModelPicker() {
+  const models = useAppStore((state) => state.models);
+  const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
+  const setModel = useAppStore((state) => state.setModel);
+  if (!chat) return null;
+
+  // a chat can hold a model the list no longer offers; keep it selectable so it is not silently changed
+  const options = models.some((model) => model.id === chat.model)
+    ? models
+    : [...models, { id: chat.model, name: chat.model }];
+
+  return (
+    <select
+      className="pill-select"
+      aria-label="Model"
+      value={chat.model}
+      onChange={(event) => void setModel(chat.id, event.target.value)}
+    >
+      {options.map((model) => (
+        <option key={model.id} value={model.id}>
+          {model.name}
+        </option>
+      ))}
+    </select>
+  );
+}

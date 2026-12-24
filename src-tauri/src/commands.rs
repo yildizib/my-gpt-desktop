@@ -76,6 +76,11 @@ pub fn move_chat(
 }
 
 #[tauri::command]
+pub fn rename_chat(state: State<'_, AppState>, id: String, title: String) -> Result<(), String> {
+    with_store(&state, |store| store.rename_chat(&id, &title))
+}
+
+#[tauri::command]
 pub fn set_pinned(state: State<'_, AppState>, id: String, pinned: bool) -> Result<(), String> {
     with_store(&state, |store| store.set_pinned(&id, pinned))
 }
