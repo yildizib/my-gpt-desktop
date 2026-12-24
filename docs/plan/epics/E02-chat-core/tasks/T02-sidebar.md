@@ -26,3 +26,6 @@ A left sidebar with New chat, search, Projects (expandable, with their chats), s
 ## Notes
 - State lives in a Zustand store; the data comes from T01.
 - Design: [docs/wireframes/index.html](../../../../wireframes/index.html), see the map in `docs/wireframes/README.md`. The design is frozen.
+
+## Follow-up
+- #18: arrow keys now move focus between sidebar rows (E02-C11 was answered No by the owner; the cause was not named, so this fixes the likeliest gap: Tab does not reach buttons in macOS WKWebView without Full Keyboard Access). The owner still has to re-check C11.

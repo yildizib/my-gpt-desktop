@@ -18,3 +18,16 @@ export function shortcutAction(input: KeyInput): ShortcutAction | null {
       return null;
   }
 }
+
+/**
+ * The index to focus after an arrow key in a list of `count` rows, or null when the key does not
+ * move focus. Moving past either end stays on the first or last row.
+ */
+export function arrowTarget(key: string, current: number, count: number): number | null {
+  if (count === 0) return null;
+  if (key === "ArrowDown") return Math.min(current + 1, count - 1);
+  if (key === "ArrowUp") return Math.max(current - 1, 0);
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}

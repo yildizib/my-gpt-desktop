@@ -1,6 +1,7 @@
 import { forwardRef, useMemo } from "react";
 import type { Chat } from "../../lib/chat-types";
 import { useAppStore } from "../../store/use-app-store";
+import { arrowTarget } from "./shortcuts";
 import { buildSidebarTree } from "./tree";
 
 interface ChatRowProps {
@@ -36,6 +37,18 @@ function ChatRow({ chat, nested, active, onOpen, onTogglePinned }: ChatRowProps)
       </button>
     </div>
   );
+}
+
+/** Arrow keys move focus between the sidebar's rows, so no Tab key (or macOS Full Keyboard Access) is needed. */
+function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
+  const rows = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(".main-btn, .link-btn"),
+  );
+  const current = rows.indexOf(document.activeElement as HTMLButtonElement);
+  const target = arrowTarget(event.key, current, rows.length);
+  if (target === null) return;
+  event.preventDefault();
+  rows[target]?.focus();
 }
 
 export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, searchRef) {
@@ -74,13 +87,22 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
             ref={searchRef}
             value={searchQuery}
             onChange={(event) => void setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowDown") return;
+              const first = event.currentTarget
+                .closest(".side")
+                ?.querySelector<HTMLButtonElement>("nav .main-btn");
+              if (!first) return;
+              event.preventDefault();
+              first.focus();
+            }}
             placeholder="Search chats  ⌘K"
             autoComplete="off"
           />
         </label>
       </div>
 
-      <nav className="scroll">
+      <nav className="scroll" onKeyDown={moveFocus}>
         <div className="group-title">
           Projects
           <span className="sp" />
