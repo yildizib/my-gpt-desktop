@@ -1,7 +1,7 @@
 ---
 id: E03
 title: Chat lifecycle engine
-status: created        # created | in_progress | blocked | completed
+status: in_progress
 issue:
 ---
 ## Goal
@@ -12,7 +12,7 @@ A defined turn lifecycle (input, context, request, stream, tool call, render, pe
 - The `pii-masker` plugin itself (E05), except a minimal test double used to prove the engine.
 
 ## Sub-tasks
-- T01 Hook pipeline: transform, gate and observe kinds, ordering by priority, fail-closed for critical hooks (#)
+- T01 Hook pipeline: transform, gate and observe kinds, ordering by priority, fail-closed for critical hooks (#35)
 - T02 Mask vault: deterministic per-chat tokens, mask and unmask, deep unmask for tool arguments (#)
 - T03 Buffered stream unmasker for masks split across chunks (#)
 - T04 Outbound snapshot and the "what the model received" view (#)

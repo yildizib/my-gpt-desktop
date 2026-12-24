@@ -2,10 +2,10 @@
 id: T01
 epic: E03
 title: Hook pipeline
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 35
+branch: feature/35/hook-pipeline
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Run plugin hooks at each lifecycle stage with transform, gate and observe semantics.
