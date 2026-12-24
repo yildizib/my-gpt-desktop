@@ -46,7 +46,7 @@ export interface ReplyStreamer {
 }
 
 /** Everything the interface needs from local storage. The Tauri implementation lives in tauri-chat-api.ts. */
-export type ProviderId = "openai" | "anthropic";
+export type ProviderId = "openai" | "anthropic" | "google";
 
 export interface OAuthStatus {
   signedIn: boolean;

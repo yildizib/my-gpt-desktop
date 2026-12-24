@@ -2,6 +2,7 @@
 //! specific provider's wire format.
 
 mod claude;
+mod gemini;
 mod openai;
 
 use std::sync::atomic::AtomicBool;
@@ -9,6 +10,7 @@ use std::sync::atomic::AtomicBool;
 use serde::Serialize;
 
 pub use claude::Claude;
+pub use gemini::Gemini;
 pub use openai::{OpenAi, parse_account_models};
 
 /// How a user can authenticate with a provider.
@@ -147,6 +149,8 @@ pub trait Provider {
 pub fn provider_for_model(model: &str) -> &'static dyn Provider {
     if model.starts_with("claude") {
         &Claude
+    } else if model.starts_with("gemini") {
+        &Gemini
     } else {
         &OpenAi
     }
@@ -154,5 +158,9 @@ pub fn provider_for_model(model: &str) -> &'static dyn Provider {
 
 /// The provider with the given id; unknown ids fall back to OpenAI.
 pub fn provider_by_id(id: &str) -> &'static dyn Provider {
-    if id == Claude.id() { &Claude } else { &OpenAi }
+    match id {
+        "anthropic" => &Claude,
+        "google" => &Gemini,
+        _ => &OpenAi,
+    }
 }

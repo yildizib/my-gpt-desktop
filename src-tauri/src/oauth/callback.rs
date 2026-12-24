@@ -69,9 +69,8 @@ fn handle(
 ) -> Option<Result<CallbackResult, OAuthError>> {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let mut buffer = [0_u8; 8192];
-    let length = stream.read(&mut buffer).ok()?;
-    let request = String::from_utf8_lossy(&buffer[..length]);
+    let raw = read_request_head(&mut stream)?;
+    let request = String::from_utf8_lossy(&raw);
     let target = request
         .lines()
         .next()?
@@ -123,6 +122,18 @@ fn handle(
         code,
         client_id: find("client_id"),
     }))
+}
+
+/// Reads until the end of the request headers (a request can arrive in several pieces).
+fn read_request_head(stream: &mut TcpStream) -> Option<Vec<u8>> {
+    const LIMIT: usize = 8192;
+    let mut head = Vec::new();
+    let mut chunk = [0_u8; 1024];
+    while !head.windows(4).any(|window| window == b"\r\n\r\n") && head.len() < LIMIT {
+        let length = stream.read(&mut chunk).ok().filter(|length| *length > 0)?;
+        head.extend_from_slice(&chunk[..length]);
+    }
+    Some(head)
 }
 
 fn respond(stream: &mut TcpStream, status: u16, message: &str) {
