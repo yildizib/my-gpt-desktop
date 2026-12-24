@@ -12,21 +12,22 @@ interface OutboundPanelProps {
   onClose(): void;
 }
 
-/** The sent text of a user message comes from the saved request; other text is masked on the fly. */
+const NO_SAVED_REQUEST =
+  "No saved request for this message (it was sent before requests were saved).";
+
+/** The sent text of a user message is the saved request, never a guess; other text is masked on the fly. */
 async function sentTextOf(message: ChatMessage, entries: VaultEntries): Promise<string> {
-  if (message.role === "user") {
-    try {
-      const saved = await tauriChatApi.outboundSnapshot(message.id);
-      const messages = saved
-        ? (JSON.parse(saved) as { messages: { role: string; content: string }[] }).messages
-        : [];
-      const sent = [...messages].reverse().find((item) => item.role === "user");
-      if (sent) return sent.content;
-    } catch {
-      // fall back to masking the text again
-    }
+  if (message.role !== "user") return maskText(message.text, entries);
+  try {
+    const saved = await tauriChatApi.outboundSnapshot(message.id);
+    if (!saved) return NO_SAVED_REQUEST;
+    const messages = (JSON.parse(saved) as { messages: { role: string; content: string }[] })
+      .messages;
+    const sent = [...messages].reverse().find((item) => item.role === "user");
+    return sent ? sent.content : NO_SAVED_REQUEST;
+  } catch (error) {
+    return `The saved request could not be read: ${error instanceof Error ? error.message : String(error)}`;
   }
-  return maskText(message.text, entries);
 }
 
 /** "What the model saw": the text on screen, the text that was sent and the placeholder table. */

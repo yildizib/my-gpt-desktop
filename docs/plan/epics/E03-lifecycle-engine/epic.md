@@ -17,7 +17,7 @@ A defined turn lifecycle (input, context, request, stream, tool call, render, pe
 - T03 Buffered stream unmasker for masks split across chunks (#37)
 - T04 Outbound snapshot and the "what the model received" view (#38)
 - T05 Tool-call loop: unmask arguments before running, mask results before returning them to the model (#39)
-- T06 Attachment gate for images while a masker is active (#)
+- T06 Attachment gate for images while a masker is active (#40)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 

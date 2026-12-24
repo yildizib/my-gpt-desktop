@@ -2,10 +2,10 @@
 id: T06
 epic: E03
 title: Attachment gate
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 40
+branch: feature/40/attachment-gate
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Handle images while a masker is active, because image content cannot be masked.
@@ -20,3 +20,4 @@ Handle images while a masker is active, because image content cannot be masked.
 
 ## Notes
 Stage `attachment:transform`.
+- E03-C30 is proven at the engine level (the gate returns the warning). The app has no way to attach files yet, so the on-screen warning belongs to the feature that adds attachments; the owner should decide whether to reword C30 or add that task.
