@@ -1,0 +1,120 @@
+{
+  "epic": "E01",
+  "tag": "epic-E01-rc2",
+  "commit": "824bd22",
+  "date": "2026-12-25 00:11",
+  "criteria": {
+    "E01-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "An accepted decision record in `docs/architecture/adr/` names Tauri v2, React, Vite, TypeScript, Zustand, Tailwind with shadcn/ui, and SQLite.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/quick/e01-documents.test.ts.E01 project documents > E01_C1 an accepted decision record names the application stack"
+      ],
+      "test_file": [
+        "tests/quick/e01-documents.test.ts"
+      ]
+    },
+    "E01-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The frontend builds with a single command and the build exits with code 0.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/gate/e01-build.test.ts.E01 build > E01_C2 the frontend builds with one command and exits with code 0"
+      ],
+      "test_file": [
+        "tests/gate/e01-build.test.ts"
+      ]
+    },
+    "E01-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The Rust core compiles with `cargo check` and exits with code 0.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/gate/e01-build.test.ts.E01 build > E01_C3 the Rust core compiles with cargo check and exits with code 0"
+      ],
+      "test_file": [
+        "tests/gate/e01-build.test.ts"
+      ]
+    },
+    "E01-C4": {
+      "kind": "manual",
+      "subtask": "T01",
+      "text": "`tauri dev` opens a window that shows the empty app shell on macOS.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "note": "Answered ok by the user in chat on 2026-12-25 (tauri dev opens the empty shell)"
+    },
+    "E01-C9": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The Tauri bundle configuration lists only macOS targets (`app`, `dmg`) and no mobile or other desktop target is generated.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "my-gpt-desktop.tests::E01_C9_bundle_targets_are_macos_only"
+      ],
+      "test_file": [
+        "src-tauri/src/lib.rs"
+      ]
+    },
+    "E01-C5": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`.devflow/scripts/quick.sh` runs the TypeScript lint, format check and unit tests, plus Rust format check and clippy, and exits with code 0 on the scaffold.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/gate/e01-quality-gates.test.ts.E01 quality gates > E01_C5 quick.sh runs lint, format, tests and clippy and exits with code 0"
+      ],
+      "test_file": [
+        "tests/gate/e01-quality-gates.test.ts"
+      ]
+    },
+    "E01-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`quick.sh` exits non-zero when a deliberate lint error is introduced (the check is not a no-op).",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/gate/e01-quality-gates.test.ts.E01 quality gates > E01_C6 the lint step fails when a deliberate lint error is introduced"
+      ],
+      "test_file": [
+        "tests/gate/e01-quality-gates.test.ts"
+      ]
+    },
+    "E01-C7": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Unit tests of the frontend and the Rust core write JUnit XML to the path set in `JUNIT_GLOB`.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/gate/e01-quality-gates.test.ts.E01 quality gates > E01_C7 frontend and Rust tests write JUnit XML to the configured folder"
+      ],
+      "test_file": [
+        "tests/gate/e01-quality-gates.test.ts"
+      ]
+    },
+    "E01-C8": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`docs/coding-standards.md` has status `draft from ADR` or `agreed` and names the conventions of Rust and TypeScript.",
+      "result": "GREEN",
+      "date": "2026-12-25 00:11",
+      "tests": [
+        "tests/quick/e01-documents.test.ts.E01 project documents > E01_C8 the coding standards are a draft or agreed and cover Rust and TypeScript"
+      ],
+      "test_file": [
+        "tests/quick/e01-documents.test.ts"
+      ]
+    }
+  }
+}

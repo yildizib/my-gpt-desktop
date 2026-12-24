@@ -1,7 +1,7 @@
 ---
 id: E01
 title: Application skeleton and quality gates
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal
