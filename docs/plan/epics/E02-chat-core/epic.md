@@ -14,7 +14,7 @@ A working local chat app: chats and projects stored in SQLite, a sidebar that gr
 
 ## Sub-tasks
 - T01 SQLite schema and data access (#5)
-- T02 Sidebar with projects and standalone chats (#)
+- T02 Sidebar with projects and standalone chats (#6)
 - T03 Chat view with streaming markdown (#)
 - T04 First provider with API key (#)
 - T05 Settings shell, appearance and project settings (#)

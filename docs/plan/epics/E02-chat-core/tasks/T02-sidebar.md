@@ -2,10 +2,10 @@
 id: T02
 epic: E02
 title: Sidebar with projects and standalone chats
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 6
+branch: feature/6/sidebar
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A left sidebar with New chat, search, Projects (expandable, with their chats), standalone Chats and Settings.

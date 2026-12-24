@@ -1,7 +1,28 @@
+mod commands;
 pub mod db;
+
+use std::sync::Mutex;
+
+use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            let directory = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&directory)?;
+            let store = db::Store::open(&directory.join("chats.db"))?;
+            app.manage(commands::AppState(Mutex::new(store)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::list_projects,
+            commands::list_chats,
+            commands::create_chat,
+            commands::move_chat,
+            commands::set_pinned,
+            commands::delete_chat,
+            commands::search_chat_ids,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

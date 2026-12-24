@@ -2,11 +2,13 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
 use uuid::Uuid;
 
 use super::migrations::migrate;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Project {
     pub id: String,
     pub name: String,
@@ -14,7 +16,8 @@ pub struct Project {
     pub default_model: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Chat {
     pub id: String,
     pub project_id: Option<String>,
@@ -98,6 +101,22 @@ impl Store {
         Ok(project)
     }
 
+    pub fn list_projects(&self) -> rusqlite::Result<Vec<Project>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, name, instructions, default_model FROM projects ORDER BY name COLLATE NOCASE",
+        )?;
+        statement
+            .query_map([], |row| {
+                Ok(Project {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    instructions: row.get(2)?,
+                    default_model: row.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<Project>>>()
+    }
+
     pub fn get_project(&self, id: &str) -> rusqlite::Result<Option<Project>> {
         self.connection
             .query_row(
@@ -152,6 +171,32 @@ impl Store {
                 chat_from_row,
             )
             .optional()
+    }
+
+    /// All chats, most recently updated first.
+    pub fn list_chats(&self) -> rusqlite::Result<Vec<Chat>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, project_id, title, model, pinned FROM chats ORDER BY updated_at DESC, rowid DESC",
+        )?;
+        statement
+            .query_map([], chat_from_row)?
+            .collect::<rusqlite::Result<Vec<Chat>>>()
+    }
+
+    /// Ids of chats whose title or any message text contains the query (case-insensitive for ASCII).
+    pub fn search_chat_ids(&self, query: &str) -> rusqlite::Result<Vec<String>> {
+        let escaped = query
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let pattern = format!("%{escaped}%");
+        let mut statement = self.connection.prepare(
+            "SELECT DISTINCT c.id FROM chats c LEFT JOIN messages m ON m.chat_id = c.id
+             WHERE c.title LIKE ?1 ESCAPE '\\' OR m.text LIKE ?1 ESCAPE '\\'",
+        )?;
+        statement
+            .query_map([pattern], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()
     }
 
     pub fn move_chat(&self, id: &str, project_id: Option<&str>) -> rusqlite::Result<()> {
@@ -342,6 +387,32 @@ mod tests {
 
         let second = Store::open(&path).unwrap();
         assert_eq!(second.get_chat(&chat.id).unwrap(), Some(chat));
+    }
+
+    #[test]
+    fn E02_C10_search_finds_chats_by_title_or_message_text() {
+        let store = Store::open_in_memory().unwrap();
+        let by_title = store.create_chat("Release notes", None, "").unwrap();
+        let by_message = store.create_chat("Untitled", None, "").unwrap();
+        let other = store.create_chat("Trip ideas", None, "").unwrap();
+        store
+            .add_message(&by_message.id, "user", "Check the nginx logs")
+            .unwrap();
+        store
+            .add_message(&other.id, "user", "100% sure_thing")
+            .unwrap();
+
+        let found_by_title = store.search_chat_ids("release").unwrap();
+        assert_eq!(found_by_title, std::slice::from_ref(&by_title.id));
+        let found_by_message = store.search_chat_ids("NGINX").unwrap();
+        assert_eq!(found_by_message, std::slice::from_ref(&by_message.id));
+        assert!(store.search_chat_ids("no such text").unwrap().is_empty());
+        // % and _ are literal characters, not wildcards
+        assert_eq!(
+            store.search_chat_ids("100%").unwrap(),
+            std::slice::from_ref(&other.id)
+        );
+        assert!(store.search_chat_ids("5_s").unwrap().is_empty());
     }
 
     #[test]
