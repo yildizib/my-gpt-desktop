@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Chat, ChatApi, Message, Model, Project } from "./chat-types";
+import type { AuthMethod, Chat, ChatApi, Message, Model, Project } from "./chat-types";
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -15,6 +15,7 @@ export const tauriChatApi: ChatApi = {
     invoke<Project>("create_project", { name, instructions, defaultModel }),
   updateProject: ({ id, name, instructions, defaultModel }) =>
     invoke<void>("update_project", { id, name, instructions, defaultModel }),
+  listAuthMethods: () => invoke<AuthMethod[]>("list_auth_methods"),
   listModels: () => invoke<Model[]>("list_models"),
   setChatModel: (id, model) => invoke<void>("set_chat_model", { id, model }),
   hasApiKey: () => invoke<boolean>("has_api_key"),

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{Model, NormalizedEvent, NormalizedRequest, Provider, ProviderError};
+use super::{AuthMethod, Model, NormalizedEvent, NormalizedRequest, Provider, ProviderError};
 
 const ENDPOINT: &str = "https://api.openai.com/v1/chat/completions";
 
@@ -15,6 +15,10 @@ pub struct OpenAi;
 impl Provider for OpenAi {
     fn id(&self) -> &'static str {
         "openai"
+    }
+
+    fn auth_methods(&self) -> Vec<AuthMethod> {
+        vec![AuthMethod::OAuth, AuthMethod::ApiKey]
     }
 
     fn list_models(&self) -> Vec<Model> {
@@ -243,6 +247,17 @@ mod tests {
             json!({ "type": "usage", "input_tokens": 1, "output_tokens": 2 })
         );
         assert_eq!(wire(&NormalizedEvent::Done), json!({ "type": "done" }));
+    }
+
+    #[test]
+    fn E04_C4_the_provider_declares_its_auth_methods_in_a_form_the_ui_can_read() {
+        let methods = OpenAi.auth_methods();
+
+        assert_eq!(methods, [AuthMethod::OAuth, AuthMethod::ApiKey]);
+        assert_eq!(
+            serde_json::to_value(&methods).unwrap(),
+            json!(["oauth", "apiKey"])
+        );
     }
 
     #[test]

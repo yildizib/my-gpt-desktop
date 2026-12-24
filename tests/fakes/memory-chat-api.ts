@@ -48,6 +48,9 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     async updateProject(updated) {
       projects = projects.map((item) => (item.id === updated.id ? updated : item));
     },
+    async listAuthMethods() {
+      return ["oauth", "apiKey"];
+    },
     async listModels() {
       return [
         { id: "gpt-5", name: "GPT-5" },

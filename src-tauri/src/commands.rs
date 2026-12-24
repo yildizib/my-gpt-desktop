@@ -8,7 +8,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::db::{Chat, Message, Project, Store};
-use crate::provider::{Model, NormalizedEvent, OpenAi, Provider};
+use crate::provider::{AuthMethod, Model, NormalizedEvent, OpenAi, Provider};
 use crate::reply;
 use crate::secrets::{SecretStore, api_key_account};
 
@@ -94,6 +94,11 @@ pub fn add_message(
     text: String,
 ) -> Result<Message, String> {
     with_store(&state, |store| store.add_message(&chat_id, &role, &text))
+}
+
+#[tauri::command]
+pub fn list_auth_methods() -> Vec<AuthMethod> {
+    PROVIDER.auth_methods()
 }
 
 #[tauri::command]

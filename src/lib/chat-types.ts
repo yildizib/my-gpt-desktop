@@ -18,6 +18,9 @@ export interface Model {
   name: string;
 }
 
+/** How a user can authenticate with a provider; declared by the provider in the Rust core. */
+export type AuthMethod = "oauth" | "apiKey";
+
 export type MessageRole = "user" | "assistant" | "system";
 
 export interface Message {
@@ -55,6 +58,7 @@ export interface ChatApi {
   addMessage(chatId: string, role: MessageRole, text: string): Promise<Message>;
   createProject(name: string, instructions: string, defaultModel: string): Promise<Project>;
   updateProject(project: Project): Promise<void>;
+  listAuthMethods(): Promise<AuthMethod[]>;
   listModels(): Promise<Model[]>;
   setChatModel(id: string, model: string): Promise<void>;
   hasApiKey(): Promise<boolean>;

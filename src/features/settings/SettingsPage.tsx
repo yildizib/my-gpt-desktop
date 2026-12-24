@@ -1,15 +1,27 @@
+import { useEffect, useState } from "react";
+import type { AuthMethod } from "../../lib/chat-types";
+import { tauriChatApi } from "../../lib/tauri-chat-api";
 import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
 import { AppearanceTab } from "./AppearanceTab";
+import { connectionCards } from "./connections";
 import { SettingsTabs } from "./SettingsTabs";
 
 function ConnectionsTab() {
+  const [methods, setMethods] = useState<AuthMethod[]>([]);
+
+  useEffect(() => {
+    tauriChatApi.listAuthMethods().then(setMethods, () => setMethods([]));
+  }, []);
+
   return (
     <>
       <h2>Connections</h2>
       <p className="sub">API keys are stored in the system keychain, never in the chat database.</p>
       <div className="group-title flush">OpenAI</div>
-      <ApiKeyCard />
+      {connectionCards(methods).map((method) =>
+        method === "apiKey" ? <ApiKeyCard key={method} /> : null,
+      )}
     </>
   );
 }

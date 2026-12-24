@@ -76,7 +76,7 @@ mod tests {
     use crate::db::Store;
 
     #[test]
-    fn E02_C19_a_saved_key_is_read_back_and_can_be_removed() {
+    fn E04_C5_a_saved_secret_is_read_back_and_can_be_removed() {
         let secrets = MemorySecrets::default();
         let account = api_key_account("openai");
 
@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[test]
-    fn E02_C19_the_key_is_not_written_to_the_database() {
+    fn E04_C6_no_secret_is_written_to_the_database() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("chats.db");
         let key = "sk-test-key-that-must-not-leak-9f3a";
@@ -107,7 +107,7 @@ mod tests {
     /// Touches the real keychain, so it only runs on request: `cargo test -- --ignored keychain`.
     #[test]
     #[ignore = "uses the real macOS Keychain"]
-    fn keychain_round_trip() {
+    fn E04_C5_keychain_round_trip() {
         let account = "e02-test-account";
         Keychain.set(account, "secret").unwrap();
         assert_eq!(Keychain.get(account), Ok(Some("secret".to_owned())));

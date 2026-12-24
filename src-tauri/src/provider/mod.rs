@@ -9,6 +9,15 @@ use serde::Serialize;
 
 pub use openai::OpenAi;
 
+/// How a user can authenticate with a provider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AuthMethod {
+    #[serde(rename = "oauth")]
+    OAuth,
+    ApiKey,
+}
+
 /// One model a provider offers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Model {
@@ -92,6 +101,9 @@ impl std::error::Error for ProviderError {}
 
 pub trait Provider {
     fn id(&self) -> &'static str;
+
+    /// The sign-in methods this provider supports, most preferred first.
+    fn auth_methods(&self) -> Vec<AuthMethod>;
 
     fn list_models(&self) -> Vec<Model>;
 

@@ -2,10 +2,10 @@
 id: T02
 epic: E04
 title: Auth methods and keychain storage
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 11
+branch: feature/11/auth-methods
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A provider declares its auth methods and every secret is stored in the OS keychain.

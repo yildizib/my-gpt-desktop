@@ -13,7 +13,7 @@ Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fall
 
 ## Sub-tasks
 - T01 Research: current terms and technical feasibility of OpenAI and Claude OAuth for third-party apps (#10)
-- T02 Auth-method abstraction (`oauth` | `apiKey`) and keychain storage (#)
+- T02 Auth-method abstraction (`oauth` | `apiKey`) and keychain storage (#11)
 - T03 OpenAI OAuth with a localhost loopback callback (#)
 - T04 Claude API key provider (#)
 - T05 Claude OAuth, experimental and off by default if the terms forbid it (#) — not applicable: no-go in ADR 0004

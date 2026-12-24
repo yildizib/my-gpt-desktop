@@ -61,6 +61,9 @@ mod tests {
         fn id(&self) -> &'static str {
             "openai"
         }
+        fn auth_methods(&self) -> Vec<crate::provider::AuthMethod> {
+            Vec::new()
+        }
         fn list_models(&self) -> Vec<Model> {
             Vec::new()
         }
@@ -147,6 +150,36 @@ mod tests {
 
         assert_eq!(result, Err(failure));
         assert_eq!(provider.seen_key.borrow().as_deref(), Some("sk-test"));
+    }
+
+    #[test]
+    fn E04_C7_a_keychain_failure_is_an_error_and_the_request_is_not_sent() {
+        struct BrokenKeychain;
+        impl SecretStore for BrokenKeychain {
+            fn get(&self, _: &str) -> Result<Option<String>, String> {
+                Err("the key could not be read from the keychain".into())
+            }
+            fn set(&self, _: &str, _: &str) -> Result<(), String> {
+                Err("the key could not be saved to the keychain".into())
+            }
+            fn delete(&self, _: &str) -> Result<(), String> {
+                Err("the key could not be removed from the keychain".into())
+            }
+        }
+        let provider = provider(Ok(()));
+
+        let result = stream_reply(
+            &provider,
+            &BrokenKeychain,
+            &empty_request(),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+
+        assert!(
+            matches!(result, Err(ProviderError::Network(message)) if message.contains("keychain"))
+        );
+        assert_eq!(*provider.seen_key.borrow(), None);
     }
 
     #[test]
