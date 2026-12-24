@@ -6,6 +6,7 @@ import { tauriReplyStreamer } from "../lib/tauri-reply-streamer";
 import { tauriVaultStorage } from "../lib/tauri-vault-storage";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { VaultRegistry } from "../lifecycle/mask-vault";
+import { loadRules } from "../lifecycle/masking-rules";
 import { type AppState, createAppStore } from "./app-store";
 
 const MASKING_KEY = "maskingEnabled";
@@ -41,6 +42,7 @@ export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   registry: new VaultRegistry(tauriVaultStorage),
   maskingEnabled: savedMasking(),
   localModel: savedLocalModel,
+  maskingRules: () => loadRules(),
   saveMaskingEnabled: (enabled) => localStorage.setItem(MASKING_KEY, enabled ? "on" : "off"),
 });
 

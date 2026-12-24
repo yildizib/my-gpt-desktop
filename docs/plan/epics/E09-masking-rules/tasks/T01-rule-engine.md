@@ -2,10 +2,10 @@
 id: T01
 epic: E09
 title: Rule engine
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 52
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/52/masking-rule-engine
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A list of masking rules replaces the three fixed patterns of the built-in masker, with the same result by default.
@@ -21,3 +21,5 @@ A list of masking rules replaces the three fixed patterns of the built-in masker
 
 ## Out of scope
 - The Settings screen (T02).
+- Rules run one after the other, in list order, over the text between placeholders. Each rule compiles with the case-insensitive and global flags.
+- A pattern that takes very long to match (for example nested repeats) is not detected; see the epic's out of scope.

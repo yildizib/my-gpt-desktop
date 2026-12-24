@@ -1,6 +1,7 @@
 import { createBasicMasker } from "./basic-masker";
 import { HookPipeline } from "./hook-pipeline";
 import type { MaskVault } from "./mask-vault";
+import type { MaskingRule } from "./masking-rules";
 
 export interface ToolCall {
   id: string;
@@ -32,6 +33,8 @@ export interface ToolLoopOptions {
   maxIterations: number;
   /** Masks tool results again; defaults to the basic masker. */
   pipeline?: HookPipeline;
+  /** The rules of the built-in masker; the defaults when not given. */
+  rules?: readonly MaskingRule[];
 }
 
 /** The loop did not end within the allowed number of model calls. */
@@ -54,7 +57,7 @@ export async function runToolLoop(
   options: ToolLoopOptions,
 ): Promise<{ text: string; messages: LoopMessage[] }> {
   const pipeline = options.pipeline ?? new HookPipeline();
-  pipeline.register(createBasicMasker(options.vault, "tool:after"));
+  pipeline.register(createBasicMasker(options.vault, "tool:after", options.rules));
   const conversation = [...messages];
 
   for (let round = 1; round <= options.maxIterations; round++) {

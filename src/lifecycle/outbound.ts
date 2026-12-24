@@ -3,6 +3,7 @@ import { createBasicMasker } from "./basic-masker";
 import { HookPipeline } from "./hook-pipeline";
 import { addLocalFindings, createKnownValueMasker, type LocalModelMasking } from "./local-masker";
 import type { MaskVault } from "./mask-vault";
+import type { MaskingRule } from "./masking-rules";
 
 export interface OutboundMessage {
   role: string;
@@ -28,10 +29,12 @@ export async function buildOutbound(options: {
   pipeline?: HookPipeline;
   /** A local model that finds more to mask; only used while masking is on. */
   localModel?: LocalModelMasking | null;
+  /** The rules of the built-in masker; the defaults when not given. */
+  rules?: readonly MaskingRule[];
 }): Promise<OutboundMessage[]> {
   const pipeline = options.pipeline ?? new HookPipeline();
   if (options.maskingEnabled) {
-    const basicMasker = createBasicMasker(options.vault);
+    const basicMasker = createBasicMasker(options.vault, "input:transform", options.rules);
     pipeline.register(basicMasker);
     pipeline.register(createKnownValueMasker(options.vault));
     // only the newest user message is new; older ones are covered by the values already in the vault

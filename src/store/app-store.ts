@@ -4,6 +4,7 @@ import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
+import type { MaskingRule } from "../lifecycle/masking-rules";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 
@@ -25,6 +26,8 @@ export interface Lifecycle {
   saveMaskingEnabled?(enabled: boolean): void;
   /** The local model that helps to mask, read on every send; `null` when it is off. */
   localModel?(): LocalModelMasking | null;
+  /** The rules of the built-in masker, read on every send. */
+  maskingRules?(): readonly MaskingRule[];
 }
 
 export type SettingsTab = "connections" | "plugins" | "appearance";
@@ -361,6 +364,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 vault,
                 maskingEnabled: get().maskingEnabled && !local,
                 localModel: local ? null : (lifecycle?.localModel?.() ?? null),
+                rules: lifecycle?.maskingRules?.(),
               });
               building.catch(() => undefined); // a failure after Stop must not become unhandled
               // Stop works while the request is still being prepared (the local model may be slow)
