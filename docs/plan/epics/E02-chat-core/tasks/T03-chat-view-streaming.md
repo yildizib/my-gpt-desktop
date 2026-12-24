@@ -1,0 +1,27 @@
+---
+id: T03
+epic: E02
+title: Chat view with streaming markdown
+status: created        # created | in_progress | blocked | completed
+issue:
+branch:                # feature/<issue-no>/<short-description>
+pr:
+---
+## Goal
+A chat view where the answer appears while it streams, with markdown and code blocks rendering correctly even while incomplete.
+
+## Acceptance criteria
+- E02-C12: Text deltas from a stream are appended to the visible message in order.
+- E02-C13: A code block that is still open (no closing fence yet) renders without breaking the rest of the message.
+- E02-C14: A long chat (1000 messages) renders without mounting all messages at once (list is virtualized).
+- E02-C15: The user can stop a stream; the partial answer is kept and saved.
+- E02-C16 [manual]: Streaming feels smooth and the view stays scrolled to the newest text unless the user scrolls up.
+- E02-C24: An empty chat shows prompt suggestions; choosing one sends it as the first message.
+- E02-C25: Enter sends the message and Shift+Enter inserts a new line.
+
+## Out of scope
+- The unmask transformation of streamed text (E03).
+- Attachments and images.
+
+## Notes
+- Candidate libraries: streamdown or react-markdown with shiki, and virtua; confirm in the ADR from E01.

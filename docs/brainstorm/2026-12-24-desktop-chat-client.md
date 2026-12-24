@@ -1,7 +1,7 @@
 ---
 title: Lightweight desktop chat client (Tauri v2) with OAuth, plugins and a maskable chat lifecycle
-status: open           # open | planned | dropped
-epics:                 # filled when planned, e.g. E05, E06
+status: planned        # open | planned | dropped
+epics: E01, E02, E03, E04, E05, E06
 ---
 ## Question
 Build a lightweight Tauri v2 desktop app where the user talks to ChatGPT and Claude through their own accounts (OAuth first, API key as fallback). The core is a plain chat app, like the ChatGPT app. Everything beyond chat (SSH, MCP, security tooling) comes from TypeScript plugins. A key requirement is a well-defined chat lifecycle, so that a security plugin can mask sensitive data before it leaves the machine and restore the real values when the answer comes back.
@@ -121,4 +121,14 @@ Rough cut into work (not yet epics; nothing is implemented from this draft):
   - sub-task: `audit-log` plugin
 
 ## Outcome
-Not decided yet. Status stays `open` until the open questions above are answered; then it is planned as epics, or dropped with a reason.
+Planned as epics E01 to E06 in `docs/plan/epics/` (E01 and E02 with sub-tasks and criteria; E03 to E06 at epic level until their turn).
+
+Answers to the open questions, as agreed on 2026-12-24:
+- Repo provider: GitHub. Project risk level: high. Maximum epic duration: 2 weeks.
+- Message branching: not in v1.
+- Plugin distribution: install from a folder only in v1.
+- Database encryption (SQLCipher): optional setting, off by default.
+- App and SDK package names: decided later, not blocking.
+- OAuth terms: researched as the first sub-task of E04 (T01); its result may change Claude OAuth (T05).
+
+A clickable UI prototype for the main screens is in `docs/wireframes/index.html`.
