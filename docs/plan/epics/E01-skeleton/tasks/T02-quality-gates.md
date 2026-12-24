@@ -2,10 +2,10 @@
 id: T02
 epic: E01
 title: Quality gates and coding standards
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 3
+branch: feature/3/quality-gates
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Fill `.devflow/qa.conf` from the scaffold's real tools, and write `docs/coding-standards.md` from the ADR (draft), so `quick.sh` gives a trustworthy result.
