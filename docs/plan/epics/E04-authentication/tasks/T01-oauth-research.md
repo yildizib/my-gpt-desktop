@@ -2,10 +2,10 @@
 id: T01
 epic: E04
 title: OAuth terms and feasibility research
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 10
+branch: feature/10/oauth-research
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Establish, with sources, whether OpenAI and Claude OAuth sign-in may be used by a third-party desktop app, and how.
@@ -20,3 +20,6 @@ Establish, with sources, whether OpenAI and Claude OAuth sign-in may be used by 
 
 ## Notes
 Anthropic may restrict subscription sign-in outside its own tools. The result decides T05.
+
+## Result
+See docs/architecture/adr/0004-oauth-feasibility.md. OpenAI: go. Claude: no-go.

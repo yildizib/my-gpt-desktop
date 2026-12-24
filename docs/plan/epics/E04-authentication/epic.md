@@ -12,11 +12,11 @@ Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fall
 - Any platform other than macOS (the app is macOS only).
 
 ## Sub-tasks
-- T01 Research: current terms and technical feasibility of OpenAI and Claude OAuth for third-party apps (#)
+- T01 Research: current terms and technical feasibility of OpenAI and Claude OAuth for third-party apps (#10)
 - T02 Auth-method abstraction (`oauth` | `apiKey`) and keychain storage (#)
 - T03 OpenAI OAuth with a localhost loopback callback (#)
 - T04 Claude API key provider (#)
-- T05 Claude OAuth, experimental and off by default if the terms forbid it (#)
+- T05 Claude OAuth, experimental and off by default if the terms forbid it (#) — not applicable: no-go in ADR 0004
 - T06 Settings screen for the four connections (#)
 
 Sub-task files with acceptance criteria are in `tasks/`.
