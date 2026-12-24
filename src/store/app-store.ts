@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
+import { isModelEnabled } from "../lib/enabled-providers";
 
 export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
@@ -80,6 +81,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       setMessages(chatId, replacement ? [...others, replacement] : others);
     }
 
+    const onlyEnabled = (model: Model) => isModelEnabled(model.id);
+
     type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
     const settle = <T>(promise: Promise<T>): Promise<Settled<T>> =>
       promise.then(
@@ -130,7 +133,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
             settle(api.listModels()),
             loadConnections(),
           ]);
-          const models = modelResult.ok ? modelResult.value : [];
+          const models = modelResult.ok ? modelResult.value.filter(onlyEnabled) : [];
           set({
             projects,
             chats,
@@ -150,7 +153,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       refreshModels: () =>
         run(async () => {
-          const [models, connections] = await Promise.all([api.listModels(), loadConnections()]);
+          const [allModels, connections] = await Promise.all([api.listModels(), loadConnections()]);
+          const models = allModels.filter(onlyEnabled);
           set({ models, connections });
           const active = get().chats.find((chat) => chat.id === get().activeChatId);
           const first = models[0];

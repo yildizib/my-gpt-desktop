@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { AuthMethod, ProviderId } from "../../lib/chat-types";
+import { enabledProviders, type ProviderKey } from "../../lib/enabled-providers";
 import { tauriChatApi } from "../../lib/tauri-chat-api";
 import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
@@ -11,6 +12,7 @@ import { SettingsTabs } from "./SettingsTabs";
 
 const PROVIDERS: {
   id: ProviderId;
+  key: ProviderKey;
   name: string;
   title: string;
   placeholder: string;
@@ -18,6 +20,7 @@ const PROVIDERS: {
 }[] = [
   {
     id: "openai",
+    key: "openai",
     name: "OpenAI",
     title: "OpenAI API key",
     placeholder: "sk-…",
@@ -25,6 +28,7 @@ const PROVIDERS: {
   },
   {
     id: "google",
+    key: "gemini",
     name: "Gemini",
     title: "Gemini API key",
     placeholder: "AIza…",
@@ -32,6 +36,7 @@ const PROVIDERS: {
   },
   {
     id: "anthropic",
+    key: "claude",
     name: "Claude",
     title: "Claude API key",
     placeholder: "sk-ant-…",
@@ -75,7 +80,7 @@ function ConnectionsTab() {
     <>
       <h2>Connections</h2>
       <p className="sub">API keys are stored in the system keychain, never in the chat database.</p>
-      {PROVIDERS.map((provider) => (
+      {PROVIDERS.filter((provider) => enabledProviders().includes(provider.key)).map((provider) => (
         <ProviderConnections key={provider.id} provider={provider} />
       ))}
     </>

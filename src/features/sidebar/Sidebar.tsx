@@ -1,5 +1,6 @@
 import { forwardRef, useMemo } from "react";
 import type { Chat } from "../../lib/chat-types";
+import { enabledProviders } from "../../lib/enabled-providers";
 import { useAppStore } from "../../store/use-app-store";
 import { arrowTarget } from "./shortcuts";
 import { buildSidebarTree } from "./tree";
@@ -185,12 +186,14 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
           ⚙ Settings
         </button>
         <div className="conn">
-          {CONNECTION_LABELS.map(([key, label]) => (
-            <span key={key} data-testid={`conn-${key}`} data-on={connections[key]}>
-              <i className={connections[key] ? "dot on" : "dot"} />
-              {label}
-            </span>
-          ))}
+          {CONNECTION_LABELS.filter(([key]) => enabledProviders().includes(key)).map(
+            ([key, label]) => (
+              <span key={key} data-testid={`conn-${key}`} data-on={connections[key]}>
+                <i className={connections[key] ? "dot on" : "dot"} />
+                {label}
+              </span>
+            ),
+          )}
         </div>
       </div>
     </aside>

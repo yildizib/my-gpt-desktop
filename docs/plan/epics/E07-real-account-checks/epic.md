@@ -12,6 +12,7 @@ Check the provider connections that could not be tried with a real account while
 
 ## Sub-tasks
 - T01 Real-account checks for Gemini and Claude (#28)
+- T02 Hide Gemini and Claude until they are checked (#32)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
