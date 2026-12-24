@@ -14,7 +14,7 @@ A defined turn lifecycle (input, context, request, stream, tool call, render, pe
 ## Sub-tasks
 - T01 Hook pipeline: transform, gate and observe kinds, ordering by priority, fail-closed for critical hooks (#35)
 - T02 Mask vault: deterministic per-chat tokens, mask and unmask, deep unmask for tool arguments (#36)
-- T03 Buffered stream unmasker for masks split across chunks (#)
+- T03 Buffered stream unmasker for masks split across chunks (#37)
 - T04 Outbound snapshot and the "what the model received" view (#)
 - T05 Tool-call loop: unmask arguments before running, mask results before returning them to the model (#)
 - T06 Attachment gate for images while a masker is active (#)

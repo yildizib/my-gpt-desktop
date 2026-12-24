@@ -2,10 +2,10 @@
 id: T03
 epic: E03
 title: Buffered stream unmasker
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 37
+branch: feature/37/stream-unmasker
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Restore placeholders in a streamed answer even when a placeholder is split across chunks.
@@ -22,3 +22,4 @@ Restore placeholders in a streamed answer even when a placeholder is split acros
 
 ## Notes
 Example split: `<EMA` + `IL_1>`. The prototype shows the end result only.
+- The property test uses a seeded random generator (300 rounds) instead of a property-testing library, so no new dependency is needed.
