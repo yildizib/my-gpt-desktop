@@ -29,6 +29,8 @@ pub fn run() {
             commands::search_chat_ids,
             commands::list_messages,
             commands::add_message,
+            commands::create_project,
+            commands::update_project,
             commands::list_models,
             commands::set_chat_model,
             commands::has_api_key,

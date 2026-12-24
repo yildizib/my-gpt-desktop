@@ -45,9 +45,16 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
-  const { newChat, openChat, openSettings, toggleProject, togglePinned, setSearch } = useAppStore(
-    (state) => state,
-  );
+  const {
+    newChat,
+    openChat,
+    openSettings,
+    openProject,
+    createProject,
+    toggleProject,
+    togglePinned,
+    setSearch,
+  } = useAppStore((state) => state);
 
   const tree = useMemo(
     () => buildSidebarTree(projects, chats, matchingChatIds ? new Set(matchingChatIds) : null),
@@ -74,7 +81,19 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
       </div>
 
       <nav className="scroll">
-        <div className="group-title">Projects</div>
+        <div className="group-title">
+          Projects
+          <span className="sp" />
+          <button
+            type="button"
+            className="plus-btn"
+            aria-label="New project"
+            title="New project"
+            onClick={() => void createProject()}
+          >
+            ＋
+          </button>
+        </div>
         {tree.projects.map(({ project, chats: projectChats }) => {
           const open = searching || expandedProjectIds.includes(project.id);
           return (
@@ -89,6 +108,15 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
                   <span className="caret">▶</span>
                   <span>{project.name}</span>
                   <span className="count">{projectChats.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-only"
+                  aria-label={`Project settings: ${project.name}`}
+                  title="Project settings"
+                  onClick={() => openProject(project.id)}
+                >
+                  ⚙
                 </button>
               </div>
               {open &&

@@ -3,13 +3,18 @@ import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "
 
 export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
+const NEW_PROJECT_NAME = "New project";
+
+export type SettingsTab = "connections" | "plugins" | "appearance";
 
 export interface AppState {
   projects: Project[];
   chats: Chat[];
   models: Model[];
   activeChatId: string | null;
-  view: "chat" | "settings";
+  view: "chat" | "settings" | "project";
+  settingsTab: SettingsTab;
+  activeProjectId: string | null;
   expandedProjectIds: string[];
   searchQuery: string;
   /** Chats matching the current search, or null when no search is active. */
@@ -22,6 +27,10 @@ export interface AppState {
   newChat(): Promise<void>;
   openChat(id: string): void;
   openSettings(): void;
+  setSettingsTab(tab: SettingsTab): void;
+  openProject(id: string): void;
+  createProject(): Promise<void>;
+  saveProject(project: Project): Promise<void>;
   setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
   togglePinned(id: string): Promise<void>;
@@ -70,6 +79,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       models: [],
       activeChatId: null,
       view: "chat",
+      settingsTab: "connections",
+      activeProjectId: null,
       expandedProjectIds: [],
       searchQuery: "",
       matchingChatIds: null,
@@ -107,6 +118,29 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       openChat: (id) => set({ activeChatId: id, view: "chat" }),
 
       openSettings: () => set({ view: "settings" }),
+
+      setSettingsTab: (tab) => set({ settingsTab: tab }),
+
+      openProject: (id) => set({ view: "project", activeProjectId: id }),
+
+      createProject: () =>
+        run(async () => {
+          const project = await api.createProject(NEW_PROJECT_NAME, "", DEFAULT_MODEL);
+          set({
+            projects: [...get().projects, project],
+            expandedProjectIds: [...get().expandedProjectIds, project.id],
+            view: "project",
+            activeProjectId: project.id,
+          });
+        }),
+
+      saveProject: (project) =>
+        run(async () => {
+          await api.updateProject(project);
+          set({
+            projects: get().projects.map((item) => (item.id === project.id ? project : item)),
+          });
+        }),
 
       setModel: (chatId, model) =>
         run(async () => {

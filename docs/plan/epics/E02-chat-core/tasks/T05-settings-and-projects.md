@@ -2,10 +2,10 @@
 id: T05
 epic: E02
 title: Settings shell, appearance and project settings
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 9
+branch: feature/9/settings-and-projects
+pr: local (fast-forward into develop)
 ---
 ## Goal
 The Settings area with its tabs (empty placeholders for Connections and Plugins that later epics fill), the light and dark theme, and the project settings screen.

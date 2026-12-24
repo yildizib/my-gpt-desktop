@@ -2,7 +2,7 @@ import type { Chat, ChatApi, Message, Project, ReplyStreamer } from "../../src/l
 
 /** In-memory ChatApi for tests. Newest chat first, like the real list. */
 export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[] } = {}) {
-  const projects = [...(seed.projects ?? [])];
+  let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
   const searchable = new Map<string, string>();
@@ -39,6 +39,14 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
             (searchable.get(chat.id) ?? "").toLowerCase().includes(needle),
         )
         .map((chat) => chat.id);
+    },
+    async createProject(name, instructions, defaultModel) {
+      const created: Project = { id: `project-${nextId++}`, name, instructions, defaultModel };
+      projects = [...projects, created];
+      return created;
+    },
+    async updateProject(updated) {
+      projects = projects.map((item) => (item.id === updated.id ? updated : item));
     },
     async listModels() {
       return [

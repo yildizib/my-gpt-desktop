@@ -53,6 +53,8 @@ export interface ChatApi {
   searchChatIds(query: string): Promise<string[]>;
   listMessages(chatId: string): Promise<Message[]>;
   addMessage(chatId: string, role: MessageRole, text: string): Promise<Message>;
+  createProject(name: string, instructions: string, defaultModel: string): Promise<Project>;
+  updateProject(project: Project): Promise<void>;
   listModels(): Promise<Model[]>;
   setChatModel(id: string, model: string): Promise<void>;
   hasApiKey(): Promise<boolean>;

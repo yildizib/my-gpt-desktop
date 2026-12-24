@@ -34,3 +34,8 @@ export function buildSidebarTree(
     standaloneChats: pinnedFirst(visible.filter((chat) => chat.projectId === null)),
   };
 }
+
+/** The chats of one project, pinned first, for the project screen. */
+export function chatsInProject(chats: Chat[], projectId: string): Chat[] {
+  return pinnedFirst(chats.filter((chat) => chat.projectId === projectId));
+}

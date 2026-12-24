@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
+import { ProjectPage } from "./features/projects/ProjectPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { shortcutAction } from "./features/sidebar/shortcuts";
@@ -36,6 +37,8 @@ export default function App() {
         )}
         {view === "settings" ? (
           <SettingsPage />
+        ) : view === "project" ? (
+          <ProjectPage />
         ) : (
           <>
             <ChatHeader />

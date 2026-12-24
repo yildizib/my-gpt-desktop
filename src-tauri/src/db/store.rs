@@ -102,6 +102,20 @@ impl Store {
         Ok(project)
     }
 
+    pub fn update_project(
+        &self,
+        id: &str,
+        name: &str,
+        instructions: &str,
+        default_model: &str,
+    ) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE projects SET name = ?1, instructions = ?2, default_model = ?3 WHERE id = ?4",
+            params![name, instructions, default_model, id],
+        )?;
+        Ok(())
+    }
+
     pub fn list_projects(&self) -> rusqlite::Result<Vec<Project>> {
         let mut statement = self.connection.prepare(
             "SELECT id, name, instructions, default_model FROM projects ORDER BY name COLLATE NOCASE",
@@ -422,6 +436,22 @@ mod tests {
             std::slice::from_ref(&other.id)
         );
         assert!(store.search_chat_ids("5_s").unwrap().is_empty());
+    }
+
+    #[test]
+    fn E02_C29_project_settings_are_saved_and_read_back_unchanged() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store.create_project("Infra", "", "gpt-5").unwrap();
+        let instructions = "Answer briefly.\nUse \"quotes\" and ünïcode 日本語.";
+
+        store
+            .update_project(&project.id, "Infra ops", instructions, "gpt-4.1")
+            .unwrap();
+
+        let saved = store.get_project(&project.id).unwrap().unwrap();
+        assert_eq!(saved.name, "Infra ops");
+        assert_eq!(saved.instructions, instructions);
+        assert_eq!(saved.default_model, "gpt-4.1");
     }
 
     #[test]

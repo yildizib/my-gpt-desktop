@@ -174,3 +174,28 @@ pub fn cancel_stream(streams: State<'_, Streams>, stream_id: String) {
         cancel.store(true, Ordering::Relaxed);
     }
 }
+
+#[tauri::command]
+pub fn create_project(
+    state: State<'_, AppState>,
+    name: String,
+    instructions: String,
+    default_model: String,
+) -> Result<Project, String> {
+    with_store(&state, |store| {
+        store.create_project(&name, &instructions, &default_model)
+    })
+}
+
+#[tauri::command]
+pub fn update_project(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    instructions: String,
+    default_model: String,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        store.update_project(&id, &name, &instructions, &default_model)
+    })
+}
