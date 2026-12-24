@@ -30,7 +30,8 @@ export function providerOfModel(modelId: string): ProviderKey {
 }
 
 export function isModelEnabled(modelId: string, enabled: ProviderKey[] = enabledProviders()) {
-  return enabled.includes(providerOfModel(modelId));
+  // a local model belongs to no cloud provider, so a provider switch cannot hide it
+  return modelId.startsWith("ollama:") || enabled.includes(providerOfModel(modelId));
 }
 
 function defaultStorage(): ProviderStorage | null {

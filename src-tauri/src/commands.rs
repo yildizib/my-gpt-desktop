@@ -10,11 +10,12 @@ use tauri::ipc::Channel;
 use crate::db::{Chat, Message, Project, Store};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
+use crate::ollama;
 use crate::provider::{
     AuthMethod, Claude, Gemini, Model, NormalizedEvent, OpenAi, Provider, RequestMessage,
     parse_account_models, provider_by_id, provider_for_model,
 };
-use crate::reply;
+use crate::reply::{self, LocalTarget};
 use crate::secrets::{SecretStore, api_key_account};
 
 pub struct AppState(pub Mutex<Store>);
@@ -382,6 +383,8 @@ pub struct Outbound {
 }
 
 /// Streams the answer to the chat's saved messages. Events go to `on_event`; the key stays here.
+// Tauri passes each argument of a command separately, so the count follows the call from the web view.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn stream_reply(
     state: State<'_, AppState>,
@@ -390,6 +393,7 @@ pub async fn stream_reply(
     chat_id: String,
     stream_id: String,
     outbound: Option<Outbound>,
+    local: Option<LocalTarget>,
     on_event: Channel<NormalizedEvent>,
 ) -> Result<(), String> {
     let request = with_store(&state, |store| {
@@ -412,6 +416,13 @@ pub async fn stream_reply(
     let secrets = Arc::clone(&secrets.0);
 
     let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let mut send = |event| {
+            let _ = on_event.send(event);
+        };
+        // a local chat never touches an account, a key or a cloud provider
+        if ollama::is_local_model(&request.model) {
+            return reply::stream_local(local.as_ref(), &request, &cancel, &mut send);
+        }
         reply::stream_reply(
             provider_for_model(&request.model),
             secrets.as_ref(),
@@ -419,9 +430,7 @@ pub async fn stream_reply(
             unix_now(),
             &request,
             &cancel,
-            &mut |event| {
-                let _ = on_event.send(event);
-            },
+            &mut send,
         )
     })
     .await;

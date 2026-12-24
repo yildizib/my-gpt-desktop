@@ -2,12 +2,20 @@
 //! slow server is a normal state that comes back as a value, never as a crash. Prompts and answers
 //! are never logged.
 
+use std::io::BufRead;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::{Host, Url};
+
+use crate::provider::{NormalizedEvent, ProviderError, RequestMessage};
+
+/// A chat whose model id starts with this prefix is a local-only chat: it is answered by Ollama and
+/// never reaches a cloud provider.
+pub const MODEL_PREFIX: &str = "ollama:";
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 const ASK_TIMEOUT: Duration = Duration::from_secs(120);
@@ -26,6 +34,11 @@ pub struct OllamaStatus {
 pub struct OllamaAnswer {
     pub text: Option<String>,
     pub error: Option<String>,
+}
+
+/// Whether a model id names a local model (see `MODEL_PREFIX`).
+pub fn is_local_model(model: &str) -> bool {
+    model.starts_with(MODEL_PREFIX)
 }
 
 /// Accepts the address of the server. Only a loopback address is allowed unless the user confirmed
@@ -176,6 +189,77 @@ fn ask_with(
         },
         None => failed("Ollama sent an answer that could not be read.".to_owned()),
     }
+}
+
+/// The text of one line of a streamed Ollama chat answer, and whether it is the last line.
+pub fn parse_chat_line(line: &str) -> Option<(String, bool)> {
+    let value: Value = serde_json::from_str(line.trim()).ok()?;
+    let text = value
+        .pointer("/message/content")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    Some((
+        text,
+        value.get("done").and_then(Value::as_bool) == Some(true),
+    ))
+}
+
+/// Streams the answer of a local model for a whole conversation, calling `on_event` with the text as
+/// it arrives and `Done` at the end. Stops without `Done` once `cancel` is set.
+pub fn stream_chat(
+    address: &str,
+    allow_remote: bool,
+    model: &str,
+    messages: &[RequestMessage],
+    cancel: &AtomicBool,
+    on_event: &mut dyn FnMut(NormalizedEvent),
+) -> Result<(), ProviderError> {
+    let base = validate_base_url(address, allow_remote).map_err(ProviderError::Network)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_connect(Some(STATUS_TIMEOUT))
+        .timeout_recv_response(Some(ASK_TIMEOUT))
+        .build()
+        .into();
+    let wire: Vec<Value> = messages
+        .iter()
+        .map(|message| json!({ "role": message.role, "content": message.content }))
+        .collect();
+    let mut response = agent
+        .post(format!("{base}/api/chat"))
+        .send_json(json!({ "model": model, "messages": wire, "stream": true }))
+        .map_err(|error| ProviderError::Network(describe(&error)))?;
+    if !response.status().is_success() {
+        return Err(ProviderError::Network(
+            "Ollama answered with an error; is the model installed?".to_owned(),
+        ));
+    }
+    let mut lines = std::io::BufReader::new(response.body_mut().as_reader());
+    let mut line = String::new();
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        line.clear();
+        let read = lines
+            .read_line(&mut line)
+            .map_err(|_| ProviderError::Network("the answer from Ollama was cut off".to_owned()))?;
+        if read == 0 {
+            break;
+        }
+        let Some((text, done)) = parse_chat_line(&line) else {
+            continue;
+        };
+        if !text.is_empty() {
+            on_event(NormalizedEvent::TextDelta { text });
+        }
+        if done {
+            break;
+        }
+    }
+    on_event(NormalizedEvent::Done);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -339,6 +423,106 @@ mod tests {
             !capability.contains("http"),
             "the web view must not be given network access"
         );
+    }
+
+    fn conversation() -> Vec<RequestMessage> {
+        vec![RequestMessage {
+            role: "user".to_owned(),
+            content: "hello".to_owned(),
+        }]
+    }
+
+    #[test]
+    fn E08_C17_a_local_chat_streams_the_answer_of_the_local_model() {
+        let body = concat!(
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"done\":false}\n",
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"lo\"},\"done\":false}\n",
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true}\n",
+        );
+        let address = fake_server("200 OK", body, Duration::ZERO);
+        let mut events = Vec::new();
+        stream_chat(
+            &address,
+            false,
+            "llama3.2:3b",
+            &conversation(),
+            &AtomicBool::new(false),
+            &mut |event| events.push(event),
+        )
+        .unwrap();
+        assert_eq!(
+            events,
+            vec![
+                NormalizedEvent::TextDelta {
+                    text: "Hel".to_owned()
+                },
+                NormalizedEvent::TextDelta {
+                    text: "lo".to_owned()
+                },
+                NormalizedEvent::Done,
+            ]
+        );
+    }
+
+    #[test]
+    fn E08_C19_a_missing_server_is_an_error_to_show_and_never_a_reason_to_go_elsewhere() {
+        let result = stream_chat(
+            &closed_port_address(),
+            false,
+            "llama3.2:3b",
+            &conversation(),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        assert_eq!(
+            result,
+            Err(ProviderError::Network(
+                "Ollama is not running at this address.".to_owned()
+            ))
+        );
+    }
+
+    #[test]
+    fn E08_C17_a_refused_address_is_not_contacted_for_a_local_chat_either() {
+        let result = stream_chat(
+            "http://192.0.2.1:11434",
+            false,
+            "m",
+            &conversation(),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        assert!(matches!(result, Err(ProviderError::Network(_))));
+    }
+
+    #[test]
+    fn E08_C17_stopping_ends_the_stream_without_done() {
+        let body = "{\"message\":{\"content\":\"a\"},\"done\":false}\n";
+        let address = fake_server("200 OK", body, Duration::ZERO);
+        let mut events = Vec::new();
+        stream_chat(
+            &address,
+            false,
+            "m",
+            &conversation(),
+            &AtomicBool::new(true),
+            &mut |event| events.push(event),
+        )
+        .unwrap();
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn a_chat_line_gives_its_text_and_whether_it_ends_the_answer() {
+        assert_eq!(
+            parse_chat_line(r#"{"message":{"content":"x"},"done":false}"#),
+            Some(("x".to_owned(), false))
+        );
+        assert_eq!(
+            parse_chat_line(r#"{"done":true}"#),
+            Some((String::new(), true))
+        );
+        assert_eq!(parse_chat_line("garbage"), None);
     }
 
     #[test]

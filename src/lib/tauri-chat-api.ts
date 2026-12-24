@@ -9,6 +9,7 @@ import type {
   OAuthStatus,
   Project,
 } from "./chat-types";
+import { localModels } from "./local-models";
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -27,7 +28,13 @@ export const tauriChatApi: ChatApi = {
   updateProject: ({ id, name, instructions, defaultModel }) =>
     invoke<void>("update_project", { id, name, instructions, defaultModel }),
   listAuthMethods: (provider) => invoke<AuthMethod[]>("list_auth_methods", { provider }),
-  listModels: (providers) => invoke<Model[]>("list_models", { providers }),
+  listModels: async (providers) => {
+    const [cloud, local] = await Promise.all([
+      invoke<Model[]>("list_models", { providers }),
+      localModels(),
+    ]);
+    return [...cloud, ...local];
+  },
   setChatModel: (id, model) => invoke<void>("set_chat_model", { id, model }),
   oauthStatus: () => invoke<OAuthStatus>("oauth_status"),
   oauthSignIn: () => invoke<OAuthStatus>("oauth_sign_in"),

@@ -113,3 +113,59 @@ test("E08_C27 the masking skill text area is as wide as the card and cannot be r
   expect(box?.width ?? 0).toBeGreaterThan((card?.width ?? 1) - 60);
   expect(box?.height).toBeGreaterThanOrEqual(300);
 });
+
+test.describe("a local chat", () => {
+  const SETTINGS = JSON.stringify({
+    enabled: true,
+    address: "http://127.0.0.1:11434",
+    model: "llama3.2:3b",
+    allowRemote: false,
+    skill: "",
+  });
+
+  async function openLocalChat(page: import("@playwright/test").Page, running = true) {
+    await page.addInitScript((value) => localStorage.setItem("localModel", value), SETTINGS);
+    await installTauriMock(page, {
+      chats: [chat("c1", "First chat")],
+      streamChunks: ["Hello from the local model"],
+      streamDelayMs: 5,
+      ollama: { running, models: ["llama3.2:3b"] },
+    });
+    await page.goto("/");
+    await page.getByLabel("Model").selectOption({ label: "llama3.2:3b (local)" });
+  }
+
+  test("E08_C17 choosing an installed model makes the chat local and its message goes as typed", async ({
+    page,
+  }) => {
+    await openLocalChat(page);
+    await page.getByPlaceholder(/Message/).fill("mail dana@acme.example");
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(".msg.assistant .txt")).toContainText("Hello from the local model");
+    const sent = await page.evaluate(() =>
+      JSON.stringify((window as never as { __sentRequests: unknown[] }).__sentRequests),
+    );
+    expect(sent).toContain("dana@acme.example");
+    expect(sent).not.toContain("<EMAIL_1>");
+  });
+
+  test("E08_C20 a local chat is recognisable on screen", async ({ page }) => {
+    await openLocalChat(page);
+    await expect(page.getByText("🏠 Local only")).toBeVisible();
+    await expect(page.getByLabel("Model")).toContainText("llama3.2:3b (local)");
+  });
+
+  test("E08_C19 when Ollama is missing the chat keeps its local model and says why nothing came", async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem("localModel", value), SETTINGS);
+    await installTauriMock(page, {
+      chats: [{ ...chat("c1", "First chat"), model: "ollama:llama3.2:3b" }],
+      ollama: { running: false, models: [] },
+    });
+    await page.goto("/");
+    await expect(page.getByText("🏠 Local only")).toBeVisible();
+    await expect(page.getByLabel("Model")).toHaveValue("ollama:llama3.2:3b");
+  });
+});

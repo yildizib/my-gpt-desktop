@@ -6,6 +6,7 @@ import {
 } from "../../lib/local-model-settings";
 import { type OllamaStatus, tauriOllamaApi } from "../../lib/tauri-ollama-api";
 import { DEFAULT_MASKING_SKILL } from "../../lifecycle/masking-skill";
+import { useAppStore } from "../../store/use-app-store";
 
 /** Never throws: when the core cannot be asked, the answer is "not available". */
 async function checkServer(settings: LocalModelSettings): Promise<OllamaStatus> {
@@ -18,6 +19,7 @@ async function checkServer(settings: LocalModelSettings): Promise<OllamaStatus> 
 
 /** The local Ollama model that helps to mask, and its fallback to the code filter. */
 export function LocalModelCard() {
+  const refreshModels = useAppStore((state) => state.refreshModels);
   const [settings, setSettings] = useState(loadLocalModelSettings);
   const [status, setStatus] = useState<OllamaStatus | null>(null);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -27,6 +29,8 @@ export function LocalModelCard() {
     const next = { ...settings, ...patch };
     setSettings(next);
     saveLocalModelSettings(next);
+    // the installed models are offered in the model picker as local chats
+    if ("enabled" in patch || "allowRemote" in patch) void refreshModels();
   }
 
   // Look for the server when the card opens or the address changes, but only while it is switched on.
@@ -102,6 +106,7 @@ export function LocalModelCard() {
               autoComplete="off"
               value={settings.address}
               onChange={(event) => change({ address: event.target.value })}
+              onBlur={() => void refreshModels()}
             />
           </div>
           <div className="field">

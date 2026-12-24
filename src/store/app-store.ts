@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
+import { isLocalModel } from "../lib/local-models";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
@@ -191,7 +192,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           set({ models, connections });
           const active = get().chats.find((chat) => chat.id === get().activeChatId);
           const first = models[0];
-          if (active && first && !models.some((model) => model.id === active.model)) {
+          // a local chat is never moved to a cloud model, even while Ollama cannot be reached
+          if (
+            active &&
+            first &&
+            !isLocalModel(active.model) &&
+            !models.some((model) => model.id === active.model)
+          ) {
             await get().setModel(active.id, first.id);
           }
         }),
@@ -340,6 +347,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             set({ streamingChatId: null });
           };
 
+          // a local chat stays on this computer, so there is nothing to mask and no local helper to ask
+          const local = isLocalModel(get().chats.find((chat) => chat.id === chatId)?.model ?? "");
+
           // the request that leaves the machine: masked when masking is on, refused by a gate or sent
           let vault: MaskVault | null = null;
           let outbound: { messages: OutboundMessage[]; turnMessageId: number } | undefined;
@@ -349,8 +359,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
               const building = buildOutbound({
                 history,
                 vault,
-                maskingEnabled: get().maskingEnabled,
-                localModel: lifecycle?.localModel?.() ?? null,
+                maskingEnabled: get().maskingEnabled && !local,
+                localModel: local ? null : (lifecycle?.localModel?.() ?? null),
               });
               building.catch(() => undefined); // a failure after Stop must not become unhandled
               // Stop works while the request is still being prepared (the local model may be slow)

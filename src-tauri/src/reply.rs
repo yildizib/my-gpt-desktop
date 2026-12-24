@@ -103,6 +103,39 @@ fn credential_for(
         .ok_or(ProviderError::MissingKey)
 }
 
+/// Where a local chat is answered: the Ollama address the user set up.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalTarget {
+    pub address: String,
+    pub allow_remote: bool,
+}
+
+/// Answers a local chat with the local model. It uses no account, key or cloud provider, so it works
+/// without any sign-in, and when Ollama is missing the error is shown and nothing goes elsewhere.
+pub fn stream_local(
+    local: Option<&LocalTarget>,
+    request: &NormalizedRequest,
+    cancel: &AtomicBool,
+    on_event: &mut dyn FnMut(NormalizedEvent),
+) -> Result<(), ProviderError> {
+    let target = local.ok_or_else(|| {
+        ProviderError::Network("The local model address is not set up. Check Settings.".to_owned())
+    })?;
+    let model = request
+        .model
+        .strip_prefix(crate::ollama::MODEL_PREFIX)
+        .unwrap_or(&request.model);
+    crate::ollama::stream_chat(
+        &target.address,
+        target.allow_remote,
+        model,
+        &request.messages,
+        cancel,
+        on_event,
+    )
+}
+
 pub fn stream_reply(
     provider: &dyn Provider,
     secrets: &dyn SecretStore,
@@ -156,6 +189,38 @@ mod tests {
         store.delete_chat(&chat.id).unwrap();
         assert_eq!(store.outbound_snapshot(message.id).unwrap(), None);
     }
+    #[test]
+    fn E08_C18_a_local_chat_needs_no_sign_in_and_no_key() {
+        // nothing is passed that could hold an account or a key: only the local address
+        let request = NormalizedRequest {
+            model: "ollama:llama3.2:3b".to_owned(),
+            messages: Vec::new(),
+        };
+        let target = LocalTarget {
+            address: "http://127.0.0.1:9".to_owned(),
+            allow_remote: false,
+        };
+        let result = stream_local(
+            Some(&target),
+            &request,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        // nothing listens there; the failure names Ollama, never a missing account or key
+        assert!(matches!(result, Err(ProviderError::Network(_))));
+        assert!(!matches!(result, Err(ProviderError::MissingKey)));
+    }
+
+    #[test]
+    fn E08_C19_without_a_local_address_a_local_chat_reports_it_and_sends_nothing() {
+        let request = NormalizedRequest {
+            model: "ollama:m".to_owned(),
+            messages: Vec::new(),
+        };
+        let result = stream_local(None, &request, &AtomicBool::new(false), &mut |_| {});
+        assert!(matches!(result, Err(ProviderError::Network(_))));
+    }
+
     use crate::oauth::test_support::{FakeHttp, session};
     use crate::provider::Model;
     use crate::secrets::MemorySecrets;

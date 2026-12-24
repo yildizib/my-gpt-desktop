@@ -16,7 +16,7 @@ Let a local Ollama model help with what must not go to a cloud AI: finding sensi
 - T01 Ollama connection: detect, list models, ask, with a safe fallback when it is missing (#42)
 - T02 Settings card for the local model (#44)
 - T03 Local model as an extra masker next to the code filter (#46)
-- T04 Local-only tasks: run chosen work on the local model so it never leaves the machine (#41)
+- T04 Local-only tasks: run chosen work on the local model so it never leaves the machine (#48)
 - T05 Masking skill: an editable instruction that tells the local model what to mask (#45)
 - Follow-up #47: smooth sending (message shown at once) and a fixed, wide skill text area
 

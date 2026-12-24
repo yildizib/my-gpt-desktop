@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isLocalModel } from "../../lib/local-models";
 import { useAppStore } from "../../store/use-app-store";
 
 /** Header of the open chat: the title (click to rename) and the delete button. */
@@ -20,6 +21,14 @@ export function ChatHeader() {
 
   return (
     <div className="head">
+      {isLocalModel(chat.model) && (
+        <span
+          className="badge ok"
+          title="Answered by the local model. Nothing leaves this computer."
+        >
+          🏠 Local only
+        </span>
+      )}
       {draft === null ? (
         <h1>
           <button

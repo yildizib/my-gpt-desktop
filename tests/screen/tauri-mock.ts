@@ -139,6 +139,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "save_vault_entry":
             vault.push([String(args.chatId), String(args.token), String(args.value)]);
             return null;
+          case "set_chat_model":
+            chats = chats.map((item) =>
+              item.id === args.id ? { ...item, model: String(args.model) } : item,
+            );
+            return null;
           case "rename_chat":
             chats = chats.map((item) =>
               item.id === args.id ? { ...item, title: String(args.title) } : item,
