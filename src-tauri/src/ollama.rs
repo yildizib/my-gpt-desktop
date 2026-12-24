@@ -192,8 +192,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
-                let mut buffer = [0u8; 4096];
-                let _ = stream.read(&mut buffer);
+                read_whole_request(&mut stream);
                 std::thread::sleep(delay);
                 let _ = write!(
                     stream,
@@ -203,6 +202,35 @@ mod tests {
             }
         });
         format!("http://127.0.0.1:{port}")
+    }
+
+    /// Reads the request completely (headers and body), so the reply never races an unread body.
+    fn read_whole_request(stream: &mut std::net::TcpStream) {
+        let mut received = Vec::new();
+        let mut chunk = [0u8; 1024];
+        loop {
+            let Ok(count) = stream.read(&mut chunk) else {
+                return;
+            };
+            if count == 0 {
+                return;
+            }
+            received.extend_from_slice(&chunk[..count]);
+            let text = String::from_utf8_lossy(&received).into_owned();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let length = text[..end]
+                    .lines()
+                    .find_map(|line| {
+                        line.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                    })
+                    .unwrap_or(0);
+                if received.len() >= end + 4 + length {
+                    return;
+                }
+            }
+        }
     }
 
     fn closed_port_address() -> String {

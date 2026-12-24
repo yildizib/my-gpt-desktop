@@ -14,7 +14,7 @@ Let a local Ollama model help with what must not go to a cloud AI: finding sensi
 
 ## Sub-tasks
 - T01 Ollama connection: detect, list models, ask, with a safe fallback when it is missing (#42)
-- T02 Settings card for the local model (#41)
+- T02 Settings card for the local model (#44)
 - T03 Local model as an extra masker next to the code filter (#41)
 - T04 Local-only tasks: run chosen work on the local model so it never leaves the machine (#41)
 

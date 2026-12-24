@@ -2,10 +2,10 @@
 id: T02
 epic: E08
 title: Settings card for the local model
-status: created        # created | in_progress | blocked | completed
-issue: 41
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 44
+branch: feature/44/ollama-settings-card
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A card in the Settings panel to turn the local model on, set the address, choose an installed model and test it.

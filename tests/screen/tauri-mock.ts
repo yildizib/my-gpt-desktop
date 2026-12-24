@@ -22,6 +22,8 @@ export interface MockOptions {
   /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
   streamChunks?: string[];
   streamDelayMs?: number;
+  /** The local Ollama server: running with these models, or missing. */
+  ollama?: { running: boolean; models: string[] };
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -44,6 +46,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
     const keys = new Set<string>();
+    const ollama = initial.ollama ?? { running: false, models: [] };
     const vault: [string, string, string][] = []; // chatId, token, value
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
@@ -152,6 +155,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return { signedIn: false, email: null };
           case "google_status":
             return { clientConfigured: false, signedIn: false, email: null };
+          case "ollama_status":
+            return ollama.running
+              ? { available: true, models: ollama.models, detail: null }
+              : { available: false, models: [], detail: "Ollama is not running at this address." };
+          case "ollama_ask":
+            return { text: "ok", error: null };
           case "has_api_key":
             return keys.has(String(args.provider));
           case "save_api_key":

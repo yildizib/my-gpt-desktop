@@ -7,6 +7,7 @@ import { ApiKeyCard } from "./ApiKeyCard";
 import { AppearanceTab } from "./AppearanceTab";
 import { connectionCards } from "./connections";
 import { GoogleOAuthCard } from "./GoogleOAuthCard";
+import { LocalModelCard } from "./LocalModelCard";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
 
@@ -83,6 +84,8 @@ function ConnectionsTab() {
       {PROVIDERS.filter((provider) => enabledProviders().includes(provider.key)).map((provider) => (
         <ProviderConnections key={provider.id} provider={provider} />
       ))}
+      <div className="group-title flush">Local model</div>
+      <LocalModelCard />
     </>
   );
 }
