@@ -22,3 +22,4 @@ Move the model and project pickers from the chat header to the area under the me
 
 ## Notes
 - Design change decided by the owner on 2026-12-25; it replaces the header pickers of the frozen prototype `docs/wireframes/index.html`. The prototype is not edited, so the theme comparison test (E02-C31) skips the pickers.
+- #26: when a signed-in ChatGPT account's model list cannot be loaded, the app shows an error instead of the built-in list, which may offer models the account does not have.

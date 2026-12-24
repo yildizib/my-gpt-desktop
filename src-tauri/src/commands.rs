@@ -122,24 +122,32 @@ fn unix_now() -> i64 {
 }
 
 /// The models to offer: the signed-in account's catalog, or the built-in list when there is no
-/// sign-in or the catalog cannot be fetched.
+/// sign-in. A signed-in account whose catalog cannot be fetched is an error, so the app never
+/// shows models the account may not have.
 #[tauri::command]
 pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, String> {
     let secrets = Arc::clone(&secrets.0);
     let secrets_for_gemini = Arc::clone(&secrets);
-    let fetched = tauri::async_runtime::spawn_blocking(move || {
-        if !oauth::status(secrets.as_ref()).ok()?.signed_in {
-            return None;
-        }
-        let token = oauth::fresh_access_token(secrets.as_ref(), &UreqClient, unix_now()).ok()?;
-        let response = UreqClient
-            .get_json("https://api.openai.com/v1/models", Some(&token))
-            .ok()?;
-        Some(parse_account_models(&response)).filter(|models| !models.is_empty())
-    })
-    .await
-    .ok()
-    .flatten();
+    let fetched =
+        tauri::async_runtime::spawn_blocking(move || -> Result<Option<Vec<Model>>, String> {
+            if !oauth::status(secrets.as_ref()).is_ok_and(|status| status.signed_in) {
+                return Ok(None);
+            }
+            let unavailable =
+                "Could not load the model list of your ChatGPT account. Try signing in again.";
+            let token = oauth::fresh_access_token(secrets.as_ref(), &UreqClient, unix_now())
+                .map_err(|_| unavailable.to_owned())?;
+            let response = UreqClient
+                .get_json("https://api.openai.com/v1/models", Some(&token))
+                .map_err(|_| unavailable.to_owned())?;
+            let models = parse_account_models(&response);
+            if models.is_empty() {
+                return Err(unavailable.to_owned());
+            }
+            Ok(Some(models))
+        })
+        .await
+        .map_err(|error| error.to_string())??;
     let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
     // Gemini models are offered once a key is saved or a Google account is signed in.
     let gemini_key_saved = secrets_for_gemini

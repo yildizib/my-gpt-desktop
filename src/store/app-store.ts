@@ -80,6 +80,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       setMessages(chatId, replacement ? [...others, replacement] : others);
     }
 
+    type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
+    const settle = <T>(promise: Promise<T>): Promise<Settled<T>> =>
+      promise.then(
+        (value) => ({ ok: true, value }),
+        (error: unknown) => ({ ok: false, error }),
+      );
+
     async function loadConnections(): Promise<Connections> {
       const [openaiAccount, openaiKey, googleAccount, geminiKey, claudeKey] = await Promise.all([
         api.oauthStatus(),
@@ -117,12 +124,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       load: () => {
         loading ??= run(async () => {
-          const [projects, chats, models, connections] = await Promise.all([
+          const [projects, chats, modelResult, connections] = await Promise.all([
             api.listProjects(),
             api.listChats(),
-            api.listModels(),
+            settle(api.listModels()),
             loadConnections(),
           ]);
+          const models = modelResult.ok ? modelResult.value : [];
           set({
             projects,
             chats,
@@ -132,6 +140,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
             expandedProjectIds: projects.map((project) => project.id),
           });
           if (chats.length === 0) await get().newChat();
+          // shown after the load, so the rest of the app still opens when only the models fail
+          if (!modelResult.ok) throw modelResult.error;
         }).finally(() => {
           loading = null;
         });
