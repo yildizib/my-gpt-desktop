@@ -16,7 +16,7 @@ Load TypeScript plugins from a folder, run them isolated in Web Workers with dec
 - T02 Web Worker isolation and permission-checked Rust commands (#)
 - T03 Plugin SDK package with `definePlugin` and typed hooks (#)
 - T04 UI contribution points: sidebar section, composer button, message action (#)
-- T05 Reference plugin `pii-masker` (#)
+- T05 (dropped on 2026-12-25 by the owner: the built-in masker and the editable rules of E09 replace the `pii-masker` plugin; the file is in the git history)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
