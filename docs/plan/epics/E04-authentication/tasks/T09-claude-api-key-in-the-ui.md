@@ -2,9 +2,9 @@
 id: T09
 epic: E04
 title: Claude API key back in the UI
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 24
-branch:                # feature/<issue-no>/<short-description>
+branch: feature/24/claude-api-key-in-ui
 pr:
 ---
 ## Goal

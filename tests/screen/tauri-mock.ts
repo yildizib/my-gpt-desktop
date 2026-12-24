@@ -119,7 +119,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             keys.delete(String(args.provider));
             return null;
           case "list_auth_methods":
-            return ["oauth", "apiKey"];
+            return args.provider === "anthropic" ? ["apiKey"] : ["oauth", "apiKey"];
           case "stream_reply":
             return streamReply(args as never);
           default:

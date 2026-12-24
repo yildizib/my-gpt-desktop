@@ -7,11 +7,26 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: /Settings/ }).click();
 });
 
-test("E04_C19 the Connections tab shows the four cards with their status", async ({ page }) => {
-  for (const title of ["ChatGPT account", "OpenAI API key", "Google account", "Gemini API key"]) {
+test("E04_C19 the Connections tab shows the cards with their status", async ({ page }) => {
+  for (const title of [
+    "ChatGPT account",
+    "OpenAI API key",
+    "Google account",
+    "Gemini API key",
+    "Claude API key",
+  ]) {
     await expect(page.getByRole("heading", { name: new RegExp(title, "i") })).toBeVisible();
   }
   await expect(page.locator(".badge.ok")).toHaveCount(0);
+});
+
+test("E04_C30 the Claude API key card and the sidebar dot are offered", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: /Claude API key/ })).toBeVisible();
+  const dot = page.getByTestId("conn-claude");
+  await expect(dot).toHaveAttribute("data-on", "false");
+  await page.getByLabel("Claude API key").fill("sk-ant-test-value");
+  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
+  await expect(dot).toHaveAttribute("data-on", "true");
 });
 
 test("E04_C20 saving and removing a key updates the card and the sidebar dot", async ({ page }) => {
@@ -19,7 +34,7 @@ test("E04_C20 saving and removing a key updates the card and the sidebar dot", a
   await expect(dot).toHaveAttribute("data-on", "false");
 
   await page.getByLabel("Gemini API key").fill("test-key-value");
-  await page.getByRole("button", { name: "Save key" }).last().click();
+  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
   await expect(page.locator(".badge.ok")).toHaveCount(1);
   await expect(dot).toHaveAttribute("data-on", "true");
 
@@ -30,7 +45,7 @@ test("E04_C20 saving and removing a key updates the card and the sidebar dot", a
 
 test("E04_C21 a saved API key is never shown again", async ({ page }) => {
   await page.getByLabel("Gemini API key").fill("super-secret-value");
-  await page.getByRole("button", { name: "Save key" }).last().click();
+  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
   const input = page.getByLabel("Gemini API key");
   await expect(input).toBeDisabled();
   await expect(input).not.toHaveValue(/super-secret-value/);

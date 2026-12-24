@@ -238,9 +238,9 @@
       "kind": "manual",
       "subtask": "T03",
       "text": "Streaming feels smooth and the view stays scrolled to the newest text unless the user scrolls up.",
-      "result": "EMPTY",
-      "date": "",
-      "note": ""
+      "result": "GREEN",
+      "date": "2026-12-25 01:37",
+      "note": "Owner confirmed streaming is smooth and scrolling up works (2026-12-25)"
     },
     "E02-C24": {
       "kind": "automatic",
@@ -421,9 +421,9 @@
       "kind": "manual",
       "subtask": "T05",
       "text": "Both themes match the agreed prototype in spacing and colors.",
-      "result": "EMPTY",
-      "date": "",
-      "note": ""
+      "result": "GREEN",
+      "date": "2026-12-25 01:37",
+      "note": "Owner confirmed light and dark themes match the prototype (2026-12-25)"
     }
   }
 }

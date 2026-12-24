@@ -54,6 +54,7 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
 const CONNECTION_LABELS = [
   ["openai", "OpenAI"],
   ["gemini", "Gemini"],
+  ["claude", "Claude"],
 ] as const;
 
 export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, searchRef) {

@@ -30,6 +30,13 @@ const PROVIDERS: {
     placeholder: "AIza…",
     description: "Pay-as-you-go access to Gemini with a Google AI Studio API key.",
   },
+  {
+    id: "anthropic",
+    name: "Claude",
+    title: "Claude API key",
+    placeholder: "sk-ant-…",
+    description: "Pay-as-you-go access to Claude with an Anthropic API key.",
+  },
 ];
 
 function ProviderConnections({ provider }: { provider: (typeof PROVIDERS)[number] }) {

@@ -9,6 +9,7 @@ const NEW_PROJECT_NAME = "New project";
 export interface Connections {
   openai: boolean;
   gemini: boolean;
+  claude: boolean;
 }
 
 export type SettingsTab = "connections" | "plugins" | "appearance";
@@ -79,15 +80,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
     }
 
     async function loadConnections(): Promise<Connections> {
-      const [openaiAccount, openaiKey, googleAccount, geminiKey] = await Promise.all([
+      const [openaiAccount, openaiKey, googleAccount, geminiKey, claudeKey] = await Promise.all([
         api.oauthStatus(),
         api.hasApiKey("openai"),
         api.googleStatus(),
         api.hasApiKey("google"),
+        api.hasApiKey("anthropic"),
       ]);
       return {
         openai: openaiAccount.signedIn || openaiKey,
         gemini: googleAccount.signedIn || geminiKey,
+        claude: claudeKey,
       };
     }
 
@@ -99,7 +102,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       projects: [],
       chats: [],
       models: [],
-      connections: { openai: false, gemini: false },
+      connections: { openai: false, gemini: false, claude: false },
       activeChatId: null,
       view: "chat",
       settingsTab: "connections",

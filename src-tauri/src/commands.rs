@@ -11,7 +11,7 @@ use crate::db::{Chat, Message, Project, Store};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::provider::{
-    AuthMethod, Gemini, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
+    AuthMethod, Claude, Gemini, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
     provider_by_id, provider_for_model,
 };
 use crate::reply;
@@ -147,6 +147,15 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
         .unwrap_or(false);
     if gemini_key_saved || google_signed_in {
         models.extend(Gemini.list_models());
+    }
+    // Claude models are offered once an API key is saved (account sign-in is not allowed).
+    let claude_key_saved = secrets_for_gemini
+        .get(&api_key_account(Claude.id()))
+        .ok()
+        .flatten()
+        .is_some();
+    if claude_key_saved {
+        models.extend(Claude.list_models());
     }
     Ok(models)
 }
