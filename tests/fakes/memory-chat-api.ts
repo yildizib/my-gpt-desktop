@@ -40,6 +40,20 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
         )
         .map((chat) => chat.id);
     },
+    async listModels() {
+      return [
+        { id: "gpt-5", name: "GPT-5" },
+        { id: "gpt-4.1", name: "GPT-4.1" },
+      ];
+    },
+    async setChatModel(id, model) {
+      chats = chats.map((chat) => (chat.id === id ? { ...chat, model } : chat));
+    },
+    async hasApiKey() {
+      return false;
+    },
+    async saveApiKey() {},
+    async deleteApiKey() {},
     async listMessages(chatId) {
       return messages.filter((message) => message.chatId === chatId);
     },
@@ -56,11 +70,11 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
 }
 
 export function project(id: string, name: string): Project {
-  return { id, name, instructions: "", defaultModel: "GPT-5" };
+  return { id, name, instructions: "", defaultModel: "gpt-5" };
 }
 
 export function chat(id: string, title: string, overrides: Partial<Chat> = {}): Chat {
-  return { id, projectId: null, title, model: "GPT-5", pinned: false, ...overrides };
+  return { id, projectId: null, title, model: "gpt-5", pinned: false, ...overrides };
 }
 
 /** Emits the given deltas, then optionally stays open until the signal is aborted (like a live stream). */

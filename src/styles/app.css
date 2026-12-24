@@ -10,6 +10,11 @@
   --accent-soft: #eceafd;
   --mask: #0e7490;
   --danger: #d93025;
+  --ok: #0f9d58;
+  --warn: #b7791f;
+  --warn-soft: #fdf3dc;
+  --mask-soft: #d9f3f8;
+  --shadow: 0 10px 40px rgba(20, 20, 40, 0.18);
   --radius: 12px;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -26,6 +31,11 @@
   --accent-soft: #2b2950;
   --mask: #5ad1e8;
   --danger: #ff6b60;
+  --ok: #4cc38a;
+  --warn: #e5b04a;
+  --warn-soft: #3a2f17;
+  --mask-soft: #12333b;
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -574,4 +584,120 @@ button.chip:hover {
 
 .send.stop {
   background: var(--danger);
+}
+
+/* pages (settings, projects) */
+.page {
+  flex: 1;
+  overflow: auto;
+}
+
+.page .wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 24px 60px;
+}
+
+.page h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.page .sub {
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: var(--bg);
+}
+
+.card-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-h h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.card-h .sp {
+  flex: 1;
+}
+
+.badge {
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-weight: 600;
+}
+
+.badge.ok {
+  background: rgba(15, 157, 88, 0.14);
+  color: var(--ok);
+}
+
+.card p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn.danger {
+  color: var(--danger);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.field {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.field input {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 7px 10px;
+  outline: 0;
+}
+
+.field input:focus {
+  border-color: var(--accent);
+}
+
+.field.end {
+  justify-content: flex-end;
+}
+
+.group-title.flush {
+  padding-left: 0;
 }

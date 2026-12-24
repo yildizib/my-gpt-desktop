@@ -45,7 +45,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
-  const { newChat, openChat, toggleProject, togglePinned, setSearch } = useAppStore(
+  const { newChat, openChat, openSettings, toggleProject, togglePinned, setSearch } = useAppStore(
     (state) => state,
   );
 
@@ -124,7 +124,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
       </nav>
 
       <div className="side-foot">
-        <button type="button" className="link-btn" disabled title="Settings arrive in E02 T05">
+        <button type="button" className="link-btn" onClick={openSettings}>
           ⚙ Settings
         </button>
       </div>

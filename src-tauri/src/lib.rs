@@ -1,7 +1,10 @@
 mod commands;
 pub mod db;
+mod provider;
+mod reply;
+mod secrets;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::Manager;
 
@@ -12,6 +15,8 @@ pub fn run() {
             std::fs::create_dir_all(&directory)?;
             let store = db::Store::open(&directory.join("chats.db"))?;
             app.manage(commands::AppState(Mutex::new(store)));
+            app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
+            app.manage(commands::Streams::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -24,6 +29,13 @@ pub fn run() {
             commands::search_chat_ids,
             commands::list_messages,
             commands::add_message,
+            commands::list_models,
+            commands::set_chat_model,
+            commands::has_api_key,
+            commands::save_api_key,
+            commands::delete_api_key,
+            commands::stream_reply,
+            commands::cancel_stream,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

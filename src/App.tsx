@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
+import { SettingsPage } from "./features/settings/SettingsPage";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { shortcutAction } from "./features/sidebar/shortcuts";
 import { appStore, useAppStore } from "./store/use-app-store";
@@ -8,6 +9,7 @@ import { appStore, useAppStore } from "./store/use-app-store";
 export default function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   const error = useAppStore((state) => state.error);
+  const view = useAppStore((state) => state.view);
 
   useEffect(() => {
     void appStore.getState().load();
@@ -32,8 +34,14 @@ export default function App() {
             {error}
           </div>
         )}
-        <ChatHeader />
-        <ChatView />
+        {view === "settings" ? (
+          <SettingsPage />
+        ) : (
+          <>
+            <ChatHeader />
+            <ChatView />
+          </>
+        )}
       </main>
     </div>
   );

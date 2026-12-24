@@ -13,6 +13,11 @@ export interface Chat {
   pinned: boolean;
 }
 
+export interface Model {
+  id: string;
+  name: string;
+}
+
 export type MessageRole = "user" | "assistant" | "system";
 
 export interface Message {
@@ -27,7 +32,7 @@ export interface ChatMessage extends Message {
   streaming?: boolean;
 }
 
-/** Produces an assistant answer as text deltas. The provider implementation arrives in E02 T04. */
+/** Produces an assistant answer as text deltas (the real one streams through the Rust core). */
 export interface ReplyStreamer {
   /** Calls onDelta for each piece of text, in order. Must stop when the signal is aborted. */
   stream(
@@ -48,4 +53,9 @@ export interface ChatApi {
   searchChatIds(query: string): Promise<string[]>;
   listMessages(chatId: string): Promise<Message[]>;
   addMessage(chatId: string, role: MessageRole, text: string): Promise<Message>;
+  listModels(): Promise<Model[]>;
+  setChatModel(id: string, model: string): Promise<void>;
+  hasApiKey(): Promise<boolean>;
+  saveApiKey(key: string): Promise<void>;
+  deleteApiKey(): Promise<void>;
 }

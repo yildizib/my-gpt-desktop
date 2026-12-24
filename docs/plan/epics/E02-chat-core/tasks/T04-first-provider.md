@@ -2,10 +2,10 @@
 id: T04
 epic: E02
 title: First provider with API key
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 8
+branch: feature/8/openai-provider
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Define the normalized provider interface and implement one provider with an API key, so a real conversation works end to end before OAuth exists.

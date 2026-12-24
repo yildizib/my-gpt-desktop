@@ -19,7 +19,11 @@ Package manager: pnpm (amendment, 2026-12-24).
 
 Platform: macOS only (amendment, 2026-12-24). The bundle targets are `app` and `dmg`; there is no platform abstraction layer, and macOS APIs (Keychain, WKWebView) may be used directly.
 
-Still open and settled by amendment to this record before the sub-task that needs it: the first provider for the API-key path (E02 T04) and the exact markdown library (E02 T03).
+Markdown: react-markdown with remark-gfm, long lists with virtua (amendment, 2026-12-25). Unfinished code fences render safely while streaming, which was the deciding requirement. Syntax highlighting with shiki is left for later.
+
+Styling: plain CSS ported from the agreed prototype's design tokens (`src/styles/app.css`) instead of Tailwind with shadcn/ui (amendment, 2026-12-25). The design is frozen and already drawn in CSS, so a second styling layer would only add translation work. This replaces the "Tailwind with shadcn/ui" choice above; revisit it if the number of components grows.
+
+First provider: OpenAI with an API key, through the Chat Completions streaming API (amendment, 2026-12-25). The normalized provider interface (`src-tauri/src/provider`) does not depend on it, so Anthropic follows as a second implementation. The API key lives in the macOS Keychain and streaming runs in the Rust core.
 
 ## Consequences
 - The Rust core is small: keychain, SQLite access, HTTP and stream proxy, OAuth loopback callback, plugin permission checks.

@@ -208,6 +208,14 @@ impl Store {
         Ok(())
     }
 
+    pub fn set_model(&self, id: &str, model: &str) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE chats SET model = ?1 WHERE id = ?2",
+            params![model, id],
+        )?;
+        Ok(())
+    }
+
     pub fn set_pinned(&self, id: &str, pinned: bool) -> rusqlite::Result<()> {
         self.connection.execute(
             "UPDATE chats SET pinned = ?2 WHERE id = ?1",
@@ -414,6 +422,16 @@ mod tests {
             std::slice::from_ref(&other.id)
         );
         assert!(store.search_chat_ids("5_s").unwrap().is_empty());
+    }
+
+    #[test]
+    fn E02_C26_the_model_chosen_for_a_chat_is_saved_on_the_chat() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Chat", None, "gpt-5").unwrap();
+
+        store.set_model(&chat.id, "gpt-4.1").unwrap();
+
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().model, "gpt-4.1");
     }
 
     #[test]

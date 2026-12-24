@@ -1,13 +1,15 @@
 import { createStore } from "zustand/vanilla";
-import type { Chat, ChatApi, ChatMessage, Project, ReplyStreamer } from "../lib/chat-types";
+import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
 
-export const DEFAULT_MODEL = "GPT-5";
+export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
 
 export interface AppState {
   projects: Project[];
   chats: Chat[];
+  models: Model[];
   activeChatId: string | null;
+  view: "chat" | "settings";
   expandedProjectIds: string[];
   searchQuery: string;
   /** Chats matching the current search, or null when no search is active. */
@@ -19,6 +21,8 @@ export interface AppState {
   load(): Promise<void>;
   newChat(): Promise<void>;
   openChat(id: string): void;
+  openSettings(): void;
+  setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
   togglePinned(id: string): Promise<void>;
   moveChat(id: string, projectId: string | null): Promise<void>;
@@ -63,7 +67,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
     return {
       projects: [],
       chats: [],
+      models: [],
       activeChatId: null,
+      view: "chat",
       expandedProjectIds: [],
       searchQuery: "",
       matchingChatIds: null,
@@ -73,10 +79,15 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       load: () => {
         loading ??= run(async () => {
-          const [projects, chats] = await Promise.all([api.listProjects(), api.listChats()]);
+          const [projects, chats, models] = await Promise.all([
+            api.listProjects(),
+            api.listChats(),
+            api.listModels(),
+          ]);
           set({
             projects,
             chats,
+            models,
             activeChatId: chats[0]?.id ?? null,
             expandedProjectIds: projects.map((project) => project.id),
           });
@@ -90,10 +101,18 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       newChat: () =>
         run(async () => {
           const chat = await api.createChat(NEW_CHAT_TITLE, null, DEFAULT_MODEL);
-          set({ chats: [chat, ...get().chats], activeChatId: chat.id });
+          set({ chats: [chat, ...get().chats], activeChatId: chat.id, view: "chat" });
         }),
 
-      openChat: (id) => set({ activeChatId: id }),
+      openChat: (id) => set({ activeChatId: id, view: "chat" }),
+
+      openSettings: () => set({ view: "settings" }),
+
+      setModel: (chatId, model) =>
+        run(async () => {
+          await api.setChatModel(chatId, model);
+          await refreshChats();
+        }),
 
       toggleProject: (id) => {
         const expanded = get().expandedProjectIds;

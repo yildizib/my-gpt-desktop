@@ -16,7 +16,7 @@ A working local chat app: chats and projects stored in SQLite, a sidebar that gr
 - T01 SQLite schema and data access (#5)
 - T02 Sidebar with projects and standalone chats (#6)
 - T03 Chat view with streaming markdown (#7)
-- T04 First provider with API key (#)
+- T04 First provider with API key (#8)
 - T05 Settings shell, appearance and project settings (#)
 
 ## Definition of done
