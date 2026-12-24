@@ -1,7 +1,7 @@
 ---
 id: E08
 title: Local model assist (Ollama)
-status: created        # created | in_progress | blocked | completed
+status: in_progress
 issue: 41
 ---
 ## Goal
@@ -13,7 +13,7 @@ Let a local Ollama model help with what must not go to a cloud AI: finding sensi
 - Gemini and Claude (see E07).
 
 ## Sub-tasks
-- T01 Ollama connection: detect, list models, ask, with a safe fallback when it is missing (#41)
+- T01 Ollama connection: detect, list models, ask, with a safe fallback when it is missing (#42)
 - T02 Settings card for the local model (#41)
 - T03 Local model as an extra masker next to the code filter (#41)
 - T04 Local-only tasks: run chosen work on the local model so it never leaves the machine (#41)

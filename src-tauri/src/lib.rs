@@ -2,6 +2,7 @@ mod commands;
 pub mod db;
 mod google_oauth;
 mod oauth;
+mod ollama;
 mod provider;
 mod reply;
 mod secrets;
@@ -49,6 +50,8 @@ pub fn run() {
             commands::oauth_sign_in,
             commands::oauth_cancel_sign_in,
             commands::oauth_sign_out,
+            commands::ollama_status,
+            commands::ollama_ask,
             commands::set_chat_model,
             commands::has_api_key,
             commands::save_api_key,

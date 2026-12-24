@@ -468,3 +468,30 @@ pub fn update_project(
         store.update_project(&id, &name, &instructions, &default_model)
     })
 }
+
+/// Whether a local Ollama server answers at `address`, and its models. A missing server is a normal
+/// answer (`available: false`), not an error. The request is made here, not in the web view (E08-C5).
+#[tauri::command]
+pub async fn ollama_status(
+    address: String,
+    allow_remote: bool,
+) -> Result<crate::ollama::OllamaStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::ollama::status(&address, allow_remote))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Asks one local model one question. The reason for a missing answer comes back in the value.
+#[tauri::command]
+pub async fn ollama_ask(
+    address: String,
+    allow_remote: bool,
+    model: String,
+    prompt: String,
+) -> Result<crate::ollama::OllamaAnswer, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::ollama::ask(&address, allow_remote, &model, &prompt)
+    })
+    .await
+    .map_err(|error| error.to_string())
+}

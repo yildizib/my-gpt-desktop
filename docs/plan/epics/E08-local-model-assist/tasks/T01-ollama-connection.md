@@ -2,10 +2,10 @@
 id: T01
 epic: E08
 title: Ollama connection with a safe fallback
-status: created        # created | in_progress | blocked | completed
-issue: 41
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 42
+branch: feature/42/ollama-connection
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Talk to a local Ollama server (default `http://127.0.0.1:11434`): check that it runs, list its models and ask one. A missing server is a normal state, not a failure.
