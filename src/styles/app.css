@@ -11,6 +11,7 @@
   --mask: #0e7490;
   --danger: #d93025;
   --radius: 12px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
 }
 
@@ -320,4 +321,257 @@ kbd {
   color: var(--danger);
   padding: 8px 20px;
   border-bottom: 1px solid var(--line);
+}
+
+/* messages */
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 0 0;
+}
+
+.col {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.msg-item {
+  padding-bottom: 22px;
+}
+
+.msg {
+  display: flex;
+  gap: 12px;
+}
+
+.avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg3);
+  color: var(--muted);
+}
+
+.msg.assistant .avatar {
+  background: var(--accent);
+  color: #fff;
+}
+
+.body {
+  min-width: 0;
+  flex: 1;
+}
+
+.who {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.txt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg.user .txt {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.txt.answer {
+  white-space: normal;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md pre {
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: 12.5px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md code {
+  font: 12.5px var(--mono);
+}
+
+.md :not(pre) > code {
+  background: var(--bg3);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.md table {
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+button.chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cursor {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  background: var(--accent);
+  vertical-align: -2px;
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* empty chat */
+.empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.empty h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.empty p {
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+
+.suggest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.suggest button {
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.suggest button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.suggest small {
+  display: block;
+  color: var(--muted);
+}
+
+/* composer */
+.composer {
+  padding: 0 24px 16px;
+}
+
+.composer .col {
+  padding: 0;
+}
+
+.box {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.box:focus-within {
+  border-color: var(--accent);
+}
+
+.box textarea {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  max-height: 180px;
+  min-height: 24px;
+  field-sizing: content;
+}
+
+.box-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.box-row .sp {
+  flex: 1;
+}
+
+.send {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-weight: 600;
+}
+
+.send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.send.stop {
+  background: var(--danger);
 }

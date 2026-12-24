@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Chat, ChatApi, Project } from "./chat-types";
+import type { Chat, ChatApi, Message, Project } from "./chat-types";
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -9,4 +9,6 @@ export const tauriChatApi: ChatApi = {
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),
   searchChatIds: (query) => invoke<string[]>("search_chat_ids", { query }),
+  listMessages: (chatId) => invoke<Message[]>("list_messages", { chatId }),
+  addMessage: (chatId, role, text) => invoke<Message>("add_message", { chatId, role, text }),
 };

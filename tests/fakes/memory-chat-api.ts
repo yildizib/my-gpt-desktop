@@ -1,4 +1,4 @@
-import type { Chat, ChatApi, Project } from "../../src/lib/chat-types";
+import type { Chat, ChatApi, Message, Project, ReplyStreamer } from "../../src/lib/chat-types";
 
 /** In-memory ChatApi for tests. Newest chat first, like the real list. */
 export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[] } = {}) {
@@ -6,8 +6,10 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
   const searchable = new Map<string, string>();
+  const messages: Message[] = [];
 
-  const api: ChatApi & { setSearchText(chatId: string, text: string): void } = {
+  const api: ChatApi & { setSearchText(chatId: string, text: string): void; saved: Message[] } = {
+    saved: messages,
     async listProjects() {
       return projects;
     },
@@ -38,6 +40,14 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
         )
         .map((chat) => chat.id);
     },
+    async listMessages(chatId) {
+      return messages.filter((message) => message.chatId === chatId);
+    },
+    async addMessage(chatId, role, text) {
+      const message: Message = { id: messages.length + 1, chatId, role, text };
+      messages.push(message);
+      return message;
+    },
     setSearchText(chatId, text) {
       searchable.set(chatId, text);
     },
@@ -51,4 +61,23 @@ export function project(id: string, name: string): Project {
 
 export function chat(id: string, title: string, overrides: Partial<Chat> = {}): Chat {
   return { id, projectId: null, title, model: "GPT-5", pinned: false, ...overrides };
+}
+
+/** Emits the given deltas, then optionally stays open until the signal is aborted (like a live stream). */
+export function scriptedStreamer(
+  deltas: string[],
+  options: { holdOpen?: boolean; failWith?: Error } = {},
+): ReplyStreamer {
+  return {
+    async stream(_request, signal, onDelta) {
+      for (const delta of deltas) {
+        await Promise.resolve();
+        onDelta(delta);
+      }
+      if (options.failWith) throw options.failWith;
+      if (options.holdOpen) {
+        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+      }
+    },
+  };
 }

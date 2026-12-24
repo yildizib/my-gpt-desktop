@@ -22,6 +22,8 @@ pub fn run() {
             commands::set_pinned,
             commands::delete_chat,
             commands::search_chat_ids,
+            commands::list_messages,
+            commands::add_message,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { Chat, ChatApi, Project } from "../lib/chat-types";
+import type { Chat, ChatApi, ChatMessage, Project, ReplyStreamer } from "../lib/chat-types";
 
 export const DEFAULT_MODEL = "GPT-5";
 const NEW_CHAT_TITLE = "New chat";
@@ -13,6 +13,9 @@ export interface AppState {
   /** Chats matching the current search, or null when no search is active. */
   matchingChatIds: string[] | null;
   error: string | null;
+  messagesByChat: Record<string, ChatMessage[]>;
+  /** The chat whose answer is streaming right now, if any. */
+  streamingChatId: string | null;
   load(): Promise<void>;
   newChat(): Promise<void>;
   openChat(id: string): void;
@@ -21,10 +24,13 @@ export interface AppState {
   moveChat(id: string, projectId: string | null): Promise<void>;
   deleteChat(id: string): Promise<void>;
   setSearch(query: string): Promise<void>;
+  loadMessages(chatId: string): Promise<void>;
+  sendMessage(text: string): Promise<void>;
+  stopStreaming(): void;
 }
 
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
-export function createAppStore(api: ChatApi) {
+export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
   return createStore<AppState>()((set, get) => {
     async function run(action: () => Promise<void>) {
       try {
@@ -39,6 +45,17 @@ export function createAppStore(api: ChatApi) {
     // development) cannot create two starting chats.
     let loading: Promise<void> | null = null;
 
+    let streamController: AbortController | null = null;
+
+    function setMessages(chatId: string, messages: ChatMessage[]) {
+      set({ messagesByChat: { ...get().messagesByChat, [chatId]: messages } });
+    }
+
+    function replaceDraft(chatId: string, replacement: ChatMessage | null) {
+      const others = (get().messagesByChat[chatId] ?? []).filter((message) => !message.streaming);
+      setMessages(chatId, replacement ? [...others, replacement] : others);
+    }
+
     async function refreshChats() {
       set({ chats: await api.listChats() });
     }
@@ -51,6 +68,8 @@ export function createAppStore(api: ChatApi) {
       searchQuery: "",
       matchingChatIds: null,
       error: null,
+      messagesByChat: {},
+      streamingChatId: null,
 
       load: () => {
         loading ??= run(async () => {
@@ -104,6 +123,7 @@ export function createAppStore(api: ChatApi) {
 
       deleteChat: (id) =>
         run(async () => {
+          if (get().streamingChatId === id) streamController?.abort();
           await api.deleteChat(id);
           await refreshChats();
           if (get().activeChatId !== id) return;
@@ -123,6 +143,64 @@ export function createAppStore(api: ChatApi) {
           // ignore a slow answer for a query the user has already replaced
           if (get().searchQuery === query) set({ matchingChatIds: ids });
         }),
+
+      loadMessages: (chatId) =>
+        run(async () => {
+          if (get().streamingChatId === chatId) return;
+          setMessages(chatId, await api.listMessages(chatId));
+        }),
+
+      sendMessage: async (text) => {
+        const chatId = get().activeChatId;
+        const trimmed = text.trim();
+        if (!chatId || trimmed === "" || get().streamingChatId) return;
+
+        let streamError: unknown = null;
+        await run(async () => {
+          const userMessage = await api.addMessage(chatId, "user", trimmed);
+          const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
+          const draft: ChatMessage = {
+            id: -1,
+            chatId,
+            role: "assistant",
+            text: "",
+            streaming: true,
+          };
+          setMessages(chatId, [...history, draft]);
+          set({ streamingChatId: chatId });
+
+          const controller = new AbortController();
+          streamController = controller;
+          let received = "";
+          const aborted = new Promise<void>((resolve) =>
+            controller.signal.addEventListener("abort", () => resolve()),
+          );
+          const streaming = streamer.stream({ chatId, history }, controller.signal, (delta) => {
+            if (controller.signal.aborted) return;
+            received += delta;
+            replaceDraft(chatId, { ...draft, text: received });
+          });
+          streaming.catch(() => undefined); // a failure after Stop must not become unhandled
+
+          try {
+            await Promise.race([streaming, aborted]);
+          } catch (error) {
+            streamError = error;
+          }
+
+          // Keep and save whatever arrived, also after Stop or a failure.
+          try {
+            if (received === "") replaceDraft(chatId, null);
+            else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
+          } finally {
+            streamController = null;
+            set({ streamingChatId: null });
+          }
+          if (streamError) throw streamError;
+        });
+      },
+
+      stopStreaming: () => streamController?.abort(),
     };
   });
 }

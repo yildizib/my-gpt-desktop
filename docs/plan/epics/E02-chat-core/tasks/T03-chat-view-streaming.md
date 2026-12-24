@@ -2,10 +2,10 @@
 id: T03
 epic: E02
 title: Chat view with streaming markdown
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 7
+branch: feature/7/chat-view
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A chat view where the answer appears while it streams, with markdown and code blocks rendering correctly even while incomplete.

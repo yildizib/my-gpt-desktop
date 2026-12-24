@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ChatHeader } from "./features/chat/ChatHeader";
+import { ChatView } from "./features/chat/ChatView";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { shortcutAction } from "./features/sidebar/shortcuts";
 import { appStore, useAppStore } from "./store/use-app-store";
@@ -32,7 +33,7 @@ export default function App() {
           </div>
         )}
         <ChatHeader />
-        <div className="placeholder">The chat view arrives in E02 T03.</div>
+        <ChatView />
       </main>
     </div>
   );

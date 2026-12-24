@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tauri::State;
 
-use crate::db::{Chat, Project, Store};
+use crate::db::{Chat, Message, Project, Store};
 
 pub struct AppState(pub Mutex<Store>);
 
@@ -63,4 +63,19 @@ pub fn delete_chat(state: State<'_, AppState>, id: String) -> Result<(), String>
 #[tauri::command]
 pub fn search_chat_ids(state: State<'_, AppState>, query: String) -> Result<Vec<String>, String> {
     with_store(&state, |store| store.search_chat_ids(&query))
+}
+
+#[tauri::command]
+pub fn list_messages(state: State<'_, AppState>, chat_id: String) -> Result<Vec<Message>, String> {
+    with_store(&state, |store| store.list_messages(&chat_id))
+}
+
+#[tauri::command]
+pub fn add_message(
+    state: State<'_, AppState>,
+    chat_id: String,
+    role: String,
+    text: String,
+) -> Result<Message, String> {
+    with_store(&state, |store| store.add_message(&chat_id, &role, &text))
 }

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import type { ReplyStreamer } from "../../src/lib/chat-types";
 import { createAppStore } from "../../src/store/app-store";
-import { chat, createMemoryChatApi, project } from "../fakes/memory-chat-api";
+import { chat, createMemoryChatApi, project, scriptedStreamer } from "../fakes/memory-chat-api";
 
-function storeWith(chats = [chat("c1", "First"), chat("c2", "Second")]) {
+function storeWith(
+  chats = [chat("c1", "First"), chat("c2", "Second")],
+  streamer: ReplyStreamer = scriptedStreamer([]),
+) {
   const api = createMemoryChatApi({ projects: [project("p1", "Infra")], chats });
-  return { api, store: createAppStore(api) };
+  return { api, store: createAppStore(api, streamer) };
 }
 
 describe("Application store", () => {
@@ -96,7 +100,7 @@ describe("Application store", () => {
     api.listProjects = async () => {
       throw new Error("database is locked");
     };
-    const store = createAppStore(api);
+    const store = createAppStore(api, scriptedStreamer([]));
 
     await store.getState().load();
 
