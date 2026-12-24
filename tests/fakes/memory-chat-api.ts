@@ -6,6 +6,7 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
   let signedIn = false;
+  const savedKeys = new Set<string>();
   const searchable = new Map<string, string>();
   const messages: Message[] = [];
 
@@ -49,8 +50,8 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     async updateProject(updated) {
       projects = projects.map((item) => (item.id === updated.id ? updated : item));
     },
-    async listAuthMethods() {
-      return ["oauth", "apiKey"];
+    async listAuthMethods(provider) {
+      return provider === "openai" ? ["oauth", "apiKey"] : ["apiKey"];
     },
     async listModels() {
       return [
@@ -73,11 +74,15 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
       signedIn = false;
       return true;
     },
-    async hasApiKey() {
-      return false;
+    async hasApiKey(provider) {
+      return savedKeys.has(provider);
     },
-    async saveApiKey() {},
-    async deleteApiKey() {},
+    async saveApiKey(provider) {
+      savedKeys.add(provider);
+    },
+    async deleteApiKey(provider) {
+      savedKeys.delete(provider);
+    },
     async listMessages(chatId) {
       return messages.filter((message) => message.chatId === chatId);
     },

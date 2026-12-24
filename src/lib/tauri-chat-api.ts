@@ -15,14 +15,14 @@ export const tauriChatApi: ChatApi = {
     invoke<Project>("create_project", { name, instructions, defaultModel }),
   updateProject: ({ id, name, instructions, defaultModel }) =>
     invoke<void>("update_project", { id, name, instructions, defaultModel }),
-  listAuthMethods: () => invoke<AuthMethod[]>("list_auth_methods"),
+  listAuthMethods: (provider) => invoke<AuthMethod[]>("list_auth_methods", { provider }),
   listModels: () => invoke<Model[]>("list_models"),
   setChatModel: (id, model) => invoke<void>("set_chat_model", { id, model }),
   oauthStatus: () => invoke<OAuthStatus>("oauth_status"),
   oauthSignIn: () => invoke<OAuthStatus>("oauth_sign_in"),
   oauthCancelSignIn: () => invoke<void>("oauth_cancel_sign_in"),
   oauthSignOut: () => invoke<boolean>("oauth_sign_out"),
-  hasApiKey: () => invoke<boolean>("has_api_key"),
-  saveApiKey: (key) => invoke<void>("save_api_key", { key }),
-  deleteApiKey: () => invoke<void>("delete_api_key"),
+  hasApiKey: (provider) => invoke<boolean>("has_api_key", { provider }),
+  saveApiKey: (provider, key) => invoke<void>("save_api_key", { provider, key }),
+  deleteApiKey: (provider) => invoke<void>("delete_api_key", { provider }),
 };

@@ -123,7 +123,7 @@ pub fn parse_account_models(response: &Value) -> Vec<Model> {
 }
 
 /// A transport error described without the request (which carries the key in a header).
-fn describe_network_error(error: &ureq::Error) -> String {
+pub(super) fn describe_network_error(error: &ureq::Error) -> String {
     match error {
         ureq::Error::Timeout(_) => "the provider did not answer in time".to_owned(),
         ureq::Error::Io(_) | ureq::Error::ConnectionFailed | ureq::Error::HostNotFound => {
@@ -133,7 +133,7 @@ fn describe_network_error(error: &ureq::Error) -> String {
     }
 }
 
-fn error_detail(body: &str) -> String {
+pub(super) fn error_detail(body: &str) -> String {
     serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|value| value["error"]["message"].as_str().map(str::to_owned))

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AuthMethod } from "../../lib/chat-types";
+import type { AuthMethod, ProviderId } from "../../lib/chat-types";
 import { tauriChatApi } from "../../lib/tauri-chat-api";
 import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
@@ -8,21 +8,64 @@ import { connectionCards } from "./connections";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
 
-function ConnectionsTab() {
+const PROVIDERS: {
+  id: ProviderId;
+  name: string;
+  title: string;
+  placeholder: string;
+  description: string;
+}[] = [
+  {
+    id: "openai",
+    name: "OpenAI",
+    title: "OpenAI API key",
+    placeholder: "sk-…",
+    description: "Pay-as-you-go access with an API key.",
+  },
+  {
+    id: "anthropic",
+    name: "Claude",
+    title: "Claude API key",
+    placeholder: "sk-ant-…",
+    description: "Pay-as-you-go access to Claude with an Anthropic API key.",
+  },
+];
+
+function ProviderConnections({ provider }: { provider: (typeof PROVIDERS)[number] }) {
   const [methods, setMethods] = useState<AuthMethod[]>([]);
 
   useEffect(() => {
-    tauriChatApi.listAuthMethods().then(setMethods, () => setMethods([]));
-  }, []);
+    tauriChatApi.listAuthMethods(provider.id).then(setMethods, () => setMethods([]));
+  }, [provider.id]);
 
+  return (
+    <>
+      <div className="group-title flush">{provider.name}</div>
+      {connectionCards(methods).map((method) =>
+        method === "oauth" ? (
+          <OAuthCard key={method} />
+        ) : (
+          <ApiKeyCard
+            key={method}
+            provider={provider.id}
+            title={provider.title}
+            placeholder={provider.placeholder}
+            description={provider.description}
+          />
+        ),
+      )}
+    </>
+  );
+}
+
+function ConnectionsTab() {
   return (
     <>
       <h2>Connections</h2>
       <p className="sub">API keys are stored in the system keychain, never in the chat database.</p>
-      <div className="group-title flush">OpenAI</div>
-      {connectionCards(methods).map((method) =>
-        method === "oauth" ? <OAuthCard key={method} /> : <ApiKeyCard key={method} />,
-      )}
+      {PROVIDERS.map((provider) => (
+        <ProviderConnections key={provider.id} provider={provider} />
+      ))}
     </>
   );
 }

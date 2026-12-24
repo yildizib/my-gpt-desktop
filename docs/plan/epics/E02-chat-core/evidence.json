@@ -340,9 +340,9 @@
       "kind": "manual",
       "subtask": "T04",
       "text": "A real message to the provider returns a streamed answer in the chat view.",
-      "result": "EMPTY",
-      "date": "",
-      "note": ""
+      "result": "GREEN",
+      "date": "2026-12-25 00:45",
+      "note": "Owner signed in with ChatGPT and continued a chat with a real answer (2026-12-25)"
     },
     "E02-C26": {
       "kind": "automatic",

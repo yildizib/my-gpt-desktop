@@ -1,18 +1,28 @@
 import { useEffect, useState } from "react";
+import type { ProviderId } from "../../lib/chat-types";
 import { tauriChatApi } from "../../lib/tauri-chat-api";
+import { useAppStore } from "../../store/use-app-store";
 
-/** The OpenAI API key card of the prototype. The key goes to the system keychain and is never shown again. */
-export function ApiKeyCard() {
+interface ApiKeyCardProps {
+  provider: ProviderId;
+  title: string;
+  placeholder: string;
+  description: string;
+}
+
+/** An API key card of the prototype. The key goes to the system keychain and is never shown again. */
+export function ApiKeyCard({ provider, title, placeholder, description }: ApiKeyCardProps) {
+  const refreshModels = useAppStore((state) => state.refreshModels);
   const [connected, setConnected] = useState<boolean | null>(null);
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     tauriChatApi
-      .hasApiKey()
+      .hasApiKey(provider)
       .then(setConnected)
       .catch((reason: unknown) => setError(String(reason)));
-  }, []);
+  }, [provider]);
 
   async function change(action: () => Promise<void>, connectedAfter: boolean) {
     try {
@@ -20,6 +30,7 @@ export function ApiKeyCard() {
       setConnected(connectedAfter);
       setKey("");
       setError(null);
+      await refreshModels();
     } catch (reason) {
       setError(String(reason));
     }
@@ -28,16 +39,16 @@ export function ApiKeyCard() {
   return (
     <div className="card">
       <div className="card-h">
-        <h3>OpenAI API key</h3>
+        <h3>{title}</h3>
         <span className="sp" />
         {connected && <span className="badge ok">Connected</span>}
       </div>
-      <p>Pay-as-you-go access with an API key.</p>
+      <p>{description}</p>
       <div className="field">
         <input
           type="password"
-          aria-label="OpenAI API key"
-          placeholder="sk-…"
+          aria-label={title}
+          placeholder={placeholder}
           autoComplete="off"
           value={connected ? "••••••••••••••••" : key}
           disabled={connected === true}
@@ -54,7 +65,7 @@ export function ApiKeyCard() {
           <button
             type="button"
             className="btn danger"
-            onClick={() => void change(() => tauriChatApi.deleteApiKey(), false)}
+            onClick={() => void change(() => tauriChatApi.deleteApiKey(provider), false)}
           >
             Disconnect
           </button>
@@ -63,7 +74,7 @@ export function ApiKeyCard() {
             type="button"
             className="btn primary"
             disabled={key.trim() === ""}
-            onClick={() => void change(() => tauriChatApi.saveApiKey(key), true)}
+            onClick={() => void change(() => tauriChatApi.saveApiKey(provider, key), true)}
           >
             Save key
           </button>

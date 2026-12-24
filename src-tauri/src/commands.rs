@@ -9,7 +9,10 @@ use tauri::ipc::Channel;
 
 use crate::db::{Chat, Message, Project, Store};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
-use crate::provider::{AuthMethod, Model, NormalizedEvent, OpenAi, Provider, parse_account_models};
+use crate::provider::{
+    AuthMethod, Claude, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
+    provider_by_id, provider_for_model,
+};
 use crate::reply;
 use crate::secrets::{SecretStore, api_key_account};
 
@@ -102,8 +105,8 @@ pub fn add_message(
 }
 
 #[tauri::command]
-pub fn list_auth_methods() -> Vec<AuthMethod> {
-    PROVIDER.auth_methods()
+pub fn list_auth_methods(provider: String) -> Vec<AuthMethod> {
+    provider_by_id(&provider).auth_methods()
 }
 
 fn unix_now() -> i64 {
@@ -117,6 +120,7 @@ fn unix_now() -> i64 {
 #[tauri::command]
 pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, String> {
     let secrets = Arc::clone(&secrets.0);
+    let secrets_for_claude = Arc::clone(&secrets);
     let fetched = tauri::async_runtime::spawn_blocking(move || {
         if !oauth::status(secrets.as_ref()).ok()?.signed_in {
             return None;
@@ -130,7 +134,17 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
     .await
     .ok()
     .flatten();
-    Ok(fetched.unwrap_or_else(|| PROVIDER.list_models()))
+    let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
+    // Claude models are offered once a key is saved for them.
+    let claude_key_saved = secrets_for_claude
+        .get(&api_key_account(Claude.id()))
+        .ok()
+        .flatten()
+        .is_some();
+    if claude_key_saved {
+        models.extend(Claude.list_models());
+    }
+    Ok(models)
 }
 
 #[tauri::command]
@@ -200,22 +214,33 @@ pub fn set_chat_model(state: State<'_, AppState>, id: String, model: String) -> 
 }
 
 #[tauri::command]
-pub fn has_api_key(secrets: State<'_, Secrets>) -> Result<bool, String> {
-    Ok(secrets.0.get(&api_key_account(PROVIDER.id()))?.is_some())
+pub fn has_api_key(secrets: State<'_, Secrets>, provider: String) -> Result<bool, String> {
+    Ok(secrets
+        .0
+        .get(&api_key_account(provider_by_id(&provider).id()))?
+        .is_some())
 }
 
 #[tauri::command]
-pub fn save_api_key(secrets: State<'_, Secrets>, key: String) -> Result<(), String> {
+pub fn save_api_key(
+    secrets: State<'_, Secrets>,
+    provider: String,
+    key: String,
+) -> Result<(), String> {
     let key = key.trim();
     if key.is_empty() {
         return Err("the API key is empty".to_owned());
     }
-    secrets.0.set(&api_key_account(PROVIDER.id()), key)
+    secrets
+        .0
+        .set(&api_key_account(provider_by_id(&provider).id()), key)
 }
 
 #[tauri::command]
-pub fn delete_api_key(secrets: State<'_, Secrets>) -> Result<(), String> {
-    secrets.0.delete(&api_key_account(PROVIDER.id()))
+pub fn delete_api_key(secrets: State<'_, Secrets>, provider: String) -> Result<(), String> {
+    secrets
+        .0
+        .delete(&api_key_account(provider_by_id(&provider).id()))
 }
 
 /// Streams the answer to the chat's saved messages. Events go to `on_event`; the key stays here.
@@ -239,7 +264,7 @@ pub async fn stream_reply(
 
     let outcome = tauri::async_runtime::spawn_blocking(move || {
         reply::stream_reply(
-            &PROVIDER,
+            provider_for_model(&request.model),
             secrets.as_ref(),
             &UreqClient,
             unix_now(),

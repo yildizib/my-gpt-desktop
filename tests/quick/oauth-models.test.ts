@@ -32,3 +32,15 @@ describe("ChatGPT sign-in and models", () => {
     expect(store.getState().chats[0]?.model).toBe("gpt-4.1");
   });
 });
+
+describe("Claude API key", () => {
+  it("E04_C15 a Claude key is kept per provider and does not touch the OpenAI key", async () => {
+    const api = createMemoryChatApi();
+
+    await api.saveApiKey("anthropic", "sk-ant-test");
+
+    expect(await api.hasApiKey("anthropic")).toBe(true);
+    expect(await api.hasApiKey("openai")).toBe(false);
+    expect(await api.listAuthMethods("anthropic")).toEqual(["apiKey"]);
+  });
+});

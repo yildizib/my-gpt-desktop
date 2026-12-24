@@ -1,12 +1,14 @@
 //! The normalized provider interface. The rest of the app depends on this module only, never on a
 //! specific provider's wire format.
 
+mod claude;
 mod openai;
 
 use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 
+pub use claude::Claude;
 pub use openai::{OpenAi, parse_account_models};
 
 /// How a user can authenticate with a provider.
@@ -93,7 +95,7 @@ impl std::fmt::Display for ProviderError {
         match self {
             Self::MissingKey => write!(
                 formatter,
-                "No account is connected. Sign in with ChatGPT or add an API key in Settings."
+                "No account or API key is set up for this model. Add one in Settings."
             ),
             Self::Auth(detail) => write!(formatter, "{detail}"),
             Self::Failed(detail) => {
@@ -139,4 +141,18 @@ pub trait Provider {
         cancel: &AtomicBool,
         on_event: &mut dyn FnMut(NormalizedEvent),
     ) -> Result<(), ProviderError>;
+}
+
+/// The provider that serves a model id.
+pub fn provider_for_model(model: &str) -> &'static dyn Provider {
+    if model.starts_with("claude") {
+        &Claude
+    } else {
+        &OpenAi
+    }
+}
+
+/// The provider with the given id; unknown ids fall back to OpenAI.
+pub fn provider_by_id(id: &str) -> &'static dyn Provider {
+    if id == Claude.id() { &Claude } else { &OpenAi }
 }

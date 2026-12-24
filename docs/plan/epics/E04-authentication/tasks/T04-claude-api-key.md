@@ -2,10 +2,10 @@
 id: T04
 epic: E04
 title: Claude API key provider
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 13
+branch: feature/13/claude-api-key
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Use Claude with an API key through the normalized provider interface.
