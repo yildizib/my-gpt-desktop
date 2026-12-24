@@ -64,6 +64,11 @@ export class MaskVault {
     return value;
   }
 
+  /** Every placeholder with its real value, in the order they were created. */
+  entries(): [token: string, value: string][] {
+    return [...this.valueByToken.entries()];
+  }
+
   /** Resolves once every new placeholder has been saved. */
   flush(): Promise<void> {
     return this.pending;

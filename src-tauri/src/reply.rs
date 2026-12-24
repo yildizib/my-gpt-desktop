@@ -32,6 +32,32 @@ pub fn request_for_chat(store: &Store, chat_id: &str) -> Result<NormalizedReques
     })
 }
 
+/// The request for the next answer when the front end supplies the outbound messages (already
+/// masked). The request is saved as the snapshot of the user's message before it is used, so the
+/// snapshot is the request that goes out.
+pub fn request_with_outbound(
+    store: &Store,
+    chat_id: &str,
+    outbound: Vec<RequestMessage>,
+    turn_message_id: Option<i64>,
+) -> Result<NormalizedRequest, String> {
+    let chat = store
+        .get_chat(chat_id)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "this chat no longer exists".to_owned())?;
+    let request = NormalizedRequest {
+        model: chat.model,
+        messages: outbound,
+    };
+    if let Some(message_id) = turn_message_id {
+        let payload = serde_json::to_string(&request).map_err(|error| error.to_string())?;
+        store
+            .save_outbound_snapshot(message_id, &payload)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(request)
+}
+
 fn google_message(error: &oauth::OAuthError) -> String {
     match error {
         oauth::OAuthError::SignInRequired => {
@@ -96,6 +122,40 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
+
+    #[test]
+    fn E03_C18_the_snapshot_is_the_request_that_is_sent() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Masked", None, "gpt-5").unwrap();
+        let message = store
+            .add_message(&chat.id, "user", "mail a@b.example")
+            .unwrap();
+        let outbound = vec![RequestMessage {
+            role: "user".to_owned(),
+            content: "mail <EMAIL_1>".to_owned(),
+        }];
+
+        let request = request_with_outbound(&store, &chat.id, outbound, Some(message.id)).unwrap();
+
+        let saved = store.outbound_snapshot(message.id).unwrap().unwrap();
+        assert_eq!(saved, serde_json::to_string(&request).unwrap());
+        assert!(saved.contains("<EMAIL_1>"));
+        assert!(!saved.contains("a@b.example"));
+        assert_eq!(request.model, "gpt-5");
+    }
+
+    #[test]
+    fn a_snapshot_is_deleted_with_its_message_and_none_means_not_saved() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Masked", None, "gpt-5").unwrap();
+        let message = store.add_message(&chat.id, "user", "hi").unwrap();
+        request_with_outbound(&store, &chat.id, Vec::new(), None).unwrap();
+        assert_eq!(store.outbound_snapshot(message.id).unwrap(), None);
+
+        request_with_outbound(&store, &chat.id, Vec::new(), Some(message.id)).unwrap();
+        store.delete_chat(&chat.id).unwrap();
+        assert_eq!(store.outbound_snapshot(message.id).unwrap(), None);
+    }
     use crate::oauth::test_support::{FakeHttp, session};
     use crate::provider::Model;
     use crate::secrets::MemorySecrets;

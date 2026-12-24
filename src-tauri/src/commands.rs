@@ -11,8 +11,8 @@ use crate::db::{Chat, Message, Project, Store};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::provider::{
-    AuthMethod, Claude, Gemini, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
-    provider_by_id, provider_for_model,
+    AuthMethod, Claude, Gemini, Model, NormalizedEvent, OpenAi, Provider, RequestMessage,
+    parse_account_models, provider_by_id, provider_for_model,
 };
 use crate::reply;
 use crate::secrets::{SecretStore, api_key_account};
@@ -98,6 +98,14 @@ pub fn save_vault_entry(
     with_store(&state, |store| {
         store.save_vault_entry(&chat_id, &token, &value)
     })
+}
+
+#[tauri::command]
+pub fn outbound_snapshot(
+    state: State<'_, AppState>,
+    message_id: i64,
+) -> Result<Option<String>, String> {
+    with_store(&state, |store| store.outbound_snapshot(message_id))
 }
 
 #[tauri::command]
@@ -364,6 +372,15 @@ pub fn delete_api_key(secrets: State<'_, Secrets>, provider: String) -> Result<(
         .delete(&api_key_account(provider_by_id(&provider).id()))
 }
 
+/// What the front end sends instead of the saved chat: the messages after masking, and the user
+/// message they belong to.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Outbound {
+    messages: Vec<RequestMessage>,
+    turn_message_id: Option<i64>,
+}
+
 /// Streams the answer to the chat's saved messages. Events go to `on_event`; the key stays here.
 #[tauri::command]
 pub async fn stream_reply(
@@ -372,9 +389,20 @@ pub async fn stream_reply(
     streams: State<'_, Streams>,
     chat_id: String,
     stream_id: String,
+    outbound: Option<Outbound>,
     on_event: Channel<NormalizedEvent>,
 ) -> Result<(), String> {
-    let request = with_store(&state, |store| Ok(reply::request_for_chat(store, &chat_id)))??;
+    let request = with_store(&state, |store| {
+        Ok(match outbound {
+            Some(outbound) => reply::request_with_outbound(
+                store,
+                &chat_id,
+                outbound.messages,
+                outbound.turn_message_id,
+            ),
+            None => reply::request_for_chat(store, &chat_id),
+        })
+    })??;
     let cancel = Arc::new(AtomicBool::new(false));
     streams
         .0

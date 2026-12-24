@@ -15,6 +15,7 @@ export const tauriChatApi: ChatApi = {
   listChats: () => invoke<Chat[]>("list_chats"),
   createChat: (title, projectId, model) => invoke<Chat>("create_chat", { title, projectId, model }),
   moveChat: (id, projectId) => invoke<void>("move_chat", { id, projectId }),
+  outboundSnapshot: (messageId) => invoke<string | null>("outbound_snapshot", { messageId }),
   renameChat: (id, title) => invoke<void>("rename_chat", { id, title }),
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),

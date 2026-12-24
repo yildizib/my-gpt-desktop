@@ -28,6 +28,9 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     async moveChat(id, projectId) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, projectId } : chat));
     },
+    async outboundSnapshot() {
+      return null;
+    },
     async renameChat(id, title) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, title } : chat));
     },

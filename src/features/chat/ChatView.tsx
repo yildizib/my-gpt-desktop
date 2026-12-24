@@ -12,12 +12,15 @@ export function ChatView() {
     state.activeChatId ? (state.messagesByChat[state.activeChatId] ?? NO_MESSAGES) : NO_MESSAGES,
   );
   const streaming = useAppStore((state) => state.streamingChatId !== null);
-  const { loadMessages, sendMessage, stopStreaming } = useAppStore((state) => state);
+  const { loadMessages, loadVault, sendMessage, stopStreaming } = useAppStore((state) => state);
   const chatId = chat?.id;
 
   useEffect(() => {
-    if (chatId) void loadMessages(chatId);
-  }, [chatId, loadMessages]);
+    if (chatId) {
+      void loadMessages(chatId);
+      void loadVault(chatId);
+    }
+  }, [chatId, loadMessages, loadVault]);
 
   if (!chat) return <div className="placeholder" />;
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAppStore } from "../../store/use-app-store";
 import { composerKeyAction } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
 import { ProjectPicker } from "./ProjectPicker";
@@ -12,6 +13,8 @@ interface ComposerProps {
 
 export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps) {
   const [text, setText] = useState("");
+  const maskingEnabled = useAppStore((state) => state.maskingEnabled);
+  const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
 
   function send() {
     if (streaming || text.trim() === "") return;
@@ -55,6 +58,28 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
               </button>
             )}
           </div>
+        </div>
+        <div className="strip">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={maskingEnabled}
+            aria-label="Toggle masking"
+            title="Toggle masking"
+            className={maskingEnabled ? "switch on" : "switch"}
+            onClick={() => setMaskingEnabled(!maskingEnabled)}
+          />
+          {maskingEnabled ? (
+            <>
+              <span className="on">🛡 masking on</span>
+              <span>· sensitive values are masked before sending</span>
+            </>
+          ) : (
+            <>
+              <span className="off">⚠ masking off</span>
+              <span>· messages are sent as typed</span>
+            </>
+          )}
         </div>
       </div>
     </div>

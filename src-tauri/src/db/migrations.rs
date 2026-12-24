@@ -42,6 +42,11 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (chat_id, token),
         UNIQUE (chat_id, value)
     );",
+    // 3: what was sent to the model for a user message (already masked), deleted with the message
+    "CREATE TABLE outbound_snapshots (
+        message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+        payload TEXT NOT NULL
+    );",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

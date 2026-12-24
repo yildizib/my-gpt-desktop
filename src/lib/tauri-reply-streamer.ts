@@ -4,7 +4,7 @@ import { type ProviderEvent, textOfEvent } from "./provider-events";
 
 /** Streams the answer through the Rust core, which reads the chat, adds the API key and calls the provider. */
 export const tauriReplyStreamer: ReplyStreamer = {
-  async stream({ chatId }, signal, onDelta) {
+  async stream({ chatId, outbound }, signal, onDelta) {
     const streamId = crypto.randomUUID();
     const channel = new Channel<ProviderEvent>();
     channel.onmessage = (event) => {
@@ -14,7 +14,7 @@ export const tauriReplyStreamer: ReplyStreamer = {
     const cancel = () => void invoke("cancel_stream", { streamId });
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      await invoke("stream_reply", { chatId, streamId, onEvent: channel });
+      await invoke("stream_reply", { chatId, streamId, outbound, onEvent: channel });
     } finally {
       signal.removeEventListener("abort", cancel);
     }

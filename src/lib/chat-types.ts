@@ -41,7 +41,12 @@ export interface ChatMessage extends Message {
 export interface ReplyStreamer {
   /** Calls onDelta for each piece of text, in order. Must stop when the signal is aborted. */
   stream(
-    request: { chatId: string; history: Message[] },
+    request: {
+      chatId: string;
+      history: Message[];
+      /** The messages to send (after masking) and the user message they belong to. */
+      outbound?: { messages: { role: string; content: string }[]; turnMessageId: number };
+    },
     signal: AbortSignal,
     onDelta: (text: string) => void,
   ): Promise<void>;
@@ -70,6 +75,8 @@ export interface ChatApi {
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   searchChatIds(query: string): Promise<string[]>;
+  /** The request sent for a user message, as JSON, or null when none was saved. */
+  outboundSnapshot(messageId: number): Promise<string | null>;
   listMessages(chatId: string): Promise<Message[]>;
   addMessage(chatId: string, role: MessageRole, text: string): Promise<Message>;
   createProject(name: string, instructions: string, defaultModel: string): Promise<Project>;

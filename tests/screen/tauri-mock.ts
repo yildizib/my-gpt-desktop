@@ -44,6 +44,10 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
     const keys = new Set<string>();
+    const vault: [string, string, string][] = []; // chatId, token, value
+    const snapshots = new Map<number, string>();
+    const sentRequests: unknown[] = [];
+    (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
     let nextMessageId = 1000;
@@ -52,7 +56,20 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    async function streamReply(args: { chatId: string; onEvent: { id: number } }) {
+    async function streamReply(args: {
+      chatId: string;
+      outbound?: { messages: unknown[]; turnMessageId?: number };
+      onEvent: { id: number };
+    }) {
+      if (args.outbound) {
+        sentRequests.push(args.outbound.messages);
+        if (args.outbound.turnMessageId !== undefined) {
+          snapshots.set(
+            args.outbound.turnMessageId,
+            JSON.stringify({ messages: args.outbound.messages }),
+          );
+        }
+      }
       const send = callbacks.get(args.onEvent.id);
       let index = 0;
       for (const text of initial.streamChunks ?? []) {
@@ -111,6 +128,13 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
                 ? { ...item, projectId: (args.projectId as string | null) ?? null }
                 : item,
             );
+            return null;
+          case "outbound_snapshot":
+            return snapshots.get(args.messageId as number) ?? null;
+          case "vault_entries":
+            return vault.filter((row) => row[0] === args.chatId).map((row) => [row[1], row[2]]);
+          case "save_vault_entry":
+            vault.push([String(args.chatId), String(args.token), String(args.value)]);
             return null;
           case "rename_chat":
             chats = chats.map((item) =>

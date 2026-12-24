@@ -53,13 +53,13 @@ pub struct Model {
 }
 
 /// One message of the conversation sent to the provider.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct RequestMessage {
     pub role: String,
     pub content: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NormalizedRequest {
     pub model: String,
     pub messages: Vec<RequestMessage>,

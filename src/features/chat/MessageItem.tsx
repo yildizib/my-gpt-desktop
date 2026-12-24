@@ -1,14 +1,24 @@
+import { useState } from "react";
 import type { ChatMessage } from "../../lib/chat-types";
+import { splitMasked, tokensIn } from "../../lifecycle/masked-text";
+import { useAppStore } from "../../store/use-app-store";
 import { Markdown } from "./Markdown";
+import { OutboundPanel } from "./OutboundPanel";
+
+const NO_ENTRIES: [string, string][] = []; // one stable value, so the selector does not change on every render
 
 interface MessageItemProps {
   message: ChatMessage;
   modelName: string;
 }
 
-/** One message as drawn in the prototype: avatar, name, text and (for answers) a copy chip. */
+/** One message as drawn in the prototype: avatar, name, text, masked values and (for answers) a copy chip. */
 export function MessageItem({ message, modelName }: MessageItemProps) {
   const isUser = message.role === "user";
+  const entries = useAppStore((state) => state.vaultByChat[message.chatId] ?? NO_ENTRIES);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const masked = message.streaming ? [] : tokensIn(message.text, entries);
+
   return (
     <div className="col msg-item">
       <div className={`msg ${message.role}`}>
@@ -16,26 +26,53 @@ export function MessageItem({ message, modelName }: MessageItemProps) {
         <div className="body">
           <div className="who">{isUser ? "You" : modelName}</div>
           {isUser ? (
-            <div className="txt">{message.text}</div>
+            <div className="txt">
+              {splitMasked(message.text, entries).map((part, index) =>
+                part.token ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and never reorder
+                  <mark key={index} className="mk" title={`masked as ${part.token}`}>
+                    {part.text}
+                  </mark>
+                ) : (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and never reorder
+                  <span key={index}>{part.text}</span>
+                ),
+              )}
+            </div>
           ) : (
             <div className="txt answer">
               <Markdown text={message.text} />
               {message.streaming && <span className="cursor" />}
             </div>
           )}
-          {!isUser && !message.streaming && (
+          {!message.streaming && (
             <div className="actions">
-              <button
-                type="button"
-                className="chip"
-                onClick={() => void navigator.clipboard.writeText(message.text)}
-              >
-                ⧉ copy
-              </button>
+              {!isUser && (
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => void navigator.clipboard.writeText(message.text)}
+                >
+                  ⧉ copy
+                </button>
+              )}
+              {masked.length > 0 && (
+                <button type="button" className="chip shield" onClick={() => setPanelOpen(true)}>
+                  🛡 masked ({masked.length}) · what the model saw
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
+      {panelOpen && (
+        <OutboundPanel
+          message={message}
+          entries={entries}
+          modelName={modelName}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
     </div>
   );
 }

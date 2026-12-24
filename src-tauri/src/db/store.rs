@@ -237,6 +237,25 @@ impl Store {
         Ok(())
     }
 
+    /// Saves the exact request sent for a user message, replacing an earlier one.
+    pub fn save_outbound_snapshot(&self, message_id: i64, payload: &str) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "INSERT OR REPLACE INTO outbound_snapshots (message_id, payload) VALUES (?1, ?2)",
+            params![message_id, payload],
+        )?;
+        Ok(())
+    }
+
+    pub fn outbound_snapshot(&self, message_id: i64) -> rusqlite::Result<Option<String>> {
+        self.connection
+            .query_row(
+                "SELECT payload FROM outbound_snapshots WHERE message_id = ?1",
+                [message_id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
     /// The mask vault of a chat as (token, value) pairs.
     pub fn vault_entries(&self, chat_id: &str) -> rusqlite::Result<Vec<(String, String)>> {
         let mut statement = self

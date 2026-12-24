@@ -1,6 +1,9 @@
 import { createStore } from "zustand/vanilla";
 import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
+import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
+import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
+import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 
 export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
@@ -13,6 +16,13 @@ export interface Connections {
   claude: boolean;
 }
 
+/** What the lifecycle needs from the outside: the vaults and the saved masking switch. */
+export interface Lifecycle {
+  registry: VaultRegistry;
+  maskingEnabled: boolean;
+  saveMaskingEnabled?(enabled: boolean): void;
+}
+
 export type SettingsTab = "connections" | "plugins" | "appearance";
 
 export interface AppState {
@@ -20,6 +30,10 @@ export interface AppState {
   chats: Chat[];
   models: Model[];
   connections: Connections;
+  /** Whether sensitive values are masked before a request leaves the machine. */
+  maskingEnabled: boolean;
+  /** The placeholders of each chat as (token, real value), for the masking views. */
+  vaultByChat: Record<string, [string, string][]>;
   activeChatId: string | null;
   view: "chat" | "settings" | "project";
   settingsTab: SettingsTab;
@@ -35,6 +49,8 @@ export interface AppState {
   load(): Promise<void>;
   /** Reloads the model list, e.g. after signing in or out. */
   refreshModels(): Promise<void>;
+  setMaskingEnabled(enabled: boolean): void;
+  loadVault(chatId: string): Promise<void>;
   newChat(): Promise<void>;
   openChat(id: string): void;
   openSettings(): void;
@@ -55,7 +71,7 @@ export interface AppState {
 }
 
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
-export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
+export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?: Lifecycle) {
   return createStore<AppState>()((set, get) => {
     async function run(action: () => Promise<void>) {
       try {
@@ -123,6 +139,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       chats: [],
       models: [],
       connections: { openai: false, gemini: false, claude: false },
+      maskingEnabled: lifecycle?.maskingEnabled ?? false,
+      vaultByChat: {},
       activeChatId: null,
       view: "chat",
       settingsTab: "connections",
@@ -173,6 +191,18 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
           if (active && first && !models.some((model) => model.id === active.model)) {
             await get().setModel(active.id, first.id);
           }
+        }),
+
+      setMaskingEnabled: (enabled) => {
+        set({ maskingEnabled: enabled });
+        lifecycle?.saveMaskingEnabled?.(enabled);
+      },
+
+      loadVault: (chatId) =>
+        run(async () => {
+          if (!lifecycle) return;
+          const vault = await lifecycle.registry.vaultFor(chatId);
+          set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
         }),
 
       newChat: () =>
@@ -286,6 +316,29 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
         await run(async () => {
           const userMessage = await api.addMessage(chatId, "user", trimmed);
           const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
+
+          // the request that leaves the machine: masked when masking is on, refused by a gate or sent
+          let vault: MaskVault | null = null;
+          let outbound: { messages: OutboundMessage[]; turnMessageId: number } | undefined;
+          try {
+            vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+            if (vault) {
+              outbound = {
+                messages: await buildOutbound({
+                  history,
+                  vault,
+                  maskingEnabled: get().maskingEnabled,
+                }),
+                turnMessageId: userMessage.id,
+              };
+            }
+          } catch (error) {
+            setMessages(chatId, history); // the message is saved and shown, but nothing was sent
+            throw error;
+          }
+          if (vault) set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
+          const unmasker = vault ? new StreamUnmasker(vault) : null;
+
           const draft: ChatMessage = {
             id: -1,
             chatId,
@@ -302,11 +355,15 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
           const aborted = new Promise<void>((resolve) =>
             controller.signal.addEventListener("abort", () => resolve()),
           );
-          const streaming = streamer.stream({ chatId, history }, controller.signal, (delta) => {
-            if (controller.signal.aborted) return;
-            received += delta;
-            replaceDraft(chatId, { ...draft, text: received });
-          });
+          const streaming = streamer.stream(
+            { chatId, history, outbound },
+            controller.signal,
+            (delta) => {
+              if (controller.signal.aborted) return;
+              received += unmasker ? unmasker.push(delta) : delta;
+              replaceDraft(chatId, { ...draft, text: received });
+            },
+          );
           streaming.catch(() => undefined); // a failure after Stop must not become unhandled
 
           try {
@@ -314,6 +371,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
           } catch (error) {
             streamError = error;
           }
+
+          // a placeholder that never completed is shown as it came
+          if (unmasker) received += unmasker.end();
 
           // Keep and save whatever arrived, also after Stop or a failure.
           try {
