@@ -1,7 +1,7 @@
 ---
 id: E08
 title: Local model assist (Ollama)
-status: in_progress
+status: completed
 issue: 41
 ---
 ## Goal

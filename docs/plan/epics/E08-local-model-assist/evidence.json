@@ -1,0 +1,371 @@
+{
+  "epic": "E08",
+  "tag": "epic-E08-rc2",
+  "commit": "c55c1a5",
+  "date": "2026-12-25 02:52",
+  "criteria": {
+    "E08-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "With Ollama running, the status check reports it as available and lists the installed models.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C1_an_answer_comes_back_as_text",
+        "my-gpt-desktop.ollama::tests::E08_C1_a_running_server_is_available_and_lists_its_models"
+      ],
+      "test_file": [
+        "src-tauri/src/ollama.rs"
+      ]
+    },
+    "E08-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "With Ollama not running, the status check reports \"not available\" without throwing and without a visible error.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C2_a_missing_server_is_reported_as_not_available_without_failing"
+      ],
+      "test_file": [
+        "src-tauri/src/ollama.rs"
+      ]
+    },
+    "E08-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A request to a server that is slow or broken ends after a time limit and reports a failure value, not an exception.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C3_a_broken_answer_is_a_failure_value",
+        "my-gpt-desktop.ollama::tests::E08_C3_a_slow_server_ends_after_the_time_limit_with_a_failure_value"
+      ],
+      "test_file": [
+        "src-tauri/src/ollama.rs"
+      ]
+    },
+    "E08-C4": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Requests go to a loopback address only; any other address is refused unless the user confirmed it in Settings.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C4_only_loopback_addresses_are_accepted_without_confirmation",
+        "my-gpt-desktop.ollama::tests::E08_C4_a_refused_address_never_sends_a_request"
+      ],
+      "test_file": [
+        "src-tauri/src/ollama.rs"
+      ]
+    },
+    "E08-C5": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The requests are made by the Rust core, so the web view needs no network permission for it.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C5_the_web_view_has_no_network_permission_so_requests_go_through_the_core"
+      ],
+      "test_file": [
+        "src-tauri/src/ollama.rs",
+        "src-tauri/src/commands.rs"
+      ]
+    },
+    "E08-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The Settings panel has a \"Local model (Ollama)\" card with an on/off switch, an address field and a model picker.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C6 the Settings panel has a local model card with a switch, an address and a model picker"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C7": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "\"Test\" shows whether Ollama answers and which model was used; when it is missing the card says so in plain words and the app keeps working.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C7 Test says Ollama answered, or says it is missing and masking keeps working",
+        "local-model.spec.ts.E08_C7 a missing Ollama is explained in plain words and the app keeps working"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C8": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The model picker lists the installed models; when none can be listed it shows a hint, not an error dialog.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C8 the picker lists the installed models, or shows a hint when there are none",
+        "local-model.spec.ts.E08_C8 no models gives a hint, not an error dialog"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C9": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The choices are saved and restored after a restart.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C9 the choices are restored after a restart",
+        "tests/quick/local-model-settings.test.ts.E08_C9 the local model settings are saved and restored > starts switched off at a local address",
+        "tests/quick/local-model-settings.test.ts.E08_C9 the local model settings are saved and restored > restores what was saved",
+        "tests/quick/local-model-settings.test.ts.E08_C9 the local model settings are saved and restored > falls back to the defaults when the saved value is damaged"
+      ],
+      "test_file": [
+        "tests/quick/local-model-settings.test.ts",
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C10": {
+      "kind": "manual",
+      "subtask": "T02",
+      "text": "The card matches the look of the other Settings cards and is understandable without reading docs.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:54",
+      "note": "Owner confirmed the card matches the other Settings cards (2026-12-25)."
+    },
+    "E08-C11": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "With the local model on, values it finds are masked as placeholders in the outbound request and restored in the answer.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "masking.spec.ts.with a local model › E08_C11 what the local model finds is masked, highlighted, explained and restored in the answer",
+        "tests/quick/local-masker.test.ts.E08_C11 values the local model finds are masked and restored > masks them next to what the code filter finds, with the same placeholders",
+        "tests/quick/local-masker.test.ts.E08_C11 values the local model finds are masked and restored > keeps earlier values masked on later turns without asking the model again"
+      ],
+      "test_file": [
+        "tests/quick/local-masker.test.ts",
+        "tests/screen/masking.spec.ts"
+      ]
+    },
+    "E08-C12": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The code filter always runs first; the local model only adds values and never removes one the code filter masked.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/local-masker.test.ts.E08_C12 the code filter always runs first and is never undone > keeps what the code filter masked even when the model names it differently"
+      ],
+      "test_file": [
+        "tests/quick/local-masker.test.ts"
+      ]
+    },
+    "E08-C13": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "With the local model off, missing or failing, the message is masked by the code filter alone and no error is shown to the user.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "masking.spec.ts.with a local model › E08_C13 with Ollama missing the message is masked by the code filter and no error appears",
+        "tests/quick/local-masker.test.ts.E08_C13 a missing or failing local model is not an error > falls back to the code filter on no answer",
+        "tests/quick/local-masker.test.ts.E08_C13 a missing or failing local model is not an error > falls back to the code filter on a failure",
+        "tests/quick/local-masker.test.ts.E08_C13 a missing or failing local model is not an error > falls back to the code filter on a slow answer"
+      ],
+      "test_file": [
+        "tests/quick/local-masker.test.ts",
+        "tests/screen/masking.spec.ts"
+      ]
+    },
+    "E08-C14": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "An answer from the local model that is not valid or names text that is not in the message is ignored.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/local-masker.test.ts.E08_C14 unusable answers are ignored > reads a list inside prose or a code fence",
+        "tests/quick/local-masker.test.ts.E08_C14 unusable answers are ignored > drops pieces that are not in the message, are too short or are placeholders",
+        "tests/quick/local-masker.test.ts.E08_C14 unusable answers are ignored > gives an unknown kind the kind OTHER and ignores text that is not a list",
+        "tests/quick/local-masker.test.ts.E08_C14 unusable answers are ignored > adds nothing to the vault for an unreadable answer"
+      ],
+      "test_file": [
+        "tests/quick/local-masker.test.ts"
+      ]
+    },
+    "E08-C15": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The \"what the model saw\" panel lists the values the local model added in its placeholder table, with their kind (NAME, SECRET and so on).",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "masking.spec.ts.with a local model › E08_C15 the panel lists a value the local model added, with its kind"
+      ],
+      "test_file": [
+        "tests/screen/masking.spec.ts"
+      ]
+    },
+    "E08-C16": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "With masking off, the local model is not called.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/local-masker.test.ts.E08_C16 masking off never calls the local model > sends the message as typed and does not ask"
+      ],
+      "test_file": [
+        "tests/quick/local-masker.test.ts"
+      ]
+    },
+    "E08-C26": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The sent message and a waiting answer appear at once, while the local model is still working; Stop during that wait sends nothing (added at the owner's request).",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/send-feedback.test.ts.E08_C26 the sent message shows at once while the local model is still working > shows the user's message and a waiting answer before the request is prepared",
+        "tests/quick/send-feedback.test.ts.E08_C26 the sent message shows at once while the local model is still working > sends nothing when Stop is pressed while the local model is still working"
+      ],
+      "test_file": [
+        "tests/quick/send-feedback.test.ts"
+      ]
+    },
+    "E08-C17": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "A chat becomes \"local only\" by choosing an installed Ollama model in the model picker; its messages go to that model and to no cloud provider, and are sent as typed (nothing leaves the computer, so nothing is masked).",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C17_a_refused_address_is_not_contacted_for_a_local_chat_either",
+        "my-gpt-desktop.ollama::tests::E08_C17_a_local_chat_streams_the_answer_of_the_local_model",
+        "my-gpt-desktop.ollama::tests::E08_C17_stopping_ends_the_stream_without_done",
+        "local-model.spec.ts.a local chat › E08_C17 choosing an installed model makes the chat local and its message goes as typed",
+        "tests/quick/local-chat.test.ts.E08_C17 a local chat is answered by the local model > recognises local model ids",
+        "tests/quick/local-chat.test.ts.E08_C17 a local chat is answered by the local model > sends the text as typed: it stays on this computer, so there is nothing to mask or to ask",
+        "tests/quick/local-chat.test.ts.E08_C17 a local chat is answered by the local model > still masks a cloud chat as before"
+      ],
+      "test_file": [
+        "tests/quick/local-chat.test.ts",
+        "tests/screen/local-model.spec.ts",
+        "src-tauri/src/ollama.rs"
+      ]
+    },
+    "E08-C18": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "A local-only chat works without any provider sign-in.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.reply::tests::E08_C18_a_local_chat_needs_no_sign_in_and_no_key"
+      ],
+      "test_file": [
+        "src-tauri/src/reply.rs"
+      ]
+    },
+    "E08-C19": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "When the local model is unavailable, a local-only chat shows a clear message and sends nothing to the cloud.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "my-gpt-desktop.ollama::tests::E08_C19_a_missing_server_is_an_error_to_show_and_never_a_reason_to_go_elsewhere",
+        "my-gpt-desktop.reply::tests::E08_C19_without_a_local_address_a_local_chat_reports_it_and_sends_nothing",
+        "local-model.spec.ts.a local chat › E08_C19 when Ollama is missing the chat keeps its local model and says why nothing came",
+        "tests/quick/local-chat.test.ts.E08_C19 a local chat is never moved to a cloud model > keeps its model when Ollama cannot be reached and the model list has no local models"
+      ],
+      "test_file": [
+        "tests/quick/local-chat.test.ts",
+        "tests/screen/local-model.spec.ts",
+        "src-tauri/src/ollama.rs",
+        "src-tauri/src/reply.rs"
+      ]
+    },
+    "E08-C20": {
+      "kind": "manual",
+      "subtask": "T04",
+      "text": "A local-only chat is recognisable on screen.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:54",
+      "note": "Owner confirmed a local-only chat is recognisable (2026-12-25)."
+    },
+    "E08-C21": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "The local model card has a \"Masking skill\" text area that starts with a built-in default skill and can be edited.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C21 the card starts with a default masking skill that can be edited"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C22": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "The edited skill is saved and restored after a restart, and \"Reset to default\" brings the built-in one back.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C22 the edited skill is restored after a restart and can be reset"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    },
+    "E08-C23": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "The prompt for the local model contains the skill and the message, and asks for an answer that the masker can read (a JSON list of exact pieces of the message).",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/masking-skill.test.ts.E08_C23 the prompt for the local model > contains the skill and the message and names the answer format"
+      ],
+      "test_file": [
+        "tests/quick/masking-skill.test.ts"
+      ]
+    },
+    "E08-C24": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "An empty skill is replaced by the default, so the local model is never asked without instructions.",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "tests/quick/masking-skill.test.ts.E08_C24 an empty skill uses the default > never asks the model without instructions"
+      ],
+      "test_file": [
+        "tests/quick/masking-skill.test.ts"
+      ]
+    },
+    "E08-C27": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "The masking skill text area is as wide as its card and has a fixed height without a resize handle (added at the owner's request).",
+      "result": "GREEN",
+      "date": "2026-12-25 02:52",
+      "tests": [
+        "local-model.spec.ts.E08_C27 the masking skill text area is as wide as the card and cannot be resized"
+      ],
+      "test_file": [
+        "tests/screen/local-model.spec.ts"
+      ]
+    }
+  }
+}
