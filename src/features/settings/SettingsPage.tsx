@@ -22,13 +22,6 @@ const PROVIDERS: {
     placeholder: "sk-…",
     description: "Pay-as-you-go access with an API key.",
   },
-  {
-    id: "anthropic",
-    name: "Claude",
-    title: "Claude API key",
-    placeholder: "sk-ant-…",
-    description: "Pay-as-you-go access to Claude with an Anthropic API key.",
-  },
 ];
 
 function ProviderConnections({ provider }: { provider: (typeof PROVIDERS)[number] }) {

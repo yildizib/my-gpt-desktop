@@ -10,8 +10,8 @@ use tauri::ipc::Channel;
 use crate::db::{Chat, Message, Project, Store};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::provider::{
-    AuthMethod, Claude, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
-    provider_by_id, provider_for_model,
+    AuthMethod, Model, NormalizedEvent, OpenAi, Provider, parse_account_models, provider_by_id,
+    provider_for_model,
 };
 use crate::reply;
 use crate::secrets::{SecretStore, api_key_account};
@@ -120,7 +120,6 @@ fn unix_now() -> i64 {
 #[tauri::command]
 pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, String> {
     let secrets = Arc::clone(&secrets.0);
-    let secrets_for_claude = Arc::clone(&secrets);
     let fetched = tauri::async_runtime::spawn_blocking(move || {
         if !oauth::status(secrets.as_ref()).ok()?.signed_in {
             return None;
@@ -134,16 +133,7 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
     .await
     .ok()
     .flatten();
-    let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
-    // Claude models are offered once a key is saved for them.
-    let claude_key_saved = secrets_for_claude
-        .get(&api_key_account(Claude.id()))
-        .ok()
-        .flatten()
-        .is_some();
-    if claude_key_saved {
-        models.extend(Claude.list_models());
-    }
+    let models = fetched.unwrap_or_else(|| PROVIDER.list_models());
     Ok(models)
 }
 
