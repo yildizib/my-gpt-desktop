@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "my_gpt_desktop",
+  "project_id": "d5ed931b-72fc-406e-9414-ea859185e7f8"
+}
