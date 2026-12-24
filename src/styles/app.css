@@ -109,7 +109,7 @@ kbd {
   border-color: var(--accent);
 }
 
-.btn-new .search {
+.search {
   display: flex;
   align-items: center;
   gap: 8px;

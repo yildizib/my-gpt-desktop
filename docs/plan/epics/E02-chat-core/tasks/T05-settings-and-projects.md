@@ -23,3 +23,4 @@ The Settings area with its tabs (empty placeholders for Connections and Plugins 
 
 ## Notes
 - Design: `docs/wireframes/index.html` (frozen).
+- #21: a screen test compares computed styles of the app with the frozen prototype in both themes (E02_C31). It found that the search box had no styling (a mistyped `.btn-new .search` selector in app.css), now fixed. This is evidence for the owner; the owner still answers C31.
