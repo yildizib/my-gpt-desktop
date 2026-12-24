@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
+import type { LocalModelMasking } from "../lifecycle/local-masker";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
@@ -21,6 +22,8 @@ export interface Lifecycle {
   registry: VaultRegistry;
   maskingEnabled: boolean;
   saveMaskingEnabled?(enabled: boolean): void;
+  /** The local model that helps to mask, read on every send; `null` when it is off. */
+  localModel?(): LocalModelMasking | null;
 }
 
 export type SettingsTab = "connections" | "plugins" | "appearance";
@@ -328,6 +331,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                   history,
                   vault,
                   maskingEnabled: get().maskingEnabled,
+                  localModel: lifecycle?.localModel?.() ?? null,
                 }),
                 turnMessageId: userMessage.id,
               };

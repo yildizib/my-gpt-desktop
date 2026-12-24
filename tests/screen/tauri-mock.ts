@@ -23,7 +23,7 @@ export interface MockOptions {
   streamChunks?: string[];
   streamDelayMs?: number;
   /** The local Ollama server: running with these models, or missing. */
-  ollama?: { running: boolean; models: string[] };
+  ollama?: { running: boolean; models: string[]; answer?: string };
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -160,7 +160,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
               ? { available: true, models: ollama.models, detail: null }
               : { available: false, models: [], detail: "Ollama is not running at this address." };
           case "ollama_ask":
-            return { text: "ok", error: null };
+            return ollama.running
+              ? { text: ollama.answer ?? "ok", error: null }
+              : { text: null, error: "Ollama is not running at this address." };
           case "has_api_key":
             return keys.has(String(args.provider));
           case "save_api_key":

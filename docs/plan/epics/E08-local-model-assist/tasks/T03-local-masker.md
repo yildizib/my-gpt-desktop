@@ -2,10 +2,10 @@
 id: T03
 epic: E08
 title: Local model as an extra masker
-status: created        # created | in_progress | blocked | completed
-issue: 41
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 46
+branch: feature/46/local-masker
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Ask the local model to find sensitive values the code filter cannot (names, passwords, secrets in free text) and mask them with the same placeholders and vault.
@@ -15,7 +15,7 @@ Ask the local model to find sensitive values the code filter cannot (names, pass
 - E08-C12: The code filter always runs first; the local model only adds values and never removes one the code filter masked.
 - E08-C13: With the local model off, missing or failing, the message is masked by the code filter alone and no error is shown to the user.
 - E08-C14: An answer from the local model that is not valid or names text that is not in the message is ignored.
-- E08-C15: The "what the model saw" panel shows which values the local model added.
+- E08-C15: The "what the model saw" panel lists the values the local model added in its placeholder table, with their kind (NAME, SECRET and so on).
 - E08-C16: With masking off, the local model is not called.
 
 ## Out of scope
@@ -23,3 +23,5 @@ Ask the local model to find sensitive values the code filter cannot (names, pass
 
 ## Notes
 The local model sees the real text; it stays on this machine. The first request may be slow while Ollama loads the model; the send flow shows progress and does not wait forever (time limit from E08-C3).
+- The model is given the text the code filter left, so it only adds values. Only the newest user message is sent to the model; older messages are covered by the values already in the vault (the chat vault keeps them across restarts).
+- A slow model is given up on after 30 seconds and the message goes on with the code filter alone.

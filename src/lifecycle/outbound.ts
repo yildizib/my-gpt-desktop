@@ -1,6 +1,7 @@
 import type { Message } from "../lib/chat-types";
 import { createBasicMasker } from "./basic-masker";
 import { HookPipeline } from "./hook-pipeline";
+import { addLocalFindings, createKnownValueMasker, type LocalModelMasking } from "./local-masker";
 import type { MaskVault } from "./mask-vault";
 
 export interface OutboundMessage {
@@ -25,9 +26,22 @@ export async function buildOutbound(options: {
   vault: MaskVault;
   maskingEnabled: boolean;
   pipeline?: HookPipeline;
+  /** A local model that finds more to mask; only used while masking is on. */
+  localModel?: LocalModelMasking | null;
 }): Promise<OutboundMessage[]> {
   const pipeline = options.pipeline ?? new HookPipeline();
-  if (options.maskingEnabled) pipeline.register(createBasicMasker(options.vault));
+  if (options.maskingEnabled) {
+    const basicMasker = createBasicMasker(options.vault);
+    pipeline.register(basicMasker);
+    pipeline.register(createKnownValueMasker(options.vault));
+    // only the newest user message is new; older ones are covered by the values already in the vault
+    const newest = [...options.history].reverse().find((message) => message.role === "user");
+    if (options.localModel && newest) {
+      // the code filter goes first and the model only sees what is left, so it can add but never take over
+      const codeFiltered = await basicMasker.run(newest.text);
+      await addLocalFindings(options.vault, codeFiltered, options.localModel);
+    }
+  }
 
   const messages: OutboundMessage[] = [];
   for (const message of options.history) {

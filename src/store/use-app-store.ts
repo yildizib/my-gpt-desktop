@@ -1,7 +1,10 @@
 import { useStore } from "zustand";
+import { loadLocalModelSettings } from "../lib/local-model-settings";
 import { tauriChatApi } from "../lib/tauri-chat-api";
+import { tauriOllamaApi } from "../lib/tauri-ollama-api";
 import { tauriReplyStreamer } from "../lib/tauri-reply-streamer";
 import { tauriVaultStorage } from "../lib/tauri-vault-storage";
+import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { VaultRegistry } from "../lifecycle/mask-vault";
 import { type AppState, createAppStore } from "./app-store";
 
@@ -12,9 +15,32 @@ function savedMasking(): boolean {
   return typeof localStorage === "undefined" || localStorage.getItem(MASKING_KEY) !== "off";
 }
 
+/** The local model for masking when it is switched on and a model is chosen; read at every send. */
+function savedLocalModel(): LocalModelMasking | null {
+  const settings = loadLocalModelSettings();
+  if (!settings.enabled || settings.model === "") return null;
+  return {
+    skill: settings.skill,
+    ask: async (prompt) => {
+      try {
+        const answer = await tauriOllamaApi.ask(
+          settings.address,
+          settings.allowRemote,
+          settings.model,
+          prompt,
+        );
+        return answer.text;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
 export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   registry: new VaultRegistry(tauriVaultStorage),
   maskingEnabled: savedMasking(),
+  localModel: savedLocalModel,
   saveMaskingEnabled: (enabled) => localStorage.setItem(MASKING_KEY, enabled ? "on" : "off"),
 });
 
