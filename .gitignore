@@ -93,3 +93,7 @@ local.properties
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Playwright
+test-results/
+playwright-report/

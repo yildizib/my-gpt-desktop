@@ -28,3 +28,4 @@ A chat view where the answer appears while it streams, with markdown and code bl
 
 ## Follow-up
 - #19: after Cmd+N the previous chat's message list stayed in the page above the empty-chat screen (two `.messages` blocks). Fixed by giving both branches of the empty/list switch their own key. Reproduced and verified in a headless browser with a mocked Tauri backend; there is no automated regression test because the project has no browser test setup.
+- #20: the view kept being pulled back to the bottom while an answer streamed, so the user could not scroll up (E02-C16). Scrolling up by hand now stops the following at once. Found and covered by the new Playwright screen tests (`pnpm test:screen`, run by the epic gate as SCREEN_CMD); the new test fails without the fix. The Cmd+N test from #19 passes with and without its fix in headless Chromium, so it does not prove that fix.

@@ -1,0 +1,118 @@
+import type { Page } from "@playwright/test";
+
+export interface MockChat {
+  id: string;
+  projectId: string | null;
+  title: string;
+  model: string;
+  pinned: boolean;
+}
+
+export interface MockMessage {
+  id: number;
+  chatId: string;
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface MockOptions {
+  chats?: MockChat[];
+  messages?: MockMessage[];
+  /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
+  streamChunks?: string[];
+  streamDelayMs?: number;
+}
+
+export const chat = (id: string, title: string): MockChat => ({
+  id,
+  projectId: null,
+  title,
+  model: "gpt-5",
+  pinned: false,
+});
+
+export const message = (
+  id: number,
+  chatId: string,
+  role: "user" | "assistant",
+  text: string,
+): MockMessage => ({ id, chatId, role, text });
+
+/** Replaces the Tauri bridge before the app loads, so the real UI runs without the Rust core. */
+export async function installTauriMock(page: Page, options: MockOptions = {}) {
+  await page.addInitScript((initial: MockOptions) => {
+    let chats = [...(initial.chats ?? [])];
+    const messages = [...(initial.messages ?? [])];
+    let nextId = 1;
+    let nextMessageId = 1000;
+    const callbacks = new Map<number, (raw: unknown) => void>();
+    let nextCallback = 1;
+
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    async function streamReply(args: { chatId: string; onEvent: { id: number } }) {
+      const send = callbacks.get(args.onEvent.id);
+      let index = 0;
+      for (const text of initial.streamChunks ?? []) {
+        await wait(initial.streamDelayMs ?? 20);
+        send?.({ index: index++, message: { type: "text_delta", text } });
+      }
+      send?.({ index: index++, message: { type: "done" } });
+    }
+
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+      transformCallback(callback: (raw: unknown) => void) {
+        const id = nextCallback++;
+        callbacks.set(id, callback);
+        return id;
+      },
+      unregisterCallback(id: number) {
+        callbacks.delete(id);
+      },
+      async invoke(command: string, args: Record<string, unknown>) {
+        switch (command) {
+          case "list_projects":
+            return [];
+          case "list_chats":
+            return chats;
+          case "create_chat": {
+            const created = {
+              id: `new-${nextId++}`,
+              projectId: null,
+              title: String(args.title),
+              model: String(args.model),
+              pinned: false,
+            };
+            chats = [created, ...chats];
+            return created;
+          }
+          case "list_messages":
+            return messages.filter((item) => item.chatId === args.chatId);
+          case "add_message": {
+            const added = {
+              id: nextMessageId++,
+              chatId: args.chatId as string,
+              role: args.role as "user" | "assistant",
+              text: String(args.text),
+            };
+            messages.push(added);
+            return added;
+          }
+          case "set_pinned":
+            chats = chats.map((item) =>
+              item.id === args.id ? { ...item, pinned: Boolean(args.pinned) } : item,
+            );
+            return null;
+          case "list_models":
+            return [{ id: "gpt-5", name: "GPT-5" }];
+          case "list_auth_methods":
+            return ["oauth", "apiKey"];
+          case "stream_reply":
+            return streamReply(args as never);
+          default:
+            return null;
+        }
+      },
+    };
+  }, options);
+}

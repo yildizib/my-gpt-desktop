@@ -12,7 +12,8 @@
     "format:check": "biome format .",
     "typecheck": "tsc --noEmit",
     "test:quick": "vitest run tests/quick --reporter=default --reporter=junit --outputFile.junit=docs/logs/junit/vitest-quick.xml",
-    "test:gate": "vitest run tests/gate --reporter=default --reporter=junit --outputFile.junit=docs/logs/junit/vitest-gate.xml"
+    "test:gate": "vitest run tests/gate --reporter=default --reporter=junit --outputFile.junit=docs/logs/junit/vitest-gate.xml",
+    "test:screen": "playwright test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.1.8",

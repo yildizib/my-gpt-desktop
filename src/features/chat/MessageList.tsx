@@ -14,15 +14,41 @@ interface MessageListProps {
 /** Virtualized list: only the messages near the viewport are mounted, however long the chat is. */
 export function MessageList({ messages, modelName, initialRenderCount }: MessageListProps) {
   const listRef = useRef<VListHandle>(null);
-  const followNewest = useRef(true);
-  const lastText = messages[messages.length - 1]?.text;
+  // Whether the view follows the newest text. Scrolling up by hand turns it off at once: the
+  // list's own scroll-to-end correction fires scroll events that look like "at the bottom", so
+  // the scroll offset alone cannot tell a user's scroll from the list's.
+  const following = useRef(true);
+  const userScrolledDown = useRef(false);
+  const last = messages[messages.length - 1];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when a message is added or its text grows
   useEffect(() => {
-    if (followNewest.current) {
+    // sending a message always brings the conversation back to the bottom
+    if (last?.role === "user") following.current = true;
+    if (following.current) {
       listRef.current?.scrollToIndex(messages.length - 1, { align: "end" });
     }
-  }, [messages.length, lastText]);
+  }, [messages.length, last?.text]);
+
+  useEffect(() => {
+    const insideList = (event: Event) =>
+      event.target instanceof Element && event.target.closest(".messages") !== null;
+    function onWheel(event: WheelEvent) {
+      if (!insideList(event)) return;
+      if (event.deltaY < 0) following.current = false;
+      else if (event.deltaY > 0) userScrolledDown.current = true;
+    }
+    function onPointerDown(event: Event) {
+      // a drag on the scrollbar or a touch can go either way; the scroll position decides
+      if (insideList(event)) userScrolledDown.current = true;
+    }
+    document.addEventListener("wheel", onWheel, { passive: true, capture: true });
+    document.addEventListener("pointerdown", onPointerDown, { capture: true });
+    return () => {
+      document.removeEventListener("wheel", onWheel, { capture: true });
+      document.removeEventListener("pointerdown", onPointerDown, { capture: true });
+    };
+  }, []);
 
   return (
     <VList
@@ -32,7 +58,13 @@ export function MessageList({ messages, modelName, initialRenderCount }: Message
       onScroll={(offset) => {
         const list = listRef.current;
         if (!list) return;
-        followNewest.current = isNearBottom(offset, list.viewportSize, list.scrollSize);
+        if (!isNearBottom(offset, list.viewportSize, list.scrollSize)) {
+          following.current = false;
+        } else if (userScrolledDown.current) {
+          // the user reached the bottom again
+          following.current = true;
+          userScrolledDown.current = false;
+        }
       }}
     >
       {messages.map((message) => (
