@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+import { chat, installTauriMock } from "./tauri-mock";
+
+test.beforeEach(async ({ page }) => {
+  await installTauriMock(page, { chats: [chat("c1", "First chat")] });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Settings/ }).click();
+});
+
+test("E04_C19 the Connections tab shows the four cards with their status", async ({ page }) => {
+  for (const title of ["ChatGPT account", "OpenAI API key", "Google account", "Gemini API key"]) {
+    await expect(page.getByRole("heading", { name: new RegExp(title, "i") })).toBeVisible();
+  }
+  await expect(page.locator(".badge.ok")).toHaveCount(0);
+});
+
+test("E04_C20 saving and removing a key updates the card and the sidebar dot", async ({ page }) => {
+  const dot = page.getByTestId("conn-gemini");
+  await expect(dot).toHaveAttribute("data-on", "false");
+
+  await page.getByLabel("Gemini API key").fill("test-key-value");
+  await page.getByRole("button", { name: "Save key" }).last().click();
+  await expect(page.locator(".badge.ok")).toHaveCount(1);
+  await expect(dot).toHaveAttribute("data-on", "true");
+
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.locator(".badge.ok")).toHaveCount(0);
+  await expect(dot).toHaveAttribute("data-on", "false");
+});
+
+test("E04_C21 a saved API key is never shown again", async ({ page }) => {
+  await page.getByLabel("Gemini API key").fill("super-secret-value");
+  await page.getByRole("button", { name: "Save key" }).last().click();
+  const input = page.getByLabel("Gemini API key");
+  await expect(input).toBeDisabled();
+  await expect(input).not.toHaveValue(/super-secret-value/);
+  await expect(page.locator("body")).not.toContainText("super-secret-value");
+});

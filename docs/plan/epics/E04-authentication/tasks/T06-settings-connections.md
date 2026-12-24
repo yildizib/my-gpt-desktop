@@ -2,9 +2,9 @@
 id: T06
 epic: E04
 title: "Settings: Connections tab"
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
+status: completed
+issue: 23
+branch: feature/23/connection-dots
 pr:
 ---
 ## Goal

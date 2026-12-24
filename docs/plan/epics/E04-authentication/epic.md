@@ -17,10 +17,10 @@ Sign in with OpenAI and Google accounts (OAuth first), keep API keys as the fall
 - T03 OpenAI OAuth with a localhost loopback callback (#12)
 - T04 Claude API key provider (#13)
 - ~~T05 Claude OAuth~~ — dropped on 2026-12-25 with the owner's approval: Anthropic's terms forbid it (ADR 0004). Its criteria E04-C16..C18 were removed with it.
-- T06 Settings screen for the offered connections: OpenAI and Gemini (#)
+- T06 Settings screen for the offered connections: OpenAI and Gemini (#23)
 - T07 Gemini API key provider (#15)
 - T08 Gemini sign-in with a user-owned Google Cloud client (#17)
-- T09 Claude API key back in the UI, deliberately last (#)
+- T09 Claude API key back in the UI, deliberately last (#24)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 

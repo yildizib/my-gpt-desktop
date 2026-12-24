@@ -3,7 +3,7 @@ id: T09
 epic: E04
 title: Claude API key back in the UI
 status: created        # created | in_progress | blocked | completed
-issue:
+issue: 24
 branch:                # feature/<issue-no>/<short-description>
 pr:
 ---

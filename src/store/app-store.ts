@@ -5,12 +5,19 @@ export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
 const NEW_PROJECT_NAME = "New project";
 
+/** Which providers have a credential: a signed-in account or a saved API key. */
+export interface Connections {
+  openai: boolean;
+  gemini: boolean;
+}
+
 export type SettingsTab = "connections" | "plugins" | "appearance";
 
 export interface AppState {
   projects: Project[];
   chats: Chat[];
   models: Model[];
+  connections: Connections;
   activeChatId: string | null;
   view: "chat" | "settings" | "project";
   settingsTab: SettingsTab;
@@ -71,6 +78,19 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       setMessages(chatId, replacement ? [...others, replacement] : others);
     }
 
+    async function loadConnections(): Promise<Connections> {
+      const [openaiAccount, openaiKey, googleAccount, geminiKey] = await Promise.all([
+        api.oauthStatus(),
+        api.hasApiKey("openai"),
+        api.googleStatus(),
+        api.hasApiKey("google"),
+      ]);
+      return {
+        openai: openaiAccount.signedIn || openaiKey,
+        gemini: googleAccount.signedIn || geminiKey,
+      };
+    }
+
     async function refreshChats() {
       set({ chats: await api.listChats() });
     }
@@ -79,6 +99,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       projects: [],
       chats: [],
       models: [],
+      connections: { openai: false, gemini: false },
       activeChatId: null,
       view: "chat",
       settingsTab: "connections",
@@ -92,15 +113,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       load: () => {
         loading ??= run(async () => {
-          const [projects, chats, models] = await Promise.all([
+          const [projects, chats, models, connections] = await Promise.all([
             api.listProjects(),
             api.listChats(),
             api.listModels(),
+            loadConnections(),
           ]);
           set({
             projects,
             chats,
             models,
+            connections,
             activeChatId: chats[0]?.id ?? null,
             expandedProjectIds: projects.map((project) => project.id),
           });
@@ -113,8 +136,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       refreshModels: () =>
         run(async () => {
-          const models = await api.listModels();
-          set({ models });
+          const [models, connections] = await Promise.all([api.listModels(), loadConnections()]);
+          set({ models, connections });
           const active = get().chats.find((chat) => chat.id === get().activeChatId);
           const first = models[0];
           if (active && first && !models.some((model) => model.id === active.model)) {

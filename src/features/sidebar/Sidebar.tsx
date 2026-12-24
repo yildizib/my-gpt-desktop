@@ -51,9 +51,15 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
   rows[target]?.focus();
 }
 
+const CONNECTION_LABELS = [
+  ["openai", "OpenAI"],
+  ["gemini", "Gemini"],
+] as const;
+
 export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, searchRef) {
   const projects = useAppStore((state) => state.projects);
   const chats = useAppStore((state) => state.chats);
+  const connections = useAppStore((state) => state.connections);
   const activeChatId = useAppStore((state) => state.activeChatId);
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const searchQuery = useAppStore((state) => state.searchQuery);
@@ -177,6 +183,14 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
         <button type="button" className="link-btn" onClick={openSettings}>
           ⚙ Settings
         </button>
+        <div className="conn">
+          {CONNECTION_LABELS.map(([key, label]) => (
+            <span key={key} data-testid={`conn-${key}`} data-on={connections[key]}>
+              <i className={connections[key] ? "dot on" : "dot"} />
+              {label}
+            </span>
+          ))}
+        </div>
       </div>
     </aside>
   );

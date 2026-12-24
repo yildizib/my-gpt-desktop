@@ -815,3 +815,24 @@ textarea.input {
   color: var(--ok);
   font-weight: 600;
 }
+
+.conn {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  margin-right: 5px;
+}
+
+.dot.on {
+  background: var(--ok);
+}

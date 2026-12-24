@@ -42,6 +42,7 @@ export const message = (
 export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
+    const keys = new Set<string>();
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
     let nextMessageId = 1000;
@@ -105,6 +106,18 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           case "list_models":
             return [{ id: "gpt-5", name: "GPT-5" }];
+          case "oauth_status":
+            return { signedIn: false, email: null };
+          case "google_status":
+            return { clientConfigured: false, signedIn: false, email: null };
+          case "has_api_key":
+            return keys.has(String(args.provider));
+          case "save_api_key":
+            keys.add(String(args.provider));
+            return null;
+          case "delete_api_key":
+            keys.delete(String(args.provider));
+            return null;
           case "list_auth_methods":
             return ["oauth", "apiKey"];
           case "stream_reply":
