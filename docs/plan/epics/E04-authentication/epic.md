@@ -1,7 +1,7 @@
 ---
 id: E04
 title: Authentication
-status: created        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal
