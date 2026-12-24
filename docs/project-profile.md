@@ -6,7 +6,7 @@ Fill this in for every new project. It belongs to the project: `/devflow update`
 Project: my-gpt-desktop (lightweight desktop chat client; ChatGPT and Claude via OAuth, plugin-based extensions)
 Language and tools: Rust (Tauri v2 core) + TypeScript (React, Vite, Zustand, Tailwind, shadcn/ui); SQLite storage; plugin SDK in TypeScript
 Repo provider (GitHub: gh CLI | GitLab: glab): GitHub (gh CLI); no remote created yet
-Mobile project (yes/no): no (macOS first; Windows/Linux later)
+Mobile project (yes/no): no (macOS desktop only; Windows, Linux and mobile are out of scope)
 Risk level (low/medium/high): high (handles OAuth tokens and masked user data)
 Maximum epic duration: 2 weeks
 Critical core (tested on every change): TODO (candidates: chat lifecycle pipeline, mask vault and stream unmasker, auth/token storage)

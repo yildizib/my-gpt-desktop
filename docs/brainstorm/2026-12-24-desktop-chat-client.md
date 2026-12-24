@@ -9,7 +9,7 @@ Build a lightweight Tauri v2 desktop app where the user talks to ChatGPT and Cla
 Who for: the developer themselves first. Why now: a single client for both providers with data masking is not available in existing apps.
 
 ## What we know
-- Shell: Tauri v2. macOS first; Windows/Linux later. Platform-specific code is kept in one Rust module.
+- Shell: Tauri v2, **macOS desktop only** (decided 2026-12-24; Windows, Linux and mobile are out of scope, so no platform abstraction layer is needed).
 - Sidebar: New chat, search, Projects (expandable, with their chats), standalone Chats, Settings at the bottom.
 - Chats may be standalone or inside a project. Grouping uses project + pin + tag only (no nested folders).
 - Settings v1: OpenAI OAuth, OpenAI API key, Claude OAuth, Claude API key. OAuth is primary.
@@ -31,7 +31,7 @@ Who for: the developer themselves first. Why now: a single client for both provi
 ### Auth
 - Providers expose `auth: AuthMethod[]` (`oauth` | `apiKey`).
 - Order: OpenAI OAuth, Claude API key, Claude OAuth (experimental, off by default if the terms forbid it).
-- OAuth callback: localhost loopback (`127.0.0.1:<random port>`), more consistent across platforms than a deep link.
+- OAuth callback: localhost loopback (`127.0.0.1:<random port>`), simpler to test than a deep link and needs no app-registration step.
 
 ### Chat lifecycle (the core design)
 Turn pipeline:

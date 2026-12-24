@@ -28,7 +28,7 @@ OpenAI OAuth, OpenAI API key, Claude OAuth, Claude API key.
 
 ## Tech
 
-Tauri v2 (Rust core), React + Vite + TypeScript, SQLite. macOS first; Windows and Linux later.
+Tauri v2 (Rust core), React + Vite + TypeScript, SQLite. macOS desktop only.
 
 ## Project workflow
 
@@ -66,7 +66,7 @@ OpenAI OAuth, OpenAI API anahtarı, Claude OAuth, Claude API anahtarı.
 
 ### Teknoloji
 
-Tauri v2 (Rust çekirdek), React + Vite + TypeScript, SQLite. Önce macOS, sonra Windows ve Linux.
+Tauri v2 (Rust çekirdek), React + Vite + TypeScript, SQLite. Yalnızca macOS masaüstü.
 
 ### Çalışma yöntemi
 

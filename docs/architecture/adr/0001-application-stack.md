@@ -5,7 +5,7 @@
 - Related issue: #
 
 ## Context
-We are building a lightweight desktop chat client for ChatGPT and Claude, with OAuth sign-in, local chat storage and TypeScript plugins. It must start small, run on macOS first, and keep platform-specific code in one place so Windows and Linux can follow. The webview-based shell uses the system WebView, so framework runtime size is a minor factor; the chat-UI ecosystem and streaming-markdown support matter more.
+We are building a lightweight desktop chat client for ChatGPT and Claude, with OAuth sign-in, local chat storage and TypeScript plugins. It must start small and it targets **macOS desktop only**; Windows, Linux and mobile are out of scope. The webview-based shell uses the system WebView (WKWebView on macOS), so framework runtime size is a minor factor; the chat-UI ecosystem and streaming-markdown support matter more.
 
 ## Options
 1. Tauri v2 + React + Vite + TypeScript: small native binary, Rust core for keychain, SQLite, HTTP streaming and permission checks; the largest chat-UI ecosystem; strong AI-assisted coding quality.
@@ -15,10 +15,14 @@ We are building a lightweight desktop chat client for ChatGPT and Claude, with O
 ## Decision
 Tauri v2 with a thin Rust core and a React + Vite + TypeScript frontend. State: Zustand. Styling: Tailwind with shadcn/ui. Markdown: streamdown or react-markdown with shiki. Long lists: virtua. Storage: SQLite. The plugin SDK and the lifecycle engine are plain TypeScript with no framework dependency, so the UI layer can change without touching them.
 
-Still open and settled by amendment to this record before the sub-task that needs it: the package manager (E01 T01), the first provider for the API-key path (E02 T04), and the exact markdown library (E02 T03).
+Package manager: pnpm (amendment, 2026-12-24).
+
+Platform: macOS only (amendment, 2026-12-24). The bundle targets are `app` and `dmg`; there is no platform abstraction layer, and macOS APIs (Keychain, WKWebView) may be used directly.
+
+Still open and settled by amendment to this record before the sub-task that needs it: the first provider for the API-key path (E02 T04) and the exact markdown library (E02 T03).
 
 ## Consequences
 - The Rust core is small: keychain, SQLite access, HTTP and stream proxy, OAuth loopback callback, plugin permission checks.
 - Secrets and provider streaming stay in Rust, so API keys never reach the webview unprotected.
-- Platform-specific code goes into a single `platform/` module.
-- Revisit if the webview differences between macOS, Windows and Linux cause UI bugs we cannot work around.
+- Only one webview engine and one OS to test, so UI differences between platforms are not a concern.
+- Revisit this record if another platform is ever wanted: it would need a platform layer for the keychain and the OAuth callback.

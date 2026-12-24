@@ -20,4 +20,4 @@ A provider declares its auth methods and every secret is stored in the OS keycha
 - The sign-in flows (T03, T05).
 
 ## Notes
-Rust `keyring` crate; platform code in the `platform/` module.
+Rust `keyring` crate with the macOS Keychain backend (the app is macOS only).

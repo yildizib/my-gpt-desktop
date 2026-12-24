@@ -9,7 +9,7 @@ Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fall
 
 ## Out of scope
 - Any provider behavior beyond authenticating (provider interface comes from E02).
-- Windows and Linux callback handling (macOS first).
+- Any platform other than macOS (the app is macOS only).
 
 ## Sub-tasks
 - T01 Research: current terms and technical feasibility of OpenAI and Claude OAuth for third-party apps (#)
