@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
-import { isModelEnabled } from "../lib/enabled-providers";
+import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 
 export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
@@ -90,14 +90,19 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
         (error: unknown) => ({ ok: false, error }),
       );
 
+    const noAccount = Promise.resolve({ clientConfigured: false, signedIn: false, email: null });
+
     async function loadConnections(): Promise<Connections> {
       // each source on its own: a failing keychain read for one provider must not hide the others
+      // providers that are switched off are not looked up, so the keychain is not asked about them
+      const offered = enabledProviders();
+      const skipped = Promise.resolve(false);
       const [openaiAccount, openaiKey, googleAccount, geminiKey, claudeKey] = await Promise.all([
         settle(api.oauthStatus()),
         settle(api.hasApiKey("openai")),
-        settle(api.googleStatus()),
-        settle(api.hasApiKey("google")),
-        settle(api.hasApiKey("anthropic")),
+        settle(offered.includes("gemini") ? api.googleStatus() : noAccount),
+        settle(offered.includes("gemini") ? api.hasApiKey("google") : skipped),
+        settle(offered.includes("claude") ? api.hasApiKey("anthropic") : skipped),
       ]);
       const signedIn = (account: typeof openaiAccount | typeof googleAccount) =>
         account.ok && account.value.signedIn;
@@ -134,7 +139,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
           const [projects, chats, modelResult, connections] = await Promise.all([
             api.listProjects(),
             api.listChats(),
-            settle(api.listModels()),
+            settle(api.listModels(enabledProviders())),
             loadConnections(),
           ]);
           const models = modelResult.ok ? modelResult.value.filter(onlyEnabled) : [];
@@ -157,7 +162,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
 
       refreshModels: () =>
         run(async () => {
-          const [allModels, connections] = await Promise.all([api.listModels(), loadConnections()]);
+          const [allModels, connections] = await Promise.all([
+            api.listModels(enabledProviders()),
+            loadConnections(),
+          ]);
           const models = allModels.filter(onlyEnabled);
           set({ models, connections });
           const active = get().chats.find((chat) => chat.id === get().activeChatId);

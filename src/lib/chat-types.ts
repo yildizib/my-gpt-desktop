@@ -1,3 +1,5 @@
+import type { ProviderKey } from "./enabled-providers";
+
 export interface Project {
   id: string;
   name: string;
@@ -73,7 +75,8 @@ export interface ChatApi {
   createProject(name: string, instructions: string, defaultModel: string): Promise<Project>;
   updateProject(project: Project): Promise<void>;
   listAuthMethods(provider: ProviderId): Promise<AuthMethod[]>;
-  listModels(): Promise<Model[]>;
+  /** The models of the offered providers; the others are not looked up (and not asked of the keychain). */
+  listModels(providers: ProviderKey[]): Promise<Model[]>;
   setChatModel(id: string, model: string): Promise<void>;
   /** Whether a ChatGPT account is signed in, and which one. */
   oauthStatus(): Promise<OAuthStatus>;

@@ -26,7 +26,7 @@ export const tauriChatApi: ChatApi = {
   updateProject: ({ id, name, instructions, defaultModel }) =>
     invoke<void>("update_project", { id, name, instructions, defaultModel }),
   listAuthMethods: (provider) => invoke<AuthMethod[]>("list_auth_methods", { provider }),
-  listModels: () => invoke<Model[]>("list_models"),
+  listModels: (providers) => invoke<Model[]>("list_models", { providers }),
   setChatModel: (id, model) => invoke<void>("set_chat_model", { id, model }),
   oauthStatus: () => invoke<OAuthStatus>("oauth_status"),
   oauthSignIn: () => invoke<OAuthStatus>("oauth_sign_in"),

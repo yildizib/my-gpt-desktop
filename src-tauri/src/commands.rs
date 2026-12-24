@@ -125,7 +125,10 @@ fn unix_now() -> i64 {
 /// sign-in. A signed-in account whose catalog cannot be fetched is an error, so the app never
 /// shows models the account may not have.
 #[tauri::command]
-pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, String> {
+pub async fn list_models(
+    secrets: State<'_, Secrets>,
+    providers: Vec<String>,
+) -> Result<Vec<Model>, String> {
     let secrets = Arc::clone(&secrets.0);
     let secrets_for_gemini = Arc::clone(&secrets);
     let fetched =
@@ -155,25 +158,31 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
         .map_err(|error| error.to_string())??;
     let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
     // Gemini models are offered once a key is saved or a Google account is signed in.
-    let gemini_key_saved = secrets_for_gemini
-        .get(&api_key_account(Gemini.id()))
-        .ok()
-        .flatten()
-        .is_some();
-    let google_signed_in = google_oauth::status(secrets_for_gemini.as_ref())
-        .map(|status| status.signed_in)
-        .unwrap_or(false);
-    if gemini_key_saved || google_signed_in {
-        models.extend(Gemini.list_models());
+    // Only the providers the app offers are looked up, so the keychain is not asked about the rest.
+    let offered = |name: &str| providers.iter().any(|provider| provider == name);
+    if offered("gemini") {
+        let gemini_key_saved = secrets_for_gemini
+            .get(&api_key_account(Gemini.id()))
+            .ok()
+            .flatten()
+            .is_some();
+        let google_signed_in = google_oauth::status(secrets_for_gemini.as_ref())
+            .map(|status| status.signed_in)
+            .unwrap_or(false);
+        if gemini_key_saved || google_signed_in {
+            models.extend(Gemini.list_models());
+        }
     }
     // Claude models are offered once an API key is saved (account sign-in is not allowed).
-    let claude_key_saved = secrets_for_gemini
-        .get(&api_key_account(Claude.id()))
-        .ok()
-        .flatten()
-        .is_some();
-    if claude_key_saved {
-        models.extend(Claude.list_models());
+    if offered("claude") {
+        let claude_key_saved = secrets_for_gemini
+            .get(&api_key_account(Claude.id()))
+            .ok()
+            .flatten()
+            .is_some();
+        if claude_key_saved {
+            models.extend(Claude.list_models());
+        }
     }
     Ok(models)
 }

@@ -20,3 +20,4 @@ Only OpenAI is offered. Gemini and Claude stay in the code but are hidden and di
 ## Notes
 Decided by the owner on 2026-12-25. The E04 screen tests that exercise the Gemini and Claude cards switch them on through the setting.
 - #33: the model list failure now names its cause, a failing keychain read no longer falls back to the built-in list, and one provider's failing status read no longer hides the other providers' connection dots.
+- #34: the keychain is no longer asked about providers that are switched off (fewer macOS password prompts).
