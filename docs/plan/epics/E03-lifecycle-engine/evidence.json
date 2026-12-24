@@ -324,9 +324,9 @@
       "kind": "manual",
       "subtask": "T04",
       "text": "The masking views match the prototype.",
-      "result": "EMPTY",
-      "date": "",
-      "note": ""
+      "result": "GREEN",
+      "date": "2026-12-25 02:26",
+      "note": "Owner confirmed the masking views match the prototype (2026-12-25)."
     },
     "E03-C25": {
       "kind": "automatic",

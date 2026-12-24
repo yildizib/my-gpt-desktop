@@ -1,7 +1,7 @@
 ---
 id: E03
 title: Chat lifecycle engine
-status: in_progress
+status: completed
 issue:
 ---
 ## Goal
