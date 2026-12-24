@@ -320,29 +320,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const userMessage = await api.addMessage(chatId, "user", trimmed);
           const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
 
-          // the request that leaves the machine: masked when masking is on, refused by a gate or sent
-          let vault: MaskVault | null = null;
-          let outbound: { messages: OutboundMessage[]; turnMessageId: number } | undefined;
-          try {
-            vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
-            if (vault) {
-              outbound = {
-                messages: await buildOutbound({
-                  history,
-                  vault,
-                  maskingEnabled: get().maskingEnabled,
-                  localModel: lifecycle?.localModel?.() ?? null,
-                }),
-                turnMessageId: userMessage.id,
-              };
-            }
-          } catch (error) {
-            setMessages(chatId, history); // the message is saved and shown, but nothing was sent
-            throw error;
-          }
-          if (vault) set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
-          const unmasker = vault ? new StreamUnmasker(vault) : null;
-
+          // the user's message and the waiting answer appear at once, before the request is prepared
           const draft: ChatMessage = {
             id: -1,
             chatId,
@@ -352,13 +330,47 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           };
           setMessages(chatId, [...history, draft]);
           set({ streamingChatId: chatId });
-
           const controller = new AbortController();
           streamController = controller;
-          let received = "";
           const aborted = new Promise<void>((resolve) =>
             controller.signal.addEventListener("abort", () => resolve()),
           );
+          const finish = () => {
+            streamController = null;
+            set({ streamingChatId: null });
+          };
+
+          // the request that leaves the machine: masked when masking is on, refused by a gate or sent
+          let vault: MaskVault | null = null;
+          let outbound: { messages: OutboundMessage[]; turnMessageId: number } | undefined;
+          try {
+            vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+            if (vault) {
+              const building = buildOutbound({
+                history,
+                vault,
+                maskingEnabled: get().maskingEnabled,
+                localModel: lifecycle?.localModel?.() ?? null,
+              });
+              building.catch(() => undefined); // a failure after Stop must not become unhandled
+              // Stop works while the request is still being prepared (the local model may be slow)
+              const messages = await Promise.race([building, aborted.then(() => null)]);
+              if (messages) outbound = { messages, turnMessageId: userMessage.id };
+            }
+          } catch (error) {
+            replaceDraft(chatId, null); // the message is saved and shown, but nothing was sent
+            finish();
+            throw error;
+          }
+          if (vault) set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
+          if (controller.signal.aborted) {
+            replaceDraft(chatId, null); // stopped while the request was being prepared: nothing is sent
+            finish();
+            return;
+          }
+          const unmasker = vault ? new StreamUnmasker(vault) : null;
+
+          let received = "";
           const streaming = streamer.stream(
             { chatId, history, outbound },
             controller.signal,
@@ -384,8 +396,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             if (received === "") replaceDraft(chatId, null);
             else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
           } finally {
-            streamController = null;
-            set({ streamingChatId: null });
+            finish();
           }
           if (streamError) throw streamError;
         });

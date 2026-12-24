@@ -17,6 +17,7 @@ Ask the local model to find sensitive values the code filter cannot (names, pass
 - E08-C14: An answer from the local model that is not valid or names text that is not in the message is ignored.
 - E08-C15: The "what the model saw" panel lists the values the local model added in its placeholder table, with their kind (NAME, SECRET and so on).
 - E08-C16: With masking off, the local model is not called.
+- E08-C26: The sent message and a waiting answer appear at once, while the local model is still working; Stop during that wait sends nothing (added at the owner's request).
 
 ## Out of scope
 - Tool results and attachments (they keep the code filter).

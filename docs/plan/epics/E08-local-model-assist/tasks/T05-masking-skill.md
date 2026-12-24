@@ -15,6 +15,7 @@ The user decides what the local model should mask by editing a "skill": a plain-
 - E08-C22: The edited skill is saved and restored after a restart, and "Reset to default" brings the built-in one back.
 - E08-C23: The prompt for the local model contains the skill and the message, and asks for an answer that the masker can read (a JSON list of exact pieces of the message).
 - E08-C24: An empty skill is replaced by the default, so the local model is never asked without instructions.
+- E08-C27: The masking skill text area is as wide as its card and has a fixed height without a resize handle (added at the owner's request).
 
 ## Out of scope
 - Sending the prompt and using the answer (T03).

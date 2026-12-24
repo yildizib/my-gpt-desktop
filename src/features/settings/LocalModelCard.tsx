@@ -140,11 +140,11 @@ export function LocalModelCard() {
             />{" "}
             Allow a server on another computer (it will see your real text)
           </label>
-          <div className="field">
+          <div className="field stack">
             <label htmlFor="masking-skill">Masking skill</label>
             <textarea
               id="masking-skill"
-              rows={7}
+              className="skill"
               value={settings.skill === "" ? DEFAULT_MASKING_SKILL : settings.skill}
               onChange={(event) => change({ skill: event.target.value })}
             />

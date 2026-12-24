@@ -98,3 +98,18 @@ test("E08_C22 the edited skill is restored after a restart and can be reset", as
   await page.getByRole("button", { name: "Reset to default" }).click();
   await expect(page.getByLabel("Masking skill")).toContainText("must not leave this computer");
 });
+
+test("E08_C27 the masking skill text area is as wide as the card and cannot be resized", async ({
+  page,
+}) => {
+  await openCard(page, { running: true, models: [] });
+  await page.getByRole("switch", { name: "Use a local model" }).click();
+  const skill = page.getByLabel("Masking skill");
+
+  const resize = await skill.evaluate((element) => getComputedStyle(element).resize);
+  expect(resize).toBe("none");
+  const box = await skill.boundingBox();
+  const card = await page.locator(".card", { hasText: "Local model (Ollama)" }).boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan((card?.width ?? 1) - 60);
+  expect(box?.height).toBeGreaterThanOrEqual(300);
+});
