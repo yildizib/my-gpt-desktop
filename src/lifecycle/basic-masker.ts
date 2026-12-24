@@ -9,11 +9,14 @@ const SENSITIVE =
  * The masker that ships with the app until the `pii-masker` plugin (E05) takes over: it swaps
  * sensitive values for the vault's placeholders on `input:transform`.
  */
-export function createBasicMasker(vault: Pick<MaskVault, "mask">): TransformHook<string> {
+export function createBasicMasker(
+  vault: Pick<MaskVault, "mask">,
+  stage = "input:transform",
+): TransformHook<string> {
   return {
     kind: "transform",
     id: "basic-masker",
-    stage: "input:transform",
+    stage,
     priority: 1,
     critical: true,
     run: (text) =>

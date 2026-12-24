@@ -2,10 +2,10 @@
 id: T05
 epic: E03
 title: Tool-call loop
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 39
+branch: feature/39/tool-call-loop
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Execute model tool calls safely: unmask only after approval, mask results before they go back.
@@ -22,3 +22,4 @@ Execute model tool calls safely: unmask only after approval, mask results before
 
 ## Notes
 Reference: `docs/architecture/chat-lifecycle.md`. Stages 8 and 9.
+- Built as an engine with injected model, tools and approval; wiring the loop into the real provider streams comes with the first concrete tool (E06), because no provider request carries tool definitions yet.
