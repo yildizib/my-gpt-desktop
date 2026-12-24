@@ -237,6 +237,30 @@ impl Store {
         Ok(())
     }
 
+    /// The mask vault of a chat as (token, value) pairs.
+    pub fn vault_entries(&self, chat_id: &str) -> rusqlite::Result<Vec<(String, String)>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT token, value FROM vault_entries WHERE chat_id = ?1 ORDER BY rowid")?;
+        statement
+            .query_map([chat_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
+    /// Remembers a placeholder for a value. Saving the same pair again changes nothing.
+    pub fn save_vault_entry(
+        &self,
+        chat_id: &str,
+        token: &str,
+        value: &str,
+    ) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "INSERT OR IGNORE INTO vault_entries (chat_id, token, value) VALUES (?1, ?2, ?3)",
+            params![chat_id, token, value],
+        )?;
+        Ok(())
+    }
+
     pub fn set_model(&self, id: &str, model: &str) -> rusqlite::Result<()> {
         self.connection.execute(
             "UPDATE chats SET model = ?1 WHERE id = ?2",
@@ -506,6 +530,29 @@ mod tests {
 
         assert!(store.rename_chat(&chat.id, "   ").is_err());
         assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "New name");
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E03_C12_deleting_a_chat_deletes_its_vault() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Secrets", None, "").unwrap();
+        let other = store.create_chat("Other", None, "").unwrap();
+        store
+            .save_vault_entry(&chat.id, "<EMAIL_1>", "a@b.example")
+            .unwrap();
+        store
+            .save_vault_entry(&chat.id, "<EMAIL_1>", "a@b.example")
+            .unwrap();
+        store
+            .save_vault_entry(&other.id, "<EMAIL_1>", "c@d.example")
+            .unwrap();
+        assert_eq!(store.vault_entries(&chat.id).unwrap().len(), 1);
+
+        store.delete_chat(&chat.id).unwrap();
+
+        assert!(store.vault_entries(&chat.id).unwrap().is_empty());
+        assert_eq!(store.vault_entries(&other.id).unwrap().len(), 1);
     }
 
     #[test]

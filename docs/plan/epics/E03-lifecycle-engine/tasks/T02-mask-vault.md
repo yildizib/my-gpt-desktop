@@ -2,10 +2,10 @@
 id: T02
 epic: E03
 title: Mask vault
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed
+issue: 36
+branch: feature/36/mask-vault
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A per-chat vault that maps real values to deterministic placeholders and back.

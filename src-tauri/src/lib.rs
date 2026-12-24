@@ -28,6 +28,8 @@ pub fn run() {
             commands::create_chat,
             commands::move_chat,
             commands::rename_chat,
+            commands::vault_entries,
+            commands::save_vault_entry,
             commands::set_pinned,
             commands::delete_chat,
             commands::search_chat_ids,

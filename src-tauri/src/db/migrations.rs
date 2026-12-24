@@ -34,6 +34,14 @@ const MIGRATIONS: &[&str] = &[
         tag TEXT NOT NULL,
         PRIMARY KEY (chat_id, tag)
     );",
+    // 2: the per-chat mask vault (ADR 0002); deleted together with its chat
+    "CREATE TABLE vault_entries (
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        token TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (chat_id, token),
+        UNIQUE (chat_id, value)
+    );",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

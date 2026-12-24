@@ -81,6 +81,26 @@ pub fn rename_chat(state: State<'_, AppState>, id: String, title: String) -> Res
 }
 
 #[tauri::command]
+pub fn vault_entries(
+    state: State<'_, AppState>,
+    chat_id: String,
+) -> Result<Vec<(String, String)>, String> {
+    with_store(&state, |store| store.vault_entries(&chat_id))
+}
+
+#[tauri::command]
+pub fn save_vault_entry(
+    state: State<'_, AppState>,
+    chat_id: String,
+    token: String,
+    value: String,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        store.save_vault_entry(&chat_id, &token, &value)
+    })
+}
+
+#[tauri::command]
 pub fn set_pinned(state: State<'_, AppState>, id: String, pinned: bool) -> Result<(), String> {
     with_store(&state, |store| store.set_pinned(&id, pinned))
 }
