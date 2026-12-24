@@ -1,7 +1,7 @@
 ---
 id: E02
 title: Chat core
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal

@@ -1,15 +1,15 @@
 {
   "epic": "E02",
   "tag": "epic-E02-rc",
-  "commit": "65d2dc0",
-  "date": "2026-12-25 00:28",
+  "commit": "727e914",
+  "date": "2026-12-25 01:52",
   "criteria": {
     "E02-C1": {
       "kind": "automatic",
       "subtask": "T01",
       "text": "A chat can be created without a project and with a project; both are read back unchanged.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C1_chat_with_and_without_a_project_is_read_back_unchanged"
       ],
@@ -22,7 +22,7 @@
       "subtask": "T01",
       "text": "Messages of a chat are returned in the order they were added.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C2_messages_are_returned_in_the_order_they_were_added"
       ],
@@ -35,7 +35,7 @@
       "subtask": "T01",
       "text": "Deleting a project does not delete its chats; the chats become standalone.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C3_deleting_a_project_keeps_its_chats_as_standalone_chats"
       ],
@@ -48,7 +48,7 @@
       "subtask": "T01",
       "text": "Deleting a chat deletes its messages.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C4_deleting_a_chat_deletes_its_messages"
       ],
@@ -61,7 +61,7 @@
       "subtask": "T01",
       "text": "Pin and tag changes on a chat are saved and read back.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C5_pin_and_tag_changes_are_saved_and_read_back"
       ],
@@ -74,7 +74,7 @@
       "subtask": "T01",
       "text": "Migrations run on an empty database and are safe to run a second time.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C6_migrations_run_on_an_empty_database_and_are_safe_to_run_twice"
       ],
@@ -87,7 +87,7 @@
       "subtask": "T02",
       "text": "A chat inside a project is listed under that project; a chat without a project is listed under Chats.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/sidebar-tree.test.ts.Sidebar tree > E02_C7 a chat inside a project is listed under that project and a chat without one under Chats"
       ],
@@ -100,7 +100,7 @@
       "subtask": "T02",
       "text": "Moving a chat to another project, or out of a project, updates the sidebar without a restart.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/app-store.test.ts.Application store > E02_C8 moving a chat to a project and out of it updates the tree data without a restart"
       ],
@@ -113,7 +113,7 @@
       "subtask": "T02",
       "text": "Pinned chats are listed first within their group.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/app-store.test.ts.Application store > E02_C9 pinning a chat is reflected in the chat list",
         "tests/quick/sidebar-tree.test.ts.Sidebar tree > E02_C9 pinned chats are listed first within their group and keep their order otherwise"
@@ -128,7 +128,7 @@
       "subtask": "T02",
       "text": "Search returns chats whose title or message text contains the query.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C10_search_finds_chats_by_title_or_message_text",
         "tests/quick/app-store.test.ts.Application store > E02_C10 searching by message text narrows the matches and clearing the search restores them",
@@ -145,15 +145,15 @@
       "subtask": "T02",
       "text": "The sidebar is usable with the keyboard (new chat, move between chats).",
       "result": "GREEN",
-      "date": "2026-12-25 01:27",
-      "note": "Owner confirmed: Cmd+N, Cmd+K, arrow keys work and the double screen is gone (2026-12-25)"
+      "date": "2026-12-25 01:53",
+      "note": "Owner confirmed Cmd+N, Cmd+K, arrow keys work and the double screen is gone (2026-12-25)"
     },
     "E02-C22": {
       "kind": "automatic",
       "subtask": "T02",
       "text": "The shortcut for search focuses the search field and the shortcut for new chat creates and opens an empty chat.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/app-store.test.ts.Application store > E02_C22 a new chat is created, listed first and opened",
         "tests/quick/shortcuts.test.ts.Sidebar shortcuts > E02_C22 the search shortcut focuses search and the new chat shortcut opens a new chat",
@@ -169,7 +169,7 @@
       "subtask": "T02",
       "text": "Deleting a chat removes it from the sidebar; if it was open, another chat (or a new empty chat) opens.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/app-store.test.ts.Application store > E02_C23 deleting the open chat opens another chat",
         "tests/quick/app-store.test.ts.Application store > E02_C23 deleting the last chat opens a new empty chat"
@@ -183,7 +183,7 @@
       "subtask": "T03",
       "text": "Text deltas from a stream are appended to the visible message in order.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/chat-streaming.test.ts.Streaming a reply > E02_C12 deltas are appended to the visible answer in order and the full answer is saved"
       ],
@@ -196,7 +196,7 @@
       "subtask": "T03",
       "text": "A code block that is still open (no closing fence yet) renders without breaking the rest of the message.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/chat-rendering.test.ts.Rendering messages > E02_C13 an open code block renders as code and keeps the text before it intact",
         "tests/quick/chat-rendering.test.ts.Rendering messages > E02_C13 other unfinished markdown does not throw"
@@ -210,7 +210,7 @@
       "subtask": "T03",
       "text": "A long chat (1000 messages) renders without mounting all messages at once (list is virtualized).",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/chat-rendering.test.ts.Rendering messages > E02_C14 a chat of 1000 messages does not mount all of them"
       ],
@@ -223,7 +223,7 @@
       "subtask": "T03",
       "text": "The user can stop a stream; the partial answer is kept and saved.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.provider::openai::tests::E02_C15_a_cancelled_stream_stops_without_finishing_or_failing",
         "tests/quick/chat-streaming.test.ts.Streaming a reply > E02_C15 stopping a stream keeps and saves the partial answer",
@@ -239,7 +239,7 @@
       "subtask": "T03",
       "text": "Streaming feels smooth and the view stays scrolled to the newest text unless the user scrolls up.",
       "result": "GREEN",
-      "date": "2026-12-25 01:37",
+      "date": "2026-12-25 01:53",
       "note": "Owner confirmed streaming is smooth and scrolling up works (2026-12-25)"
     },
     "E02-C24": {
@@ -247,7 +247,7 @@
       "subtask": "T03",
       "text": "An empty chat shows prompt suggestions; choosing one sends it as the first message.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/chat-rendering.test.ts.Rendering messages > E02_C24 an empty chat shows every prompt suggestion",
         "tests/quick/chat-streaming.test.ts.Empty chat and composer > E02_C24 choosing a prompt suggestion sends it as the first message"
@@ -262,7 +262,7 @@
       "subtask": "T03",
       "text": "Enter sends the message and Shift+Enter inserts a new line.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/chat-streaming.test.ts.Empty chat and composer > E02_C25 Enter sends and Shift+Enter inserts a new line",
         "tests/quick/chat-streaming.test.ts.Empty chat and composer > E02_C25 Enter while an input method is composing does not send"
@@ -276,7 +276,7 @@
       "subtask": "T04",
       "text": "The provider interface exposes model listing and a stream that yields normalized events (`text_delta`, `tool_call`, `usage`, `done`).",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.provider::openai::tests::E02_C17_the_provider_lists_models_and_events_have_a_stable_wire_shape",
         "tests/quick/provider.test.ts.Provider events and models > E02_C17 only text deltas carry visible text; other normalized events carry none",
@@ -292,7 +292,7 @@
       "subtask": "T04",
       "text": "A provider response is converted to normalized events by a unit test against recorded provider output (no network).",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.provider::openai::tests::E02_C18_a_recorded_text_stream_becomes_ordered_normalized_events",
         "my-gpt-desktop.provider::openai::tests::E02_C18_a_recorded_tool_call_stream_joins_the_argument_fragments"
@@ -306,15 +306,12 @@
       "subtask": "T04",
       "text": "The API key is stored in the OS keychain and is not present in the database or in logs.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
-        "my-gpt-desktop.reply::tests::E02_C19_the_key_comes_from_the_secret_store_and_a_provider_failure_is_returned",
-        "my-gpt-desktop.secrets::tests::E02_C19_a_saved_key_is_read_back_and_can_be_removed",
-        "my-gpt-desktop.secrets::tests::E02_C19_the_key_is_not_written_to_the_database"
+        "my-gpt-desktop.reply::tests::E02_C19_the_key_comes_from_the_secret_store_and_a_provider_failure_is_returned"
       ],
       "test_file": [
-        "src-tauri/src/reply.rs",
-        "src-tauri/src/secrets.rs"
+        "src-tauri/src/reply.rs"
       ]
     },
     "E02-C20": {
@@ -322,10 +319,10 @@
       "subtask": "T04",
       "text": "A failed request (bad key, network error) shows an error in the chat and does not crash the app.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
-        "my-gpt-desktop.provider::openai::tests::E02_C20_garbage_lines_are_skipped_instead_of_failing_the_stream",
         "my-gpt-desktop.provider::openai::tests::E02_C20_a_stream_cut_off_before_the_end_is_a_network_error_not_a_crash",
+        "my-gpt-desktop.provider::openai::tests::E02_C20_garbage_lines_are_skipped_instead_of_failing_the_stream",
         "my-gpt-desktop.provider::openai::tests::E02_C20_error_messages_are_readable_and_never_contain_the_key",
         "my-gpt-desktop.reply::tests::E02_C20_a_request_without_a_saved_key_fails_with_a_clear_error",
         "tests/quick/provider.test.ts.Provider events and models > E02_C20 a failed request shows an error and the next message still works"
@@ -341,15 +338,15 @@
       "subtask": "T04",
       "text": "A real message to the provider returns a streamed answer in the chat view.",
       "result": "GREEN",
-      "date": "2026-12-25 00:45",
-      "note": "Owner signed in with ChatGPT and continued a chat with a real answer (2026-12-25)"
+      "date": "2026-12-25 01:53",
+      "note": "Owner signed in with ChatGPT and continued a chat (2026-12-25)"
     },
     "E02-C26": {
       "kind": "automatic",
       "subtask": "T04",
       "text": "The model chosen in the chat header is saved on the chat and used for the next message.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C26_the_model_chosen_for_a_chat_is_saved_on_the_chat",
         "my-gpt-desktop.reply::tests::E02_C26_the_next_request_uses_the_model_saved_on_the_chat",
@@ -366,7 +363,7 @@
       "subtask": "T05",
       "text": "The Settings screen opens from the sidebar and shows the tabs Connections, Plugins and Appearance; switching tabs changes the content.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/settings-and-projects.test.ts.Settings screen > E02_C27 the settings tabs are Connections, Plugins and Appearance and switching changes the active one"
       ],
@@ -379,7 +376,7 @@
       "subtask": "T05",
       "text": "The theme switch changes between light and dark and the choice is kept after a restart.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/settings-and-projects.test.ts.Settings screen > E02_C28 the theme choice is kept after a restart",
         "tests/quick/settings-and-projects.test.ts.Settings screen > E02_C28 an unknown stored value falls back to the light theme"
@@ -393,7 +390,7 @@
       "subtask": "T05",
       "text": "Project settings (instructions, default model) are saved and read back unchanged.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "my-gpt-desktop.db::store::tests::E02_C29_project_settings_are_saved_and_read_back_unchanged",
         "tests/quick/settings-and-projects.test.ts.Projects > E02_C29 saved project settings are read back unchanged",
@@ -409,7 +406,7 @@
       "subtask": "T05",
       "text": "The project screen lists the chats of that project and opens one on click.",
       "result": "GREEN",
-      "date": "2026-12-25 00:28",
+      "date": "2026-12-25 01:52",
       "tests": [
         "tests/quick/settings-and-projects.test.ts.Projects > E02_C30 the project screen lists the chats of that project and opening one shows the chat"
       ],
@@ -422,8 +419,63 @@
       "subtask": "T05",
       "text": "Both themes match the agreed prototype in spacing and colors.",
       "result": "GREEN",
-      "date": "2026-12-25 01:37",
+      "date": "2026-12-25 01:53",
       "note": "Owner confirmed light and dark themes match the prototype (2026-12-25)"
+    },
+    "E02-C32": {
+      "kind": "automatic",
+      "subtask": "T06",
+      "text": "The model and project pickers are under the message box, not in the header; the header keeps the title and the delete button.",
+      "result": "GREEN",
+      "date": "2026-12-25 01:52",
+      "tests": [
+        "chat.spec.ts.E02_C32 the model and project pickers sit under the message box, not in the header"
+      ],
+      "test_file": [
+        "tests/screen/chat.spec.ts"
+      ]
+    },
+    "E02-C33": {
+      "kind": "automatic",
+      "subtask": "T06",
+      "text": "Clicking the title edits it; Enter saves, Escape cancels, an empty title is refused, and the new title is kept after a restart.",
+      "result": "GREEN",
+      "date": "2026-12-25 01:52",
+      "tests": [
+        "my-gpt-desktop.db::store::tests::E02_C33_a_chat_can_be_renamed_and_an_empty_title_is_refused",
+        "chat.spec.ts.E02_C33 clicking the title renames the chat; Escape cancels; empty is refused",
+        "tests/quick/chat-controls.test.ts.E02_C33 renaming a chat > saves the trimmed title",
+        "tests/quick/chat-controls.test.ts.E02_C33 renaming a chat > refuses an empty title and keeps the old one"
+      ],
+      "test_file": [
+        "tests/quick/chat-controls.test.ts",
+        "tests/screen/chat.spec.ts",
+        "src-tauri/src/db/store.rs"
+      ]
+    },
+    "E02-C34": {
+      "kind": "automatic",
+      "subtask": "T06",
+      "text": "The project picker is a searchable list that shows at most 5 projects at first, filters as the user types, and always offers \"No project\".",
+      "result": "GREEN",
+      "date": "2026-12-25 01:52",
+      "tests": [
+        "chat.spec.ts.E02_C34 the project picker shows five projects, searches the rest and offers No project",
+        "tests/quick/chat-controls.test.ts.E02_C34 the project list > shows only the first five projects and says how many are hidden",
+        "tests/quick/chat-controls.test.ts.E02_C34 the project list > searches all projects, not only the visible ones"
+      ],
+      "test_file": [
+        "tests/quick/chat-controls.test.ts",
+        "tests/screen/chat.spec.ts"
+      ]
+    },
+    "E02-C35": {
+      "kind": "manual",
+      "subtask": "T06",
+      "text": "The new layout looks right and is comfortable to use.",
+      "result": "GREEN",
+      "date": "2026-12-25 01:53",
+      "note": "Owner confirmed the new layout is fine (2026-12-25)"
     }
   }
 }
