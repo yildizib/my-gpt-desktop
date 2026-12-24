@@ -5,7 +5,7 @@ title: "Settings: Connections tab"
 status: completed
 issue: 23
 branch: feature/23/connection-dots
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 The Connections tab with the cards of the agreed prototype for the providers that are offered (OpenAI and Gemini), and the connection dots in the sidebar.
