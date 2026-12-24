@@ -5,6 +5,7 @@ import {
   saveLocalModelSettings,
 } from "../../lib/local-model-settings";
 import { type OllamaStatus, tauriOllamaApi } from "../../lib/tauri-ollama-api";
+import { DEFAULT_MASKING_SKILL } from "../../lifecycle/masking-skill";
 
 /** Never throws: when the core cannot be asked, the answer is "not available". */
 async function checkServer(settings: LocalModelSettings): Promise<OllamaStatus> {
@@ -139,6 +140,25 @@ export function LocalModelCard() {
             />{" "}
             Allow a server on another computer (it will see your real text)
           </label>
+          <div className="field">
+            <label htmlFor="masking-skill">Masking skill</label>
+            <textarea
+              id="masking-skill"
+              rows={7}
+              value={settings.skill === "" ? DEFAULT_MASKING_SKILL : settings.skill}
+              onChange={(event) => change({ skill: event.target.value })}
+            />
+          </div>
+          <div className="field end">
+            <button
+              type="button"
+              className="btn"
+              disabled={settings.skill === ""}
+              onClick={() => change({ skill: "" })}
+            >
+              Reset to default
+            </button>
+          </div>
           {testResult && <p role="status">{testResult}</p>}
           <div className="field end">
             <button type="button" className="btn" disabled={testing} onClick={() => void runTest()}>

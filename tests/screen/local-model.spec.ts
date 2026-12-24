@@ -74,3 +74,27 @@ test("E08_C9 the choices are restored after a restart", async ({ page }) => {
   await expect(page.getByLabel("Ollama address")).toHaveValue("http://localhost:11434");
   await expect(page.getByLabel("Ollama model")).toHaveValue("llama3.2:3b");
 });
+
+test("E08_C21 the card starts with a default masking skill that can be edited", async ({
+  page,
+}) => {
+  await openCard(page, { running: true, models: [] });
+  await page.getByRole("switch", { name: "Use a local model" }).click();
+  const skill = page.getByLabel("Masking skill");
+  await expect(skill).toContainText("must not leave this computer");
+  await skill.fill("Mask only customer names.");
+  await expect(skill).toHaveValue("Mask only customer names.");
+});
+
+test("E08_C22 the edited skill is restored after a restart and can be reset", async ({ page }) => {
+  await openCard(page, { running: true, models: [] });
+  await page.getByRole("switch", { name: "Use a local model" }).click();
+  await page.getByLabel("Masking skill").fill("Mask only customer names.");
+
+  await page.reload();
+  await page.getByRole("button", { name: /Settings/ }).click();
+  await expect(page.getByLabel("Masking skill")).toHaveValue("Mask only customer names.");
+
+  await page.getByRole("button", { name: "Reset to default" }).click();
+  await expect(page.getByLabel("Masking skill")).toContainText("must not leave this computer");
+});

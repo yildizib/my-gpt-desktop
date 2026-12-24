@@ -27,6 +27,7 @@ describe("E08_C9 the local model settings are saved and restored", () => {
       address: "http://localhost:11434",
       model: "qwen2.5:7b",
       allowRemote: false,
+      skill: "Mask project names.",
     };
     saveLocalModelSettings(chosen, storage);
     expect(loadLocalModelSettings(storage)).toEqual(chosen);
