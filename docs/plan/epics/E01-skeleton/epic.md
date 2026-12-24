@@ -1,7 +1,7 @@
 ---
 id: E01
 title: Application skeleton and quality gates
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue:
 ---
 ## Goal
@@ -10,9 +10,10 @@ A running Tauri v2 + React + Vite + TypeScript application shell, with the stack
 ## Out of scope
 - Any chat, storage, provider or plugin behavior (E02 onward).
 - CI workflow files (decided after the repo provider has a remote).
+- Any platform other than macOS desktop (Windows, Linux, iOS, Android).
 
 ## Sub-tasks
-- T01 Stack decision record and scaffold (#)
+- T01 Stack decision record and scaffold (#2)
 - T02 Quality gates and coding standards (#)
 
 ## Definition of done

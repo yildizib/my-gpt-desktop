@@ -54,6 +54,9 @@ Thumbs.db
 *.jks
 *.keystore
 
+# --- Tauri generated files (machine specific) ---
+src-tauri/gen/
+
 # --- Other build and temporary outputs ---
 *.log
 *.tmp

@@ -2,9 +2,9 @@
 id: T01
 epic: E01
 title: Stack decision record and scaffold
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
+status: in_progress        # created | in_progress | blocked | completed
+issue: 2
+branch: feature/2/stack-and-scaffold
 pr:
 ---
 ## Goal
@@ -15,10 +15,11 @@ Record the stack in an ADR and create a Tauri v2 + React + Vite + TypeScript pro
 - E01-C2: The frontend builds with a single command and the build exits with code 0.
 - E01-C3: The Rust core compiles with `cargo check` and exits with code 0.
 - E01-C4 [manual]: `tauri dev` opens a window that shows the empty app shell on macOS.
+- E01-C9: The Tauri bundle configuration lists only macOS targets (`app`, `dmg`) and no mobile or other desktop target is generated.
 
 ## Out of scope
 - Sidebar, chat view, database or any provider code.
 
 ## Notes
-- Platform-specific Rust code goes into one `platform/` module from the start.
-- Choice of package manager (npm, pnpm) is made in the ADR.
+- The app is macOS only; no platform abstraction layer. Package manager is pnpm (ADR 0001).
+- The generated demo code (greet command, opener plugin, sample assets) is removed so the shell is empty.
