@@ -1,10 +1,12 @@
-//! Turns a saved chat into a provider request and runs it with the key from the secret store.
+//! Turns a saved chat into a provider request and runs it with the account or key from the keychain.
 
 use std::sync::atomic::AtomicBool;
 
 use crate::db::Store;
+use crate::oauth::{self, HttpClient};
 use crate::provider::{
-    NormalizedEvent, NormalizedRequest, Provider, ProviderError, RequestMessage,
+    AuthMethod, Credential, NormalizedEvent, NormalizedRequest, Provider, ProviderError,
+    RequestMessage,
 };
 use crate::secrets::{SecretStore, api_key_account};
 
@@ -29,18 +31,40 @@ pub fn request_for_chat(store: &Store, chat_id: &str) -> Result<NormalizedReques
     })
 }
 
+/// A signed-in ChatGPT account is preferred; otherwise a saved API key is used.
+fn credential_for(
+    provider: &dyn Provider,
+    secrets: &dyn SecretStore,
+    http: &dyn HttpClient,
+    now: i64,
+) -> Result<Credential, ProviderError> {
+    let signed_in = provider.auth_methods().contains(&AuthMethod::OAuth)
+        && oauth::status(secrets)
+            .map_err(|error| ProviderError::Auth(error.to_string()))?
+            .signed_in;
+    if signed_in {
+        return oauth::fresh_access_token(secrets, http, now)
+            .map(Credential::OAuth)
+            .map_err(|error| ProviderError::Auth(error.to_string()));
+    }
+    secrets
+        .get(&api_key_account(provider.id()))
+        .map_err(ProviderError::Network)?
+        .map(Credential::ApiKey)
+        .ok_or(ProviderError::MissingKey)
+}
+
 pub fn stream_reply(
     provider: &dyn Provider,
     secrets: &dyn SecretStore,
+    http: &dyn HttpClient,
+    now: i64,
     request: &NormalizedRequest,
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(NormalizedEvent),
 ) -> Result<(), ProviderError> {
-    let key = secrets
-        .get(&api_key_account(provider.id()))
-        .map_err(ProviderError::Network)?
-        .ok_or(ProviderError::MissingKey)?;
-    provider.stream(&key, request, cancel, on_event)
+    let credential = credential_for(provider, secrets, http, now)?;
+    provider.stream(&credential, request, cancel, on_event)
 }
 
 #[cfg(test)]
@@ -49,11 +73,12 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
+    use crate::oauth::test_support::{FakeHttp, session};
     use crate::provider::Model;
     use crate::secrets::MemorySecrets;
 
     struct FakeProvider {
-        seen_key: RefCell<Option<String>>,
+        seen: RefCell<Option<Credential>>,
         outcome: Result<(), ProviderError>,
     }
 
@@ -61,20 +86,20 @@ mod tests {
         fn id(&self) -> &'static str {
             "openai"
         }
-        fn auth_methods(&self) -> Vec<crate::provider::AuthMethod> {
-            Vec::new()
+        fn auth_methods(&self) -> Vec<AuthMethod> {
+            vec![AuthMethod::OAuth, AuthMethod::ApiKey]
         }
         fn list_models(&self) -> Vec<Model> {
             Vec::new()
         }
         fn stream(
             &self,
-            api_key: &str,
+            credential: &Credential,
             _request: &NormalizedRequest,
             _cancel: &AtomicBool,
             on_event: &mut dyn FnMut(NormalizedEvent),
         ) -> Result<(), ProviderError> {
-            *self.seen_key.borrow_mut() = Some(api_key.to_owned());
+            *self.seen.borrow_mut() = Some(credential.clone());
             on_event(NormalizedEvent::Done);
             self.outcome.clone()
         }
@@ -82,9 +107,25 @@ mod tests {
 
     fn provider(outcome: Result<(), ProviderError>) -> FakeProvider {
         FakeProvider {
-            seen_key: RefCell::new(None),
+            seen: RefCell::new(None),
             outcome,
         }
+    }
+
+    fn run(
+        provider: &FakeProvider,
+        secrets: &dyn SecretStore,
+        http: &FakeHttp,
+    ) -> Result<(), ProviderError> {
+        stream_reply(
+            provider,
+            secrets,
+            http,
+            2_000,
+            &empty_request(),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
     }
 
     fn empty_request() -> NormalizedRequest {
@@ -118,16 +159,10 @@ mod tests {
         let secrets = MemorySecrets::default();
         let provider = provider(Ok(()));
 
-        let result = stream_reply(
-            &provider,
-            &secrets,
-            &empty_request(),
-            &AtomicBool::new(false),
-            &mut |_| {},
-        );
+        let result = run(&provider, &secrets, &FakeHttp::default());
 
         assert_eq!(result, Err(ProviderError::MissingKey));
-        assert_eq!(*provider.seen_key.borrow(), None);
+        assert_eq!(*provider.seen.borrow(), None);
     }
 
     #[test]
@@ -140,16 +175,13 @@ mod tests {
         };
         let provider = provider(Err(failure.clone()));
 
-        let result = stream_reply(
-            &provider,
-            &secrets,
-            &empty_request(),
-            &AtomicBool::new(false),
-            &mut |_| {},
-        );
+        let result = run(&provider, &secrets, &FakeHttp::default());
 
         assert_eq!(result, Err(failure));
-        assert_eq!(provider.seen_key.borrow().as_deref(), Some("sk-test"));
+        assert_eq!(
+            *provider.seen.borrow(),
+            Some(Credential::ApiKey("sk-test".into()))
+        );
     }
 
     #[test]
@@ -168,18 +200,51 @@ mod tests {
         }
         let provider = provider(Ok(()));
 
-        let result = stream_reply(
-            &provider,
-            &BrokenKeychain,
-            &empty_request(),
-            &AtomicBool::new(false),
-            &mut |_| {},
-        );
+        let result = run(&provider, &BrokenKeychain, &FakeHttp::default());
 
         assert!(
-            matches!(result, Err(ProviderError::Network(message)) if message.contains("keychain"))
+            matches!(result, Err(ProviderError::Auth(message) | ProviderError::Network(message)) if message.contains("keychain"))
         );
-        assert_eq!(*provider.seen_key.borrow(), None);
+        assert_eq!(*provider.seen.borrow(), None);
+    }
+
+    #[test]
+    fn E04_C11_a_signed_in_account_is_preferred_and_its_expired_token_is_refreshed_first() {
+        let secrets = MemorySecrets::default();
+        secrets.set(&api_key_account("openai"), "sk-test").unwrap();
+        crate::oauth::save_session(&secrets, &session(1_000)).unwrap();
+        let http = FakeHttp::answering(vec![Ok(serde_json::json!({
+            "access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600
+        }))]);
+        let provider = provider(Ok(()));
+
+        let result = run(&provider, &secrets, &http);
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            *provider.seen.borrow(),
+            Some(Credential::OAuth("access-new".into()))
+        );
+    }
+
+    #[test]
+    fn a_sign_in_that_can_no_longer_be_refreshed_is_reported_instead_of_using_the_api_key_silently()
+    {
+        let secrets = MemorySecrets::default();
+        secrets.set(&api_key_account("openai"), "sk-test").unwrap();
+        crate::oauth::save_session(&secrets, &session(1_000)).unwrap();
+        let http = FakeHttp::answering(vec![Err(crate::oauth::OAuthError::Rejected {
+            status: 400,
+            detail: "invalid_grant".into(),
+        })]);
+        let provider = provider(Ok(()));
+
+        let result = run(&provider, &secrets, &http);
+
+        assert!(
+            matches!(result, Err(ProviderError::Auth(message)) if message.contains("Sign in again"))
+        );
+        assert_eq!(*provider.seen.borrow(), None);
     }
 
     #[test]

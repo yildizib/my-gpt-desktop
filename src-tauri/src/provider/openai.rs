@@ -6,9 +6,12 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{AuthMethod, Model, NormalizedEvent, NormalizedRequest, Provider, ProviderError};
+use super::{
+    AuthMethod, Credential, Model, NormalizedEvent, NormalizedRequest, Provider, ProviderError,
+};
 
-const ENDPOINT: &str = "https://api.openai.com/v1/chat/completions";
+const CHAT_COMPLETIONS_URL: &str = "https://api.openai.com/v1/chat/completions";
+const RESPONSES_URL: &str = "https://api.openai.com/v1/responses";
 
 pub struct OpenAi;
 
@@ -38,21 +41,15 @@ impl Provider for OpenAi {
 
     fn stream(
         &self,
-        api_key: &str,
+        credential: &Credential,
         request: &NormalizedRequest,
         cancel: &AtomicBool,
         on_event: &mut dyn FnMut(NormalizedEvent),
     ) -> Result<(), ProviderError> {
-        let body = json!({
-            "model": request.model,
-            "stream": true,
-            "stream_options": { "include_usage": true },
-            "messages": request
-                .messages
-                .iter()
-                .map(|message| json!({ "role": message.role, "content": message.content }))
-                .collect::<Vec<_>>(),
-        });
+        let (endpoint, token, body) = match credential {
+            Credential::ApiKey(key) => (CHAT_COMPLETIONS_URL, key, chat_completions_body(request)),
+            Credential::OAuth(token) => (RESPONSES_URL, token, responses_body(request)),
+        };
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(15)))
@@ -60,8 +57,8 @@ impl Provider for OpenAi {
             .build()
             .into();
         let mut response = agent
-            .post(ENDPOINT)
-            .header("Authorization", format!("Bearer {api_key}"))
+            .post(endpoint)
+            .header("Authorization", format!("Bearer {token}"))
             .send_json(&body)
             .map_err(|error| ProviderError::Network(describe_network_error(&error)))?;
 
@@ -73,12 +70,56 @@ impl Provider for OpenAi {
                 detail: error_detail(&text),
             });
         }
-        read_stream(
-            BufReader::new(response.body_mut().as_reader()),
-            cancel,
-            on_event,
-        )
+        let reader = BufReader::new(response.body_mut().as_reader());
+        match credential {
+            Credential::ApiKey(_) => read_stream(reader, cancel, on_event),
+            Credential::OAuth(_) => read_responses_stream(reader, cancel, on_event),
+        }
     }
+}
+
+fn chat_completions_body(request: &NormalizedRequest) -> Value {
+    json!({
+        "model": request.model,
+        "stream": true,
+        "stream_options": { "include_usage": true },
+        "messages": request
+            .messages
+            .iter()
+            .map(|message| json!({ "role": message.role, "content": message.content }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The Responses API body used with a ChatGPT sign-in: nothing is stored and the answer streams.
+fn responses_body(request: &NormalizedRequest) -> Value {
+    json!({
+        "model": request.model,
+        "store": false,
+        "stream": true,
+        "input": request
+            .messages
+            .iter()
+            .map(|message| json!({ "role": message.role, "content": message.content }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The models of a signed-in account: the entries meant for display, in the server's order.
+pub fn parse_account_models(response: &Value) -> Vec<Model> {
+    response["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|model| model["visibility"].as_str() == Some("list"))
+        .filter_map(|model| {
+            let id = model["slug"].as_str()?;
+            Some(Model {
+                id: id.to_owned(),
+                name: model["display_name"].as_str().unwrap_or(id).to_owned(),
+            })
+        })
+        .collect()
 }
 
 /// A transport error described without the request (which carries the key in a header).
@@ -97,6 +138,86 @@ fn error_detail(body: &str) -> String {
         .ok()
         .and_then(|value| value["error"]["message"].as_str().map(str::to_owned))
         .unwrap_or_else(|| "no details".to_owned())
+}
+
+/// Reads the Responses API event stream. Success is only `response.completed`.
+pub(super) fn read_responses_stream(
+    reader: impl BufRead,
+    cancel: &AtomicBool,
+    on_event: &mut dyn FnMut(NormalizedEvent),
+) -> Result<(), ProviderError> {
+    for line in reader.lines() {
+        if cancel.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let line = line.map_err(|_| ProviderError::Network("the stream was interrupted".into()))?;
+        let Some(data) = line.strip_prefix("data:").map(str::trim) else {
+            continue;
+        };
+        let Ok(event) = serde_json::from_str::<Value>(data) else {
+            continue;
+        };
+        match event["type"].as_str() {
+            Some("response.output_text.delta") => {
+                if let Some(text) = event["delta"].as_str().filter(|text| !text.is_empty()) {
+                    on_event(NormalizedEvent::TextDelta {
+                        text: text.to_owned(),
+                    });
+                }
+            }
+            Some("response.output_item.done")
+                if event["item"]["type"].as_str() == Some("function_call") =>
+            {
+                let item = &event["item"];
+                on_event(NormalizedEvent::ToolCall {
+                    id: item["call_id"].as_str().unwrap_or_default().to_owned(),
+                    name: item["name"].as_str().unwrap_or_default().to_owned(),
+                    arguments: item["arguments"].as_str().unwrap_or_default().to_owned(),
+                });
+            }
+            Some("response.completed") => {
+                let usage = &event["response"]["usage"];
+                if usage.is_object() {
+                    on_event(NormalizedEvent::Usage {
+                        input_tokens: usage["input_tokens"].as_u64().unwrap_or(0),
+                        output_tokens: usage["output_tokens"].as_u64().unwrap_or(0),
+                    });
+                }
+                on_event(NormalizedEvent::Done);
+                return Ok(());
+            }
+            Some("response.failed") => {
+                return Err(ProviderError::Failed(failure_text(
+                    &event["response"]["error"],
+                )));
+            }
+            Some("response.incomplete") => {
+                return Err(ProviderError::Failed("the answer was cut short".into()));
+            }
+            Some("error") => return Err(ProviderError::Failed(failure_text(&event))),
+            _ => {}
+        }
+    }
+    Err(ProviderError::Network(
+        "the stream ended before the answer was complete".into(),
+    ))
+}
+
+/// A readable reason for a failed response; known usage-limit codes get a plain explanation.
+fn failure_text(error: &Value) -> String {
+    match error["code"].as_str() {
+        Some("subscription_sharing_usage_limit_exceeded") => {
+            "your ChatGPT plan usage limit for this app was reached".to_owned()
+        }
+        Some("subscription_sharing_usage_unavailable") => {
+            "ChatGPT plan usage is not available for this account".to_owned()
+        }
+        Some(code) => code.to_owned(),
+        None => error["message"]
+            .as_str()
+            .unwrap_or("unknown error")
+            .to_owned(),
+    }
 }
 
 /// Reads server-sent events until `[DONE]`, the end of the stream or a cancel request.
@@ -305,6 +426,108 @@ mod tests {
                 },
                 NormalizedEvent::Done,
             ]
+        );
+    }
+
+    #[test]
+    fn E04_C13_a_responses_stream_becomes_normalized_events_and_ends_on_completed() {
+        let mut events = Vec::new();
+        let result = read_responses_stream(
+            Cursor::new(
+                include_str!("../../tests/fixtures/openai_responses_stream.txt").as_bytes(),
+            ),
+            &AtomicBool::new(false),
+            &mut |event| events.push(event),
+        );
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            events,
+            [
+                NormalizedEvent::TextDelta {
+                    text: "Hello".into()
+                },
+                NormalizedEvent::TextDelta {
+                    text: ", world!".into()
+                },
+                NormalizedEvent::Usage {
+                    input_tokens: 11,
+                    output_tokens: 4
+                },
+                NormalizedEvent::Done,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_failed_response_keeps_the_partial_text_and_explains_a_usage_limit() {
+        let mut events = Vec::new();
+        let result = read_responses_stream(
+            Cursor::new(
+                include_str!("../../tests/fixtures/openai_responses_failed.txt").as_bytes(),
+            ),
+            &AtomicBool::new(false),
+            &mut |event| events.push(event),
+        );
+
+        assert_eq!(events, [NormalizedEvent::TextDelta { text: "Par".into() }]);
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains("usage limit"), "{error}");
+    }
+
+    #[test]
+    fn a_responses_stream_that_ends_without_completed_is_an_error() {
+        let result = read_responses_stream(
+            Cursor::new(
+                b"data: {\"type\":\"response.output_text.delta\",\"delta\":\"x\"}\n\n".as_slice(),
+            ),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+
+        assert!(matches!(result, Err(ProviderError::Network(_))));
+    }
+
+    #[test]
+    fn the_models_of_a_signed_in_account_keep_only_listed_entries_in_server_order() {
+        let response: Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/openai_models.json")).unwrap();
+
+        let models = parse_account_models(&response);
+
+        assert_eq!(
+            models,
+            [
+                Model {
+                    id: "model-a".into(),
+                    name: "Model A".into()
+                },
+                Model {
+                    id: "model-b".into(),
+                    name: "model-b".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_request_bodies_never_store_and_the_oauth_body_streams() {
+        let request = NormalizedRequest {
+            model: "m".into(),
+            messages: vec![super::super::RequestMessage {
+                role: "user".into(),
+                content: "hi".into(),
+            }],
+        };
+
+        let body = responses_body(&request);
+
+        assert_eq!(body["store"], json!(false));
+        assert_eq!(body["stream"], json!(true));
+        assert_eq!(body["input"], json!([{ "role": "user", "content": "hi" }]));
+        assert_eq!(
+            chat_completions_body(&request)["messages"][0]["content"],
+            json!("hi")
         );
     }
 

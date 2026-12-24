@@ -24,6 +24,8 @@ export interface AppState {
   /** The chat whose answer is streaming right now, if any. */
   streamingChatId: string | null;
   load(): Promise<void>;
+  /** Reloads the model list, e.g. after signing in or out. */
+  refreshModels(): Promise<void>;
   newChat(): Promise<void>;
   openChat(id: string): void;
   openSettings(): void;
@@ -108,6 +110,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
         });
         return loading;
       },
+
+      refreshModels: () =>
+        run(async () => {
+          const models = await api.listModels();
+          set({ models });
+          const active = get().chats.find((chat) => chat.id === get().activeChatId);
+          const first = models[0];
+          if (active && first && !models.some((model) => model.id === active.model)) {
+            await get().setModel(active.id, first.id);
+          }
+        }),
 
       newChat: () =>
         run(async () => {

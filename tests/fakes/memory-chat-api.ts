@@ -5,6 +5,7 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
+  let signedIn = false;
   const searchable = new Map<string, string>();
   const messages: Message[] = [];
 
@@ -59,6 +60,18 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     },
     async setChatModel(id, model) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, model } : chat));
+    },
+    async oauthStatus() {
+      return { signedIn, email: signedIn ? "me@example.com" : null };
+    },
+    async oauthSignIn() {
+      signedIn = true;
+      return { signedIn, email: "me@example.com" };
+    },
+    async oauthCancelSignIn() {},
+    async oauthSignOut() {
+      signedIn = false;
+      return true;
     },
     async hasApiKey() {
       return false;

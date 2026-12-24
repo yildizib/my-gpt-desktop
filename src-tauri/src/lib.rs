@@ -1,5 +1,6 @@
 mod commands;
 pub mod db;
+mod oauth;
 mod provider;
 mod reply;
 mod secrets;
@@ -17,6 +18,7 @@ pub fn run() {
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
             app.manage(commands::Streams::default());
+            app.manage(commands::SignInCancel::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -33,6 +35,10 @@ pub fn run() {
             commands::update_project,
             commands::list_auth_methods,
             commands::list_models,
+            commands::oauth_status,
+            commands::oauth_sign_in,
+            commands::oauth_cancel_sign_in,
+            commands::oauth_sign_out,
             commands::set_chat_model,
             commands::has_api_key,
             commands::save_api_key,

@@ -1,0 +1,6 @@
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"Par"}
+
+event: response.failed
+data: {"type":"response.failed","response":{"id":"resp_2","status":"failed","error":{"code":"subscription_sharing_usage_limit_exceeded","message":"limit"}}}
+

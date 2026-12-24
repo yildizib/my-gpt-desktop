@@ -5,6 +5,7 @@ import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
 import { AppearanceTab } from "./AppearanceTab";
 import { connectionCards } from "./connections";
+import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
 
 function ConnectionsTab() {
@@ -20,7 +21,7 @@ function ConnectionsTab() {
       <p className="sub">API keys are stored in the system keychain, never in the chat database.</p>
       <div className="group-title flush">OpenAI</div>
       {connectionCards(methods).map((method) =>
-        method === "apiKey" ? <ApiKeyCard key={method} /> : null,
+        method === "oauth" ? <OAuthCard key={method} /> : <ApiKeyCard key={method} />,
       )}
     </>
   );

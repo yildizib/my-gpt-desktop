@@ -46,6 +46,11 @@ export interface ReplyStreamer {
 }
 
 /** Everything the interface needs from local storage. The Tauri implementation lives in tauri-chat-api.ts. */
+export interface OAuthStatus {
+  signedIn: boolean;
+  email: string | null;
+}
+
 export interface ChatApi {
   listProjects(): Promise<Project[]>;
   listChats(): Promise<Chat[]>;
@@ -61,6 +66,13 @@ export interface ChatApi {
   listAuthMethods(): Promise<AuthMethod[]>;
   listModels(): Promise<Model[]>;
   setChatModel(id: string, model: string): Promise<void>;
+  /** Whether a ChatGPT account is signed in, and which one. */
+  oauthStatus(): Promise<OAuthStatus>;
+  /** Opens the browser and resolves once the sign-in finished. */
+  oauthSignIn(): Promise<OAuthStatus>;
+  oauthCancelSignIn(): Promise<void>;
+  /** Resolves to whether the sign-in was also revoked at the provider. */
+  oauthSignOut(): Promise<boolean>;
   hasApiKey(): Promise<boolean>;
   saveApiKey(key: string): Promise<void>;
   deleteApiKey(): Promise<void>;

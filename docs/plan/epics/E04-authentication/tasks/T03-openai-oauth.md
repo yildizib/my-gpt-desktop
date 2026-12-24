@@ -2,10 +2,10 @@
 id: T03
 epic: E04
 title: OpenAI OAuth sign-in
-status: created        # created | in_progress | blocked | completed
-issue:
-branch:                # feature/<issue-no>/<short-description>
-pr:
+status: completed        # created | in_progress | blocked | completed
+issue: 12
+branch: feature/12/openai-oauth
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Sign in with a ChatGPT account through a localhost loopback callback.

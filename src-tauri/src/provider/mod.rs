@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 
-pub use openai::OpenAi;
+pub use openai::{OpenAi, parse_account_models};
 
 /// How a user can authenticate with a provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -16,6 +16,23 @@ pub enum AuthMethod {
     #[serde(rename = "oauth")]
     OAuth,
     ApiKey,
+}
+
+/// The credential a request is sent with. `Debug` hides the value.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Credential {
+    ApiKey(String),
+    /// An OAuth access token for the user's ChatGPT plan.
+    OAuth(String),
+}
+
+impl std::fmt::Debug for Credential {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ApiKey(_) => write!(formatter, "Credential::ApiKey(<hidden>)"),
+            Self::OAuth(_) => write!(formatter, "Credential::OAuth(<hidden>)"),
+        }
+    }
 }
 
 /// One model a provider offers.
@@ -59,8 +76,12 @@ pub enum NormalizedEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderError {
-    /// No API key is stored for this provider.
+    /// Nothing to authenticate with: no account is signed in and no API key is saved.
     MissingKey,
+    /// Signing in or refreshing the sign-in failed; the text is safe to show.
+    Auth(String),
+    /// The answer started but the provider reported a failure.
+    Failed(String),
     /// The provider answered with an error status.
     Rejected { status: u16, detail: String },
     /// The request could not be completed (offline, timeout, broken stream).
@@ -70,11 +91,13 @@ pub enum ProviderError {
 impl std::fmt::Display for ProviderError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::MissingKey => {
-                write!(
-                    formatter,
-                    "No API key is saved for this provider. Add one in Settings."
-                )
+            Self::MissingKey => write!(
+                formatter,
+                "No account is connected. Sign in with ChatGPT or add an API key in Settings."
+            ),
+            Self::Auth(detail) => write!(formatter, "{detail}"),
+            Self::Failed(detail) => {
+                write!(formatter, "The answer could not be completed: {detail}")
             }
             Self::Rejected {
                 status: 401 | 403, ..
@@ -111,7 +134,7 @@ pub trait Provider {
     /// Stops early (without `Done`) once `cancel` is set.
     fn stream(
         &self,
-        api_key: &str,
+        credential: &Credential,
         request: &NormalizedRequest,
         cancel: &AtomicBool,
         on_event: &mut dyn FnMut(NormalizedEvent),

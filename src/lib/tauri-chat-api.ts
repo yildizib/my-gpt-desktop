@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AuthMethod, Chat, ChatApi, Message, Model, Project } from "./chat-types";
+import type { AuthMethod, Chat, ChatApi, Message, Model, OAuthStatus, Project } from "./chat-types";
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -18,6 +18,10 @@ export const tauriChatApi: ChatApi = {
   listAuthMethods: () => invoke<AuthMethod[]>("list_auth_methods"),
   listModels: () => invoke<Model[]>("list_models"),
   setChatModel: (id, model) => invoke<void>("set_chat_model", { id, model }),
+  oauthStatus: () => invoke<OAuthStatus>("oauth_status"),
+  oauthSignIn: () => invoke<OAuthStatus>("oauth_sign_in"),
+  oauthCancelSignIn: () => invoke<void>("oauth_cancel_sign_in"),
+  oauthSignOut: () => invoke<boolean>("oauth_sign_out"),
   hasApiKey: () => invoke<boolean>("has_api_key"),
   saveApiKey: (key) => invoke<void>("save_api_key", { key }),
   deleteApiKey: () => invoke<void>("delete_api_key"),

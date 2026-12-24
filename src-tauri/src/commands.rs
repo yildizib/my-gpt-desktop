@@ -8,7 +8,8 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::db::{Chat, Message, Project, Store};
-use crate::provider::{AuthMethod, Model, NormalizedEvent, OpenAi, Provider};
+use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
+use crate::provider::{AuthMethod, Model, NormalizedEvent, OpenAi, Provider, parse_account_models};
 use crate::reply;
 use crate::secrets::{SecretStore, api_key_account};
 
@@ -20,6 +21,10 @@ pub struct Secrets(pub Arc<dyn SecretStore>);
 /// Cancel flags of the answers that are streaming right now, by stream id.
 #[derive(Default)]
 pub struct Streams(pub Mutex<HashMap<String, Arc<AtomicBool>>>);
+
+/// Set to stop a sign-in that is waiting for the browser.
+#[derive(Default)]
+pub struct SignInCancel(pub Arc<AtomicBool>);
 
 /// The one provider wired up so far (E02 T04); more arrive with their own tasks.
 const PROVIDER: OpenAi = OpenAi;
@@ -101,9 +106,92 @@ pub fn list_auth_methods() -> Vec<AuthMethod> {
     PROVIDER.auth_methods()
 }
 
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// The models to offer: the signed-in account's catalog, or the built-in list when there is no
+/// sign-in or the catalog cannot be fetched.
 #[tauri::command]
-pub fn list_models() -> Vec<Model> {
-    PROVIDER.list_models()
+pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, String> {
+    let secrets = Arc::clone(&secrets.0);
+    let fetched = tauri::async_runtime::spawn_blocking(move || {
+        if !oauth::status(secrets.as_ref()).ok()?.signed_in {
+            return None;
+        }
+        let token = oauth::fresh_access_token(secrets.as_ref(), &UreqClient, unix_now()).ok()?;
+        let response = UreqClient
+            .get_json("https://api.openai.com/v1/models", Some(&token))
+            .ok()?;
+        Some(parse_account_models(&response)).filter(|models| !models.is_empty())
+    })
+    .await
+    .ok()
+    .flatten();
+    Ok(fetched.unwrap_or_else(|| PROVIDER.list_models()))
+}
+
+#[tauri::command]
+pub fn oauth_status(secrets: State<'_, Secrets>) -> Result<SessionStatus, String> {
+    oauth::status(secrets.0.as_ref()).map_err(|error| error.to_string())
+}
+
+/// Opens the system browser and waits for the user to finish signing in with ChatGPT.
+#[tauri::command]
+pub async fn oauth_sign_in(
+    secrets: State<'_, Secrets>,
+    cancel: State<'_, SignInCancel>,
+) -> Result<SessionStatus, String> {
+    let secrets = Arc::clone(&secrets.0);
+    let cancel = Arc::clone(&cancel.0);
+    cancel.store(false, Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let outcome = oauth::sign_in(
+            secrets.as_ref(),
+            &UreqClient,
+            &open_in_browser,
+            &cancel,
+            std::time::Duration::from_secs(300),
+            unix_now(),
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(SessionStatus {
+            signed_in: true,
+            email: outcome.email,
+        })
+    })
+    .await
+    .map_err(|_| "sign-in stopped unexpectedly".to_owned())?
+}
+
+fn open_in_browser(url: &str) -> Result<(), String> {
+    std::process::Command::new("open")
+        .arg(url)
+        .status()
+        .map_err(|error| error.to_string())
+        .and_then(|status| {
+            status
+                .success()
+                .then_some(())
+                .ok_or_else(|| "open failed".to_owned())
+        })
+}
+
+#[tauri::command]
+pub fn oauth_cancel_sign_in(cancel: State<'_, SignInCancel>) {
+    cancel.0.store(true, Ordering::Relaxed);
+}
+
+/// Signs out and returns whether the sign-in was revoked at the provider.
+#[tauri::command]
+pub async fn oauth_sign_out(secrets: State<'_, Secrets>) -> Result<bool, String> {
+    let secrets = Arc::clone(&secrets.0);
+    tauri::async_runtime::spawn_blocking(move || oauth::sign_out(secrets.as_ref(), &UreqClient))
+        .await
+        .map_err(|_| "sign-out stopped unexpectedly".to_owned())?
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -153,6 +241,8 @@ pub async fn stream_reply(
         reply::stream_reply(
             &PROVIDER,
             secrets.as_ref(),
+            &UreqClient,
+            unix_now(),
             &request,
             &cancel,
             &mut |event| {
