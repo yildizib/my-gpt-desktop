@@ -2,10 +2,10 @@
 id: T01
 epic: E01
 title: Stack decision record and scaffold
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 2
 branch: feature/2/stack-and-scaffold
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Record the stack in an ADR and create a Tauri v2 + React + Vite + TypeScript project that starts on macOS.
