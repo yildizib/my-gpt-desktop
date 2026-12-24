@@ -130,19 +130,24 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
     let secrets_for_gemini = Arc::clone(&secrets);
     let fetched =
         tauri::async_runtime::spawn_blocking(move || -> Result<Option<Vec<Model>>, String> {
-            if !oauth::status(secrets.as_ref()).is_ok_and(|status| status.signed_in) {
+            let unavailable = |reason: String| {
+                format!(
+                    "Could not load the model list of your ChatGPT account ({reason}). Try signing in again."
+                )
+            };
+            let status =
+                oauth::status(secrets.as_ref()).map_err(|error| unavailable(error.to_string()))?;
+            if !status.signed_in {
                 return Ok(None);
             }
-            let unavailable =
-                "Could not load the model list of your ChatGPT account. Try signing in again.";
             let token = oauth::fresh_access_token(secrets.as_ref(), &UreqClient, unix_now())
-                .map_err(|_| unavailable.to_owned())?;
+                .map_err(|error| unavailable(error.to_string()))?;
             let response = UreqClient
                 .get_json("https://api.openai.com/v1/models", Some(&token))
-                .map_err(|_| unavailable.to_owned())?;
+                .map_err(|error| unavailable(error.to_string()))?;
             let models = parse_account_models(&response);
             if models.is_empty() {
-                return Err(unavailable.to_owned());
+                return Err(unavailable("the account returned no models".to_owned()));
             }
             Ok(Some(models))
         })

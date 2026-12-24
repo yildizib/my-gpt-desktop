@@ -53,3 +53,18 @@ test("E04_C21 a saved API key is never shown again", async ({ page }) => {
   await expect(input).not.toHaveValue(/super-secret-value/);
   await expect(page.locator("body")).not.toContainText("super-secret-value");
 });
+
+test("E04_C20 a connected dot is green and a disconnected one is grey", async ({ page }) => {
+  const dotColor = (key: string) =>
+    page
+      .getByTestId(`conn-${key}`)
+      .locator("i")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  const grey = await dotColor("gemini");
+  await page.getByLabel("Gemini API key").fill("test-key-value");
+  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
+  await expect(page.getByTestId("conn-gemini")).toHaveAttribute("data-on", "true");
+  const green = await dotColor("gemini");
+  expect(green).not.toBe(grey);
+  expect(green).toBe("rgb(15, 157, 88)");
+});

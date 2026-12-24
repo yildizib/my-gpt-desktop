@@ -91,17 +91,21 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer) {
       );
 
     async function loadConnections(): Promise<Connections> {
+      // each source on its own: a failing keychain read for one provider must not hide the others
       const [openaiAccount, openaiKey, googleAccount, geminiKey, claudeKey] = await Promise.all([
-        api.oauthStatus(),
-        api.hasApiKey("openai"),
-        api.googleStatus(),
-        api.hasApiKey("google"),
-        api.hasApiKey("anthropic"),
+        settle(api.oauthStatus()),
+        settle(api.hasApiKey("openai")),
+        settle(api.googleStatus()),
+        settle(api.hasApiKey("google")),
+        settle(api.hasApiKey("anthropic")),
       ]);
+      const signedIn = (account: typeof openaiAccount | typeof googleAccount) =>
+        account.ok && account.value.signedIn;
+      const hasKey = (key: typeof openaiKey) => key.ok && key.value;
       return {
-        openai: openaiAccount.signedIn || openaiKey,
-        gemini: googleAccount.signedIn || geminiKey,
-        claude: claudeKey,
+        openai: signedIn(openaiAccount) || hasKey(openaiKey),
+        gemini: signedIn(googleAccount) || hasKey(geminiKey),
+        claude: hasKey(claudeKey),
       };
     }
 
