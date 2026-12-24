@@ -24,9 +24,9 @@ export function ChatView() {
   return (
     <>
       {messages.length === 0 ? (
-        <EmptyChat onPick={(prompt) => void sendMessage(prompt)} />
+        <EmptyChat key={`empty-${chat.id}`} onPick={(prompt) => void sendMessage(prompt)} />
       ) : (
-        <MessageList key={chat.id} messages={messages} modelName={chat.model} />
+        <MessageList key={`list-${chat.id}`} messages={messages} modelName={chat.model} />
       )}
       <Composer
         key={chat.id}

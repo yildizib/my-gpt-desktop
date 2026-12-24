@@ -25,3 +25,6 @@ A chat view where the answer appears while it streams, with markdown and code bl
 
 ## Notes
 - Candidate libraries: streamdown or react-markdown with shiki, and virtua; confirm in the ADR from E01.
+
+## Follow-up
+- #19: after Cmd+N the previous chat's message list stayed in the page above the empty-chat screen (two `.messages` blocks). Fixed by giving both branches of the empty/list switch their own key. Reproduced and verified in a headless browser with a mocked Tauri backend; there is no automated regression test because the project has no browser test setup.
