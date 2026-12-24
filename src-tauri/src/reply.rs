@@ -3,6 +3,7 @@
 use std::sync::atomic::AtomicBool;
 
 use crate::db::Store;
+use crate::google_oauth;
 use crate::oauth::{self, HttpClient};
 use crate::provider::{
     AuthMethod, Credential, NormalizedEvent, NormalizedRequest, Provider, ProviderError,
@@ -31,14 +32,36 @@ pub fn request_for_chat(store: &Store, chat_id: &str) -> Result<NormalizedReques
     })
 }
 
-/// A signed-in ChatGPT account is preferred; otherwise a saved API key is used.
+fn google_message(error: &oauth::OAuthError) -> String {
+    match error {
+        oauth::OAuthError::SignInRequired => {
+            "Your Google sign-in has expired. Sign in again in Settings.".to_owned()
+        }
+        other => other.to_string(),
+    }
+}
+
+/// A signed-in account (ChatGPT or Google) is preferred; otherwise a saved API key is used.
 fn credential_for(
     provider: &dyn Provider,
     secrets: &dyn SecretStore,
     http: &dyn HttpClient,
     now: i64,
 ) -> Result<Credential, ProviderError> {
-    let signed_in = provider.auth_methods().contains(&AuthMethod::OAuth)
+    if provider.id() == "google"
+        && google_oauth::status(secrets)
+            .map_err(|error| ProviderError::Auth(error.to_string()))?
+            .signed_in
+    {
+        return google_oauth::fresh_access_token(secrets, http, now)
+            .map(|access| Credential::GoogleOAuth {
+                token: access.token,
+                project: access.project,
+            })
+            .map_err(|error| ProviderError::Auth(google_message(&error)));
+    }
+    let signed_in = provider.id() == "openai"
+        && provider.auth_methods().contains(&AuthMethod::OAuth)
         && oauth::status(secrets)
             .map_err(|error| ProviderError::Auth(error.to_string()))?
             .signed_in;
@@ -245,6 +268,35 @@ mod tests {
             matches!(result, Err(ProviderError::Auth(message)) if message.contains("Sign in again"))
         );
         assert_eq!(*provider.seen.borrow(), None);
+    }
+
+    #[test]
+    fn E04_C27_a_signed_in_google_account_is_used_for_gemini_with_its_billing_project() {
+        let secrets = MemorySecrets::default();
+        crate::google_oauth::save_client(&secrets, "123-abc.apps.googleusercontent.com", "s")
+            .unwrap();
+        secrets
+            .set(
+                "google-oauth-session",
+                r#"{"email":null,"access_token":"g-access","refresh_token":"g-refresh","expires_at":99999}"#,
+            )
+            .unwrap();
+
+        let credential = credential_for(
+            &crate::provider::Gemini,
+            &secrets,
+            &FakeHttp::default(),
+            2_000,
+        )
+        .unwrap();
+
+        assert_eq!(
+            credential,
+            Credential::GoogleOAuth {
+                token: "g-access".into(),
+                project: Some("123".into())
+            }
+        );
     }
 
     #[test]

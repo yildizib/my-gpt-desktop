@@ -10,8 +10,10 @@ mod idtoken;
 mod pkce;
 mod session;
 
+pub(crate) use callback::CallbackServer;
 pub use client::{HttpClient, UreqClient};
 pub use flow::{sign_in, sign_out};
+pub(crate) use pkce::{Pkce, random_token};
 pub use session::{SessionStatus, fresh_access_token, status};
 #[cfg(test)]
 pub(crate) use session::{save_session, test_support};

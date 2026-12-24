@@ -1,5 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AuthMethod, Chat, ChatApi, Message, Model, OAuthStatus, Project } from "./chat-types";
+import type {
+  AuthMethod,
+  Chat,
+  ChatApi,
+  GoogleStatus,
+  Message,
+  Model,
+  OAuthStatus,
+  Project,
+} from "./chat-types";
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -22,6 +31,12 @@ export const tauriChatApi: ChatApi = {
   oauthSignIn: () => invoke<OAuthStatus>("oauth_sign_in"),
   oauthCancelSignIn: () => invoke<void>("oauth_cancel_sign_in"),
   oauthSignOut: () => invoke<boolean>("oauth_sign_out"),
+  googleStatus: () => invoke<GoogleStatus>("google_status"),
+  googleSaveClient: (clientId, clientSecret) =>
+    invoke<void>("google_save_client", { clientId, clientSecret }),
+  googleRemoveClient: () => invoke<void>("google_remove_client"),
+  googleSignIn: () => invoke<GoogleStatus>("google_sign_in"),
+  googleSignOut: () => invoke<boolean>("google_sign_out"),
   hasApiKey: (provider) => invoke<boolean>("has_api_key", { provider }),
   saveApiKey: (provider, key) => invoke<void>("save_api_key", { provider, key }),
   deleteApiKey: (provider) => invoke<void>("delete_api_key", { provider }),

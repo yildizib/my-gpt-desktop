@@ -8,6 +8,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::db::{Chat, Message, Project, Store};
+use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::provider::{
     AuthMethod, Gemini, Model, NormalizedEvent, OpenAi, Provider, parse_account_models,
@@ -135,16 +136,80 @@ pub async fn list_models(secrets: State<'_, Secrets>) -> Result<Vec<Model>, Stri
     .ok()
     .flatten();
     let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
-    // Gemini models are offered once a key is saved for them.
+    // Gemini models are offered once a key is saved or a Google account is signed in.
     let gemini_key_saved = secrets_for_gemini
         .get(&api_key_account(Gemini.id()))
         .ok()
         .flatten()
         .is_some();
-    if gemini_key_saved {
+    let google_signed_in = google_oauth::status(secrets_for_gemini.as_ref())
+        .map(|status| status.signed_in)
+        .unwrap_or(false);
+    if gemini_key_saved || google_signed_in {
         models.extend(Gemini.list_models());
     }
     Ok(models)
+}
+
+#[tauri::command]
+pub fn google_status(secrets: State<'_, Secrets>) -> Result<GoogleStatus, String> {
+    google_oauth::status(secrets.0.as_ref()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn google_save_client(
+    secrets: State<'_, Secrets>,
+    client_id: String,
+    client_secret: String,
+) -> Result<(), String> {
+    google_oauth::save_client(secrets.0.as_ref(), &client_id, &client_secret)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn google_remove_client(secrets: State<'_, Secrets>) -> Result<(), String> {
+    google_oauth::remove_client(secrets.0.as_ref()).map_err(|error| error.to_string())
+}
+
+/// Opens the system browser and waits for the user to finish signing in with Google.
+#[tauri::command]
+pub async fn google_sign_in(
+    secrets: State<'_, Secrets>,
+    cancel: State<'_, SignInCancel>,
+) -> Result<GoogleStatus, String> {
+    let secrets = Arc::clone(&secrets.0);
+    let cancel = Arc::clone(&cancel.0);
+    cancel.store(false, Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let email = google_oauth::sign_in(
+            secrets.as_ref(),
+            &UreqClient,
+            &open_in_browser,
+            &cancel,
+            std::time::Duration::from_secs(300),
+            unix_now(),
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(GoogleStatus {
+            client_configured: true,
+            signed_in: true,
+            email,
+        })
+    })
+    .await
+    .map_err(|_| "sign-in stopped unexpectedly".to_owned())?
+}
+
+/// Signs out and returns whether the sign-in was revoked at Google.
+#[tauri::command]
+pub async fn google_sign_out(secrets: State<'_, Secrets>) -> Result<bool, String> {
+    let secrets = Arc::clone(&secrets.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        google_oauth::sign_out(secrets.as_ref(), &UreqClient)
+    })
+    .await
+    .map_err(|_| "sign-out stopped unexpectedly".to_owned())?
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

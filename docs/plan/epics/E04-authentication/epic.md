@@ -19,6 +19,7 @@ Sign in with OpenAI and Claude accounts (OAuth first), keep API keys as the fall
 - T05 Claude OAuth, experimental and off by default if the terms forbid it (#) — not applicable: no-go in ADR 0004
 - T06 Settings screen for the four connections (#)
 - T07 Gemini API key provider (#15)
+- T08 Gemini sign-in with a user-owned Google Cloud client (#17)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 

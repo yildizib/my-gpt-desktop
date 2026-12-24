@@ -5,6 +5,7 @@ import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
 import { AppearanceTab } from "./AppearanceTab";
 import { connectionCards } from "./connections";
+import { GoogleOAuthCard } from "./GoogleOAuthCard";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
 
@@ -43,7 +44,11 @@ function ProviderConnections({ provider }: { provider: (typeof PROVIDERS)[number
       <div className="group-title flush">{provider.name}</div>
       {connectionCards(methods).map((method) =>
         method === "oauth" ? (
-          <OAuthCard key={method} />
+          provider.id === "google" ? (
+            <GoogleOAuthCard key={method} />
+          ) : (
+            <OAuthCard key={method} />
+          )
         ) : (
           <ApiKeyCard
             key={method}

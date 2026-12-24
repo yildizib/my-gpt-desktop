@@ -1,5 +1,6 @@
 mod commands;
 pub mod db;
+mod google_oauth;
 mod oauth;
 mod provider;
 mod reply;
@@ -35,6 +36,11 @@ pub fn run() {
             commands::update_project,
             commands::list_auth_methods,
             commands::list_models,
+            commands::google_status,
+            commands::google_save_client,
+            commands::google_remove_client,
+            commands::google_sign_in,
+            commands::google_sign_out,
             commands::oauth_status,
             commands::oauth_sign_in,
             commands::oauth_cancel_sign_in,

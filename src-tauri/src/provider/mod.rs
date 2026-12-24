@@ -28,6 +28,11 @@ pub enum Credential {
     ApiKey(String),
     /// An OAuth access token for the user's ChatGPT plan.
     OAuth(String),
+    /// A Google OAuth access token and the project billed for the request.
+    GoogleOAuth {
+        token: String,
+        project: Option<String>,
+    },
 }
 
 impl std::fmt::Debug for Credential {
@@ -35,6 +40,7 @@ impl std::fmt::Debug for Credential {
         match self {
             Self::ApiKey(_) => write!(formatter, "Credential::ApiKey(<hidden>)"),
             Self::OAuth(_) => write!(formatter, "Credential::OAuth(<hidden>)"),
+            Self::GoogleOAuth { .. } => write!(formatter, "Credential::GoogleOAuth(<hidden>)"),
         }
     }
 }

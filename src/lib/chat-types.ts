@@ -53,6 +53,12 @@ export interface OAuthStatus {
   email: string | null;
 }
 
+export interface GoogleStatus {
+  clientConfigured: boolean;
+  signedIn: boolean;
+  email: string | null;
+}
+
 export interface ChatApi {
   listProjects(): Promise<Project[]>;
   listChats(): Promise<Chat[]>;
@@ -75,6 +81,12 @@ export interface ChatApi {
   oauthCancelSignIn(): Promise<void>;
   /** Resolves to whether the sign-in was also revoked at the provider. */
   oauthSignOut(): Promise<boolean>;
+  googleStatus(): Promise<GoogleStatus>;
+  /** Saves the user's own Google Cloud OAuth client in the keychain. */
+  googleSaveClient(clientId: string, clientSecret: string): Promise<void>;
+  googleRemoveClient(): Promise<void>;
+  googleSignIn(): Promise<GoogleStatus>;
+  googleSignOut(): Promise<boolean>;
   hasApiKey(provider: ProviderId): Promise<boolean>;
   saveApiKey(provider: ProviderId, key: string): Promise<void>;
   deleteApiKey(provider: ProviderId): Promise<void>;

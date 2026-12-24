@@ -6,6 +6,8 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
   let signedIn = false;
+  let googleClient = false;
+  let googleSignedIn = false;
   const savedKeys = new Set<string>();
   const searchable = new Map<string, string>();
   const messages: Message[] = [];
@@ -72,6 +74,30 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     async oauthCancelSignIn() {},
     async oauthSignOut() {
       signedIn = false;
+      return true;
+    },
+    async googleStatus() {
+      return {
+        clientConfigured: googleClient,
+        signedIn: googleSignedIn,
+        email: googleSignedIn ? "user@example.com" : null,
+      };
+    },
+    async googleSaveClient(clientId) {
+      if (!clientId.endsWith(".apps.googleusercontent.com")) throw new Error("bad client ID");
+      googleClient = true;
+    },
+    async googleRemoveClient() {
+      googleClient = false;
+      googleSignedIn = false;
+    },
+    async googleSignIn() {
+      if (!googleClient) throw new Error("add your Google client ID and secret first");
+      googleSignedIn = true;
+      return { clientConfigured: true, signedIn: true, email: "user@example.com" };
+    },
+    async googleSignOut() {
+      googleSignedIn = false;
       return true;
     },
     async hasApiKey(provider) {

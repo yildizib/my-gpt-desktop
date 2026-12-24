@@ -44,3 +44,26 @@ describe("Claude API key", () => {
     expect(await api.listAuthMethods("anthropic")).toEqual(["apiKey"]);
   });
 });
+
+describe("Google sign-in for Gemini", () => {
+  it("E04_C26 sign-in needs a saved client and follows signing in and out", async () => {
+    const api = createMemoryChatApi();
+
+    await expect(api.googleSignIn()).rejects.toThrow("client ID");
+    await api.googleSaveClient("1-a.apps.googleusercontent.com", "secret");
+    expect((await api.googleSignIn()).signedIn).toBe(true);
+    expect(await api.googleSignOut()).toBe(true);
+    expect(await api.googleStatus()).toEqual({
+      clientConfigured: true,
+      signedIn: false,
+      email: null,
+    });
+  });
+
+  it("E04_C26 a client ID of the wrong shape is refused", async () => {
+    const api = createMemoryChatApi();
+
+    await expect(api.googleSaveClient("nope", "secret")).rejects.toThrow();
+    expect((await api.googleStatus()).clientConfigured).toBe(false);
+  });
+});

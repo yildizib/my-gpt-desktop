@@ -49,6 +49,11 @@ impl Provider for OpenAi {
         let (endpoint, token, body) = match credential {
             Credential::ApiKey(key) => (CHAT_COMPLETIONS_URL, key, chat_completions_body(request)),
             Credential::OAuth(token) => (RESPONSES_URL, token, responses_body(request)),
+            Credential::GoogleOAuth { .. } => {
+                return Err(ProviderError::Auth(
+                    "A Google sign-in cannot be used with OpenAI models".to_owned(),
+                ));
+            }
         };
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
@@ -73,7 +78,9 @@ impl Provider for OpenAi {
         let reader = BufReader::new(response.body_mut().as_reader());
         match credential {
             Credential::ApiKey(_) => read_stream(reader, cancel, on_event),
-            Credential::OAuth(_) => read_responses_stream(reader, cancel, on_event),
+            Credential::OAuth(_) | Credential::GoogleOAuth { .. } => {
+                read_responses_stream(reader, cancel, on_event)
+            }
         }
     }
 }

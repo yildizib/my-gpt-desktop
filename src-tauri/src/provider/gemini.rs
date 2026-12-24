@@ -21,7 +21,7 @@ impl Provider for Gemini {
     }
 
     fn auth_methods(&self) -> Vec<AuthMethod> {
-        vec![AuthMethod::ApiKey]
+        vec![AuthMethod::OAuth, AuthMethod::ApiKey]
     }
 
     fn list_models(&self) -> Vec<Model> {
@@ -45,11 +45,11 @@ impl Provider for Gemini {
         cancel: &AtomicBool,
         on_event: &mut dyn FnMut(NormalizedEvent),
     ) -> Result<(), ProviderError> {
-        let Credential::ApiKey(key) = credential else {
+        if matches!(credential, Credential::OAuth(_)) {
             return Err(ProviderError::Auth(
-                "Gemini can only be used with an API key".to_owned(),
+                "Gemini needs a Google sign-in or an API key".to_owned(),
             ));
-        };
+        }
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(15)))
@@ -57,9 +57,19 @@ impl Provider for Gemini {
             .build()
             .into();
         let url = format!("{BASE_URL}/{}:streamGenerateContent?alt=sse", request.model);
-        let mut response = agent
-            .post(&url)
-            .header("x-goog-api-key", key)
+        let builder = agent.post(&url);
+        let builder = match credential {
+            Credential::ApiKey(key) => builder.header("x-goog-api-key", key),
+            Credential::GoogleOAuth { token, project } => {
+                let builder = builder.header("Authorization", format!("Bearer {token}"));
+                match project {
+                    Some(project) => builder.header("x-goog-user-project", project),
+                    None => builder,
+                }
+            }
+            Credential::OAuth(_) => builder,
+        };
+        let mut response = builder
             .send_json(generate_body(request))
             .map_err(|error| ProviderError::Network(describe_network_error(&error)))?;
 
@@ -259,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn gemini_only_accepts_an_api_key() {
+    fn gemini_rejects_the_openai_sign_in() {
         let request = NormalizedRequest {
             model: "m".into(),
             messages: vec![],
