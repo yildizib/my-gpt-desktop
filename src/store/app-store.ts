@@ -30,7 +30,7 @@ export interface Lifecycle {
   maskingRules?(): readonly MaskingRule[];
 }
 
-export type SettingsTab = "connections" | "plugins" | "appearance";
+export type SettingsTab = "connections" | "masking" | "plugins" | "appearance";
 
 export interface AppState {
   projects: Project[];

@@ -132,3 +132,20 @@ export function saveRules(
 ) {
   storage?.setItem(STORAGE_KEY, JSON.stringify(rules));
 }
+
+/** A throwaway stand-in for the vault, so the rules can be tried on a sample without saving anything. */
+export function createPreviewVault(): Pick<MaskVault, "mask"> {
+  const tokens = new Map<string, string>();
+  const counters = new Map<string, number>();
+  return {
+    mask(kind, value) {
+      const known = tokens.get(value);
+      if (known) return known;
+      const number = (counters.get(kind) ?? 0) + 1;
+      counters.set(kind, number);
+      const token = `<${kind}_${number}>`;
+      tokens.set(value, token);
+      return token;
+    },
+  };
+}

@@ -8,6 +8,7 @@ import { AppearanceTab } from "./AppearanceTab";
 import { connectionCards } from "./connections";
 import { GoogleOAuthCard } from "./GoogleOAuthCard";
 import { LocalModelCard } from "./LocalModelCard";
+import { MaskingTab } from "./MaskingTab";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
 
@@ -118,6 +119,7 @@ export function SettingsPage() {
         <div className="wrap">
           <SettingsTabs active={tab} onSelect={setSettingsTab} />
           {tab === "connections" && <ConnectionsTab />}
+          {tab === "masking" && <MaskingTab />}
           {tab === "plugins" && <PluginsTab />}
           {tab === "appearance" && <AppearanceTab />}
         </div>

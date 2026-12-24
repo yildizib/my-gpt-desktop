@@ -2,10 +2,10 @@
 id: T02
 epic: E09
 title: Masking tab in Settings
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 53
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/53/masking-tab
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Show the rules the masker uses and let the user change them, with a safe way back to the defaults.
@@ -21,3 +21,4 @@ Show the rules the masker uses and let the user change them, with a safe way bac
 
 ## Out of scope
 - Importing and exporting rules.
+- An edit that makes a rule invalid shows the reason and is not saved: after a restart the last valid version is back. A new rule is saved once it is valid.
