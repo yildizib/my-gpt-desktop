@@ -23,3 +23,4 @@ The user decides what the local model should mask by editing a "skill": a plain-
 
 ## Notes
 Added on 2026-12-25 at the owner's request. T03 builds on this task. The skill is the user's own text; it is sent only to the local model.
+- The default skill is the owner's own Turkish text (2026-12-25, #49), since the owner's messages and the models they use are Turkish. It is product data the user can edit, not documentation. A skill the user saved earlier stays as saved; only an empty (never edited) skill follows the default.

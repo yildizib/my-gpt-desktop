@@ -138,6 +138,31 @@ test.describe("with a local model", () => {
     await expect(panel.getByRole("cell", { name: "<NAME_1>" })).toBeVisible();
   });
 
+  test("E08_C15 the panel lists a value the local model added, with its kind", async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("localModel", value), LOCAL_MODEL_ON);
+    await installTauriMock(page, {
+      chats: [chat("c1", "First chat")],
+      streamChunks: ["ok"],
+      streamDelayMs: 5,
+      ollama: {
+        running: true,
+        models: ["llama3.2:3b"],
+        answer: '[{"text":"Dana Reyes","kind":"NAME"}]',
+      },
+    });
+    await page.goto("/");
+    await send(page, "tell Dana Reyes");
+    await page
+      .locator(".msg.user")
+      .getByRole("button", { name: /what the model saw/ })
+      .click();
+
+    const panel = page.getByRole("dialog", { name: "What the model saw" });
+    await expect(panel.getByRole("cell", { name: "<NAME_1>" })).toBeVisible();
+    await expect(panel.getByTestId("real-value")).toHaveText("Dana Reyes");
+    await expect(panel.getByRole("cell", { name: "name", exact: true })).toBeVisible();
+  });
+
   test("E08_C13 with Ollama missing the message is masked by the code filter and no error appears", async ({
     page,
   }) => {

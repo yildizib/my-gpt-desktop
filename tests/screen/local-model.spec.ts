@@ -81,7 +81,7 @@ test("E08_C21 the card starts with a default masking skill that can be edited", 
   await openCard(page, { running: true, models: [] });
   await page.getByRole("switch", { name: "Use a local model" }).click();
   const skill = page.getByLabel("Masking skill");
-  await expect(skill).toContainText("must not leave this computer");
+  await expect(skill).toContainText("internetteki bir yapay zekaya");
   await skill.fill("Mask only customer names.");
   await expect(skill).toHaveValue("Mask only customer names.");
 });
@@ -96,7 +96,7 @@ test("E08_C22 the edited skill is restored after a restart and can be reset", as
   await expect(page.getByLabel("Masking skill")).toHaveValue("Mask only customer names.");
 
   await page.getByRole("button", { name: "Reset to default" }).click();
-  await expect(page.getByLabel("Masking skill")).toContainText("must not leave this computer");
+  await expect(page.getByLabel("Masking skill")).toContainText("internetteki bir yapay zekaya");
 });
 
 test("E08_C27 the masking skill text area is as wide as the card and cannot be resized", async ({

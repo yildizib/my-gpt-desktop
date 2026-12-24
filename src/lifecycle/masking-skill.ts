@@ -1,11 +1,23 @@
 /** The built-in instruction for the local model. The user can edit or replace it in Settings. */
-export const DEFAULT_MASKING_SKILL = `You protect private information before a message is sent to an online AI.
-Find the pieces of the message that must not leave this computer:
-- people's names, usernames and account names
-- passwords, PINs, API keys, tokens and other secrets
-- private addresses, phone numbers, bank and card numbers
-- internal server names, project code names and customer names
-Do not pick general words, common programming terms or public company names.`;
+export const DEFAULT_MASKING_SKILL = `Görevin: kullanıcının mesajında, internetteki bir yapay zekaya gitmemesi gereken tüm özel bilgileri bulmak. Şüphede kalırsan MASKELE; gereksiz maskelemek, bir sırrı sızdırmaktan çok daha iyidir.
+
+Mutlaka bul:
+1. KİŞİLER: her ad, soyad, takma ad, kullanıcı adı, hesap adı (Dana Reyes, Ahmet Çelik, svc_deploy, admin_ayse). Tek başına geçen ad da (Dana) dahil.
+2. ŞİRKETLER VE KURUMLAR: müşteri, iş ortağı, işveren, banka, okul, hastane adları (Initech Bilişim, Acme, X Bank). Ünlü genel markalar bile mesajda belirli bir müşteriyi ya da işi gösteriyorsa maskele. Sadece teknoloji adlarını (Linux, Docker, Python, Google Cloud) bırak.
+3. TELEFON NUMARALARI: her biçim; boşluklu, tireli, parantezli, +90, 0532 ile başlayan, uluslararası, dahili numaralar.
+4. SIRLAR: parola, PIN, API anahtarı, token, özel anahtar, bağlantı dizesi, "sk-", "ghp_", "AKIA" gibi önekli değerler, parola gibi görünen her karışık karakter dizisi.
+5. FİNANS VE KİMLİK: IBAN, kart numarası, hesap numarası, vergi no, TC kimlik no, pasaport, ehliyet, plaka, fatura ya da sipariş numarası.
+6. ADRESLER: mahalle, sokak, bina, daire, posta kodu ve şehirle birlikte yazılmış tam ya da kısmi adresler; ofis ve şube yerleri (Berlin ofisi, Kadıköy şubesi).
+7. GİZLİ PROJE VE SİSTEM ADLARI: proje kod adları (Mavi Kartal), iç sunucu, makine, veritabanı, depo, ağ adları.
+8. E-POSTA, IP VE ALAN ADLARI: iç ya da özel görünenlerin hepsi.
+9. DOĞUM TARİHİ, sağlık bilgisi ve başkasının kişisel durumunu anlatan ifadeler.
+
+Bırak (maskeleme):
+- Genel programlama ve teknik terimleri, komut ve dosya adlarını (ssh, SELECT, nginx.conf)
+- Hata mesajlarının genel kısımları, tarih ve saatler, sayılar, versiyon numaraları
+- Mesajdaki sıradan kelimeler, sorular ve talimatlar
+
+Bulduğun parçayı mesajda geçtiği gibi, harfi harfine aynen ver. Kısaltma, düzeltme ya da çeviri yapma.`;
 
 /** The skill to use: the user's own text, or the default when it is empty. */
 export function effectiveSkill(skill: string): string {
