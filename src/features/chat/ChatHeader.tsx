@@ -8,6 +8,7 @@ export function ChatHeader() {
   const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
   const renameChat = useAppStore((state) => state.renameChat);
   const deleteChat = useAppStore((state) => state.deleteChat);
+  const openExport = useAppStore((state) => state.openExport);
   const [draft, setDraft] = useState<string | null>(null);
 
   if (!chat) return <div className="head" />;
@@ -57,6 +58,15 @@ export function ChatHeader() {
         />
       )}
       <ChatTags chatId={chatId} />
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="Export chat"
+        title="Export chat"
+        onClick={() => openExport({ kind: "chat", id: chatId })}
+      >
+        ⤓
+      </button>
       <button
         type="button"
         className="icon-btn"

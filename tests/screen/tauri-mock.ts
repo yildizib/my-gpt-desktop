@@ -108,6 +108,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       text: string;
     }[] = [];
     const titleRequests: unknown[] = [];
+    const exportsWritten: unknown[] = [];
+    (window as unknown as Record<string, unknown>).__exports = exportsWritten;
     (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
     (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
@@ -511,6 +513,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             if (!Array.isArray(tools)) throw tools.error;
             return tools;
           }
+          case "plugin:dialog|save":
+            return "/tmp/test-export.md";
+          case "export_write":
+            exportsWritten.push(args);
+            return null;
           case "run_tool":
             toolRuns.push(args);
             return "ran";

@@ -142,3 +142,28 @@ describe("E15_C2 the export goes where the user chooses and a failure says why",
     expect(store.getState().error).toContain("could not write");
   });
 });
+
+describe("E15_C10 a masked export holds placeholders for values of the vault and the rules", () => {
+  it("masks a value that only the chat's vault knows, in messages and in file text, with no original file", async () => {
+    const vault = await MaskVault.open("c1", noStorage);
+    vault.mask("PERSON", "Dana Keller");
+    const built = await buildChatExport(
+      {
+        chat,
+        messages: [{ id: 1, chatId: "c1", role: "user", text: "Dana Keller at 10.0.0.7" }],
+        attachments: [
+          { id: "a1", chatId: "c1", name: "n.txt", kind: "text", size: 1, messageId: 1 },
+        ],
+        textOf: async () => "owner Dana Keller",
+        masking: { vault, rules: DEFAULT_RULES },
+        exportedAt: new Date("2026-03-04T10:00:00Z"),
+      },
+      { ...DEFAULT_EXPORT, includeFiles: true },
+    );
+    const all = JSON.stringify(built.entries);
+    expect(all).not.toContain("Dana Keller");
+    expect(all).not.toContain("10.0.0.7");
+    expect(all).toContain("<PERSON_1>");
+    expect(built.entries.every((entry) => entry.attachmentId === undefined)).toBe(true);
+  });
+});

@@ -60,6 +60,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     createFolder,
     renameFolder,
     deleteFolder,
+    openExport,
     moveFolder,
     setChatFolder,
     moveChat,
@@ -158,6 +159,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     },
     commitRename: (id, name) => void finishEdit(renameFolder(id, name)),
     deleteFolder: (id) => void deleteFolder(id),
+    exportItem: openExport,
     moveItem,
   };
   const nothingFound =

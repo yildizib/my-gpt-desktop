@@ -2,10 +2,10 @@
 id: T03
 epic: E15
 title: Export menu, options and the privacy choice
-status: created
+status: completed
 issue: 95
-branch:
-pr:
+branch: feature/95/export-menu
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Reach export from the menus and choose what goes in.

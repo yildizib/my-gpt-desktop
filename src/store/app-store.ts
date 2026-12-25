@@ -98,6 +98,9 @@ const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
 export type SettingsTab = "connections" | "masking" | "tools" | "tags" | "appearance";
 
+/** What an export dialog is about. */
+export type ExportTarget = { kind: "chat" | "folder" | "project"; id: string };
+
 /** The project or folder the user is working in: a new chat starts there. */
 export type Place = { kind: "project"; id: string } | { kind: "folder"; id: string };
 
@@ -128,6 +131,7 @@ export interface AppState {
   error: string | null;
   /** Where the last export was saved; shown until dismissed. */
   exportNotice: string | null;
+  exportTarget: ExportTarget | null;
   /** How far a running folder or project export is; null when none runs. */
   exportProgress: { done: number; total: number } | null;
   messagesByChat: Record<string, ChatMessage[]>;
@@ -192,6 +196,9 @@ export interface AppState {
   exportChat(chatId: string, options: ExportOptions): Promise<"saved" | "cancelled">;
   /** Saves a whole folder or project as a ZIP where the user chooses. */
   exportPlace(place: Place, options: ExportOptions): Promise<"saved" | "cancelled">;
+  /** The chat, folder or project whose export dialog is open. */
+  openExport(target: ExportTarget): void;
+  closeExport(): void;
   clearExportNotice(): void;
   /** Checks the waiting files for private values; "cancel" when the user stops the send. */
   reviewFiles(): Promise<ReviewDecision>;
@@ -443,6 +450,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       matchingChatIds: null,
       error: null,
       exportNotice: null,
+      exportTarget: null,
       exportProgress: null,
       messagesByChat: {},
       attachmentsByChat: {},
@@ -798,6 +806,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       clearAttachmentErrors: () => set({ attachmentErrors: [] }),
 
       clearExportNotice: () => set({ exportNotice: null }),
+      openExport: (target) => set({ exportTarget: target }),
+      closeExport: () => set({ exportTarget: null }),
 
       exportPlace: async (place, options) => {
         try {

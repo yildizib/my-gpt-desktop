@@ -21,6 +21,7 @@ export function ChatRow({ chat, depth, ctx }: ChatRowProps) {
     .join(" ");
   const dragged = { kind: "chat", id: chat.id } as const;
   const items: MenuItem[] = [
+    { label: "Export…", onSelect: () => ctx.exportItem({ kind: "chat", id: chat.id }) },
     {
       label: "Move to",
       submenu: moveDestinations(ctx.projects, ctx.folders, dragged).map((option) => ({

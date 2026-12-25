@@ -34,6 +34,7 @@ export function FolderBranch({ node, depth, ctx }: FolderBranchProps) {
       onSelect: () => ctx.startCreate({ parentId: folder.id, projectId: folder.projectId }),
     },
     { label: "Rename", onSelect: () => ctx.startRename(folder.id) },
+    { label: "Export…", onSelect: () => ctx.exportItem({ kind: "folder", id: folder.id }) },
     {
       label: "Move to",
       submenu: moveDestinations(ctx.projects, ctx.folders, dragged).map((option) => ({

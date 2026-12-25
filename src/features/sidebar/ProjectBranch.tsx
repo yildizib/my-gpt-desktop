@@ -54,6 +54,10 @@ export function ProjectBranch({ group, open, ctx, onToggle, onSettings }: Projec
               label: "New folder",
               onSelect: () => ctx.startCreate({ parentId: null, projectId: project.id }),
             },
+            {
+              label: "Export…",
+              onSelect: () => ctx.exportItem({ kind: "project", id: project.id }),
+            },
           ]}
           open={menuOpen}
           onOpenChange={setMenuOpen}

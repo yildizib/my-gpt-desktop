@@ -3,6 +3,7 @@ import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
 import { SensitiveDialog } from "./features/chat/SensitiveDialog";
 import { ToolApprovalDialog } from "./features/chat/ToolApprovalDialog";
+import { ExportDialog } from "./features/export/ExportDialog";
 import { ProjectPage } from "./features/projects/ProjectPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { Sidebar } from "./features/sidebar/Sidebar";
@@ -60,6 +61,7 @@ export default function App() {
       </main>
       <ToolApprovalDialog />
       <SensitiveDialog />
+      <ExportDialog />
     </div>
   );
 }
