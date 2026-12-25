@@ -27,6 +27,7 @@ describe("E08_C9 the local model settings are saved and restored", () => {
       address: "http://localhost:11434",
       model: "qwen2.5:7b",
       allowRemote: false,
+      allowCloud: false,
       skill: "Mask project names.",
     };
     saveLocalModelSettings(chosen, storage);
@@ -36,5 +37,12 @@ describe("E08_C9 the local model settings are saved and restored", () => {
   it("falls back to the defaults when the saved value is damaged", () => {
     expect(loadLocalModelSettings(memoryStorage("{not json"))).toEqual(DEFAULT_LOCAL_MODEL);
     expect(loadLocalModelSettings(memoryStorage("42"))).toEqual(DEFAULT_LOCAL_MODEL);
+  });
+
+  it("E14_C17 cloud models are off by default and only a deliberate yes turns them on", () => {
+    expect(DEFAULT_LOCAL_MODEL.allowCloud).toBe(false);
+    expect(loadLocalModelSettings(memoryStorage("{}")).allowCloud).toBe(false);
+    expect(loadLocalModelSettings(memoryStorage('{"allowCloud":"yes"}')).allowCloud).toBe(false);
+    expect(loadLocalModelSettings(memoryStorage('{"allowCloud":true}')).allowCloud).toBe(true);
   });
 });

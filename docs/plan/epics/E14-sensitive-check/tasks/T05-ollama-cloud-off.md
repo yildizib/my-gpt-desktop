@@ -2,10 +2,10 @@
 id: T05
 epic: E14
 title: Ollama cloud models are off by default
-status: created
+status: completed
 issue: 99
-branch:
-pr:
+branch: feature/99/ollama-cloud-off
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A model that Ollama runs on its servers (a name such as `gemma4:31b-cloud` or `kimi-k3:cloud`) is not on this computer, so private text sent to it would leave the machine. These models are marked, off by default, and only usable after the user turns them on.

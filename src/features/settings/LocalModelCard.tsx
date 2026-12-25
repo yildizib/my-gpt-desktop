@@ -4,6 +4,7 @@ import {
   loadLocalModelSettings,
   saveLocalModelSettings,
 } from "../../lib/local-model-settings";
+import { CLOUD_LABEL, isCloudModelName, offeredModels } from "../../lib/local-models";
 import { type OllamaStatus, tauriOllamaApi } from "../../lib/tauri-ollama-api";
 import { DEFAULT_MASKING_SKILL } from "../../lifecycle/masking-skill";
 import { useAppStore } from "../../store/use-app-store";
@@ -13,7 +14,12 @@ async function checkServer(settings: LocalModelSettings): Promise<OllamaStatus> 
   try {
     return await tauriOllamaApi.status(settings.address, settings.allowRemote);
   } catch {
-    return { available: false, models: [], detail: "Ollama could not be checked." };
+    return {
+      available: false,
+      models: [],
+      cloudModels: [],
+      detail: "Ollama could not be checked.",
+    };
   }
 }
 
@@ -30,7 +36,7 @@ export function LocalModelCard() {
     setSettings(next);
     saveLocalModelSettings(next);
     // the installed models are offered in the model picker as local chats
-    if ("enabled" in patch || "allowRemote" in patch) void refreshModels();
+    if ("enabled" in patch || "allowRemote" in patch || "allowCloud" in patch) void refreshModels();
   }
 
   // Look for the server when the card opens or the address changes, but only while it is switched on.
@@ -62,6 +68,7 @@ export function LocalModelCard() {
         const answer = await tauriOllamaApi.ask(
           settings.address,
           settings.allowRemote,
+          settings.allowCloud,
           settings.model,
           "Reply with the single word: ok",
         );
@@ -77,7 +84,8 @@ export function LocalModelCard() {
     setTesting(false);
   }
 
-  const models = status?.models ?? [];
+  const models = status ? offeredModels(status, settings.allowCloud) : [];
+  const hiddenCloud = status ? status.models.length - models.length : 0;
   return (
     <div className="card">
       <div className="card-h">
@@ -118,9 +126,9 @@ export function LocalModelCard() {
               <option value="">
                 {models.length === 0 ? "No installed models found" : "Choose a model"}
               </option>
-              {models.map((name) => (
+              {models.map(({ name, cloud }) => (
                 <option key={name} value={name}>
-                  {name}
+                  {cloud ? `${name} (${CLOUD_LABEL})` : name}
                 </option>
               ))}
             </select>
@@ -137,6 +145,31 @@ export function LocalModelCard() {
               again.
             </p>
           )}
+          {hiddenCloud > 0 && (
+            <p data-testid="cloud-hidden">
+              {hiddenCloud === 1
+                ? "1 model runs on Ollama's servers and is hidden."
+                : `${hiddenCloud} models run on Ollama's servers and are hidden.`}{" "}
+              They are not local: their text leaves this computer.
+            </p>
+          )}
+          <label className="field">
+            <input
+              type="checkbox"
+              checked={settings.allowCloud}
+              onChange={(event) =>
+                change({
+                  allowCloud: event.target.checked,
+                  // a cloud model that was chosen stops being the helper when cloud models are off
+                  ...(!event.target.checked && isCloudModelName(settings.model)
+                    ? { model: "" }
+                    : {}),
+                })
+              }
+            />{" "}
+            Allow Ollama cloud models (they run on Ollama's servers, so your text leaves this
+            computer)
+          </label>
           <label className="field">
             <input
               type="checkbox"

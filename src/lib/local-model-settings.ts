@@ -6,6 +6,8 @@ export interface LocalModelSettings {
   model: string;
   /** The user confirmed that a server on another computer may see the text. */
   allowRemote: boolean;
+  /** The user allowed models that Ollama runs on its servers (text sent to them leaves this computer). */
+  allowCloud: boolean;
   /** The user's instruction for the local model; empty means the built-in default. */
   skill: string;
 }
@@ -15,6 +17,7 @@ export const DEFAULT_LOCAL_MODEL: LocalModelSettings = {
   address: "http://127.0.0.1:11434",
   model: "",
   allowRemote: false,
+  allowCloud: false,
   skill: "",
 };
 
@@ -46,6 +49,7 @@ export function loadLocalModelSettings(
           : DEFAULT_LOCAL_MODEL.address,
       model: typeof saved.model === "string" ? saved.model : "",
       allowRemote: saved.allowRemote === true,
+      allowCloud: saved.allowCloud === true,
       skill: typeof saved.skill === "string" ? saved.skill : "",
     };
   } catch {

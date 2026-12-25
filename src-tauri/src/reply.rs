@@ -113,6 +113,9 @@ fn credential_for(
 pub struct LocalTarget {
     pub address: String,
     pub allow_remote: bool,
+    /// The user allowed Ollama cloud models (text sent to them leaves this computer).
+    #[serde(default)]
+    pub allow_cloud: bool,
 }
 
 /// Answers a local chat with the local model. It uses no account, key or cloud provider, so it works
@@ -133,6 +136,7 @@ pub fn stream_local(
     crate::ollama::stream_chat(
         &target.address,
         target.allow_remote,
+        target.allow_cloud,
         model,
         &request.messages,
         cancel,
@@ -207,6 +211,7 @@ mod tests {
         let target = LocalTarget {
             address: "http://127.0.0.1:9".to_owned(),
             allow_remote: false,
+            allow_cloud: false,
         };
         let result = stream_local(
             Some(&target),

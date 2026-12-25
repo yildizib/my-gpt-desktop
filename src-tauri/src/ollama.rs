@@ -25,6 +25,8 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(120);
 pub struct OllamaStatus {
     pub available: bool,
     pub models: Vec<String>,
+    /// The models in `models` that run on Ollama's servers, not on this computer.
+    pub cloud_models: Vec<String>,
     /// A plain-words reason when it is not available.
     pub detail: Option<String>,
 }
@@ -34,6 +36,20 @@ pub struct OllamaStatus {
 pub struct OllamaAnswer {
     pub text: Option<String>,
     pub error: Option<String>,
+}
+
+/// Whether the name of an Ollama model says it runs on Ollama's servers (`name:cloud`,
+/// `name-cloud`), so text sent to it leaves this computer.
+pub fn is_cloud_model(name: &str) -> bool {
+    let name = name.trim().to_ascii_lowercase();
+    name.ends_with(":cloud") || name.ends_with("-cloud")
+}
+
+/// The refusal for a cloud model that the user has not allowed, or `None` when the model may be used.
+fn cloud_refusal(model: &str) -> String {
+    format!(
+        "{model} runs on Ollama's servers, not on this computer. Allow Ollama cloud models in Settings to use it."
+    )
 }
 
 /// Whether a model id names a local model (see `MODEL_PREFIX`).
@@ -72,6 +88,8 @@ struct Tags {
 #[derive(Deserialize)]
 struct TagModel {
     name: String,
+    /// Set by Ollama for a model that is served from another host.
+    remote_host: Option<String>,
 }
 
 /// The installed model names from an Ollama `/api/tags` response.
@@ -81,6 +99,49 @@ pub fn parse_models(body: &str) -> Vec<String> {
         .and_then(|tags| tags.models)
         .map(|models| models.into_iter().map(|model| model.name).collect())
         .unwrap_or_default()
+}
+
+/// The models of an `/api/tags` response that run on Ollama's servers: by their name, or because
+/// Ollama reports a remote host for them.
+pub fn parse_cloud_models(body: &str) -> Vec<String> {
+    serde_json::from_str::<Tags>(body)
+        .ok()
+        .and_then(|tags| tags.models)
+        .map(|models| {
+            models
+                .into_iter()
+                .filter(|model| {
+                    is_cloud_model(&model.name)
+                        || model
+                            .remote_host
+                            .as_deref()
+                            .is_some_and(|host| !host.is_empty())
+                })
+                .map(|model| model.name)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Stops a question to a cloud model that is not allowed. The name decides first; for any other
+/// name the server's own list is asked, because a model can be remote under a plain name. When the
+/// server cannot be asked the question itself will fail, so nothing is sent either way.
+fn refuse_cloud(base: &str, model: &str, allow_cloud: bool, timeout: Duration) -> Option<String> {
+    if allow_cloud {
+        return None;
+    }
+    if is_cloud_model(model) {
+        return Some(cloud_refusal(model));
+    }
+    let mut response = agent(timeout.min(STATUS_TIMEOUT))
+        .get(format!("{base}/api/tags"))
+        .call()
+        .ok()?;
+    let body = response.body_mut().read_to_string().ok()?;
+    parse_cloud_models(&body)
+        .iter()
+        .any(|name| name == model)
+        .then(|| cloud_refusal(model))
 }
 
 /// The answer text from an Ollama `/api/generate` response (stream off).
@@ -114,6 +175,7 @@ fn unavailable(detail: String) -> OllamaStatus {
     OllamaStatus {
         available: false,
         models: Vec::new(),
+        cloud_models: Vec::new(),
         detail: Some(detail),
     }
 }
@@ -139,6 +201,7 @@ fn status_with(address: &str, allow_remote: bool, timeout: Duration) -> OllamaSt
         Ok(body) => OllamaStatus {
             available: true,
             models: parse_models(&body),
+            cloud_models: parse_cloud_models(&body),
             detail: None,
         },
         Err(_) => unavailable("Ollama sent an answer that could not be read.".to_owned()),
@@ -147,13 +210,27 @@ fn status_with(address: &str, allow_remote: bool, timeout: Duration) -> OllamaSt
 
 /// Asks one model one question and waits for the whole answer. Never fails: the reason comes back
 /// in the value.
-pub fn ask(address: &str, allow_remote: bool, model: &str, prompt: &str) -> OllamaAnswer {
-    ask_with(address, allow_remote, model, prompt, ASK_TIMEOUT)
+pub fn ask(
+    address: &str,
+    allow_remote: bool,
+    allow_cloud: bool,
+    model: &str,
+    prompt: &str,
+) -> OllamaAnswer {
+    ask_with(
+        address,
+        allow_remote,
+        allow_cloud,
+        model,
+        prompt,
+        ASK_TIMEOUT,
+    )
 }
 
 fn ask_with(
     address: &str,
     allow_remote: bool,
+    allow_cloud: bool,
     model: &str,
     prompt: &str,
     timeout: Duration,
@@ -166,6 +243,9 @@ fn ask_with(
         Ok(base) => base,
         Err(reason) => return failed(reason),
     };
+    if let Some(reason) = refuse_cloud(&base, model, allow_cloud, timeout) {
+        return failed(reason);
+    }
     let body = json!({ "model": model, "prompt": prompt, "stream": false });
     let mut response = match agent(timeout)
         .post(format!("{base}/api/generate"))
@@ -210,12 +290,16 @@ pub fn parse_chat_line(line: &str) -> Option<(String, bool)> {
 pub fn stream_chat(
     address: &str,
     allow_remote: bool,
+    allow_cloud: bool,
     model: &str,
     messages: &[RequestMessage],
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(NormalizedEvent),
 ) -> Result<(), ProviderError> {
     let base = validate_base_url(address, allow_remote).map_err(ProviderError::Network)?;
+    if let Some(reason) = refuse_cloud(&base, model, allow_cloud, STATUS_TIMEOUT) {
+        return Err(ProviderError::Network(reason));
+    }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_connect(Some(STATUS_TIMEOUT))
@@ -274,15 +358,19 @@ mod tests {
     fn fake_server(status_line: &'static str, body: &'static str, delay: Duration) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
+        // every request gets the same answer: a model is checked against the server's own list
+        // before a question is sent, so one test can make more than one request
         std::thread::spawn(move || {
-            if let Ok((mut stream, _)) = listener.accept() {
-                read_whole_request(&mut stream);
-                std::thread::sleep(delay);
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
-                );
+            while let Ok((mut stream, _)) = listener.accept() {
+                std::thread::spawn(move || {
+                    read_whole_request(&mut stream);
+                    std::thread::sleep(delay);
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                });
             }
         });
         format!("http://127.0.0.1:{port}")
@@ -357,7 +445,14 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(2));
 
         let address = fake_server("200 OK", "{}", Duration::from_secs(3));
-        let answer = ask_with(&address, false, "m", "hi", Duration::from_millis(300));
+        let answer = ask_with(
+            &address,
+            false,
+            false,
+            "m",
+            "hi",
+            Duration::from_millis(300),
+        );
         assert_eq!(answer.text, None);
         assert_eq!(
             answer.error.as_deref(),
@@ -370,7 +465,7 @@ mod tests {
         let address = fake_server("500 Internal Server Error", "boom", Duration::ZERO);
         assert!(!status(&address, false).available);
         let address = fake_server("200 OK", "not json", Duration::ZERO);
-        assert_eq!(ask(&address, false, "m", "hi").text, None);
+        assert_eq!(ask(&address, false, false, "m", "hi").text, None);
     }
 
     #[test]
@@ -380,7 +475,7 @@ mod tests {
             r#"{"response":"[\"Dana\"]","done":true}"#,
             Duration::ZERO,
         );
-        let answer = ask(&address, false, "llama3.2:3b", "find names");
+        let answer = ask(&address, false, false, "llama3.2:3b", "find names");
         assert_eq!(answer.text.as_deref(), Some("[\"Dana\"]"));
         assert_eq!(answer.error, None);
     }
@@ -412,8 +507,82 @@ mod tests {
                 .unwrap()
                 .contains("Only an address on this computer")
         );
-        let answer = ask("http://192.0.2.1:11434", false, "m", "secret text");
+        let answer = ask("http://192.0.2.1:11434", false, false, "m", "secret text");
         assert_eq!(answer.text, None);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E14_C16_a_cloud_model_is_known_by_its_name_or_by_a_remote_host() {
+        for name in ["gemma4:31b-cloud", "kimi-k3:cloud", "Qwen:CLOUD"] {
+            assert!(is_cloud_model(name), "{name}");
+        }
+        for name in ["gemma4:e2b", "llama3.2:3b", "cloudy:7b", "mycloud"] {
+            assert!(!is_cloud_model(name), "{name}");
+        }
+        let body = r#"{"models":[{"name":"a:cloud"},{"name":"plain","remote_host":"https://ollama.com"},{"name":"local:7b","remote_host":""},{"name":"b:7b"}]}"#;
+        assert_eq!(parse_cloud_models(body), ["a:cloud", "plain"]);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E14_C17_the_status_lists_which_models_are_cloud_models() {
+        let address = fake_server(
+            "200 OK",
+            r#"{"models":[{"name":"gemma4:e2b"},{"name":"gemma4:31b-cloud"}]}"#,
+            Duration::ZERO,
+        );
+        let result = status(&address, false);
+        assert_eq!(result.models, ["gemma4:e2b", "gemma4:31b-cloud"]);
+        assert_eq!(result.cloud_models, ["gemma4:31b-cloud"]);
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E14_C21_a_cloud_model_that_is_not_allowed_is_never_contacted() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+
+        let answer = ask(&address, false, false, "gemma4:31b-cloud", "private text");
+        assert_eq!(answer.text, None);
+        assert!(answer.error.unwrap().contains("Ollama's servers"));
+        let cancel = AtomicBool::new(false);
+        let result = stream_chat(
+            &address,
+            false,
+            false,
+            "kimi-k3:cloud",
+            &[],
+            &cancel,
+            &mut |_| {},
+        );
+        assert!(
+            matches!(result, Err(ProviderError::Network(reason)) if reason.contains("Ollama's servers"))
+        );
+        // the server never saw a connection
+        assert!(listener.accept().is_err());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E14_C21_a_model_that_is_remote_under_a_plain_name_is_refused_too() {
+        let address = fake_server(
+            "200 OK",
+            r#"{"models":[{"name":"plain","remote_host":"https://ollama.com"}]}"#,
+            Duration::ZERO,
+        );
+        let answer = ask(&address, false, false, "plain", "private text");
+        assert_eq!(answer.text, None);
+        assert!(answer.error.unwrap().contains("Ollama's servers"));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E14_C19_an_allowed_cloud_model_is_used() {
+        let address = fake_server("200 OK", r#"{"response":"ok"}"#, Duration::ZERO);
+        let answer = ask(&address, false, true, "gemma4:31b-cloud", "hi");
+        assert_eq!(answer.text.as_deref(), Some("ok"));
     }
 
     #[test]
@@ -445,6 +614,7 @@ mod tests {
         stream_chat(
             &address,
             false,
+            false,
             "llama3.2:3b",
             &conversation(),
             &AtomicBool::new(false),
@@ -470,6 +640,7 @@ mod tests {
         let result = stream_chat(
             &closed_port_address(),
             false,
+            false,
             "llama3.2:3b",
             &conversation(),
             &AtomicBool::new(false),
@@ -488,6 +659,7 @@ mod tests {
         let result = stream_chat(
             "http://192.0.2.1:11434",
             false,
+            false,
             "m",
             &conversation(),
             &AtomicBool::new(false),
@@ -503,6 +675,7 @@ mod tests {
         let mut events = Vec::new();
         stream_chat(
             &address,
+            false,
             false,
             "m",
             &conversation(),

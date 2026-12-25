@@ -1,7 +1,7 @@
 ---
 id: E14
 title: Check files for private data before sending
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue: 87
 ---
 ## Goal

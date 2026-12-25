@@ -628,11 +628,12 @@ pub async fn ollama_status(
 pub async fn ollama_ask(
     address: String,
     allow_remote: bool,
+    allow_cloud: bool,
     model: String,
     prompt: String,
 ) -> Result<crate::ollama::OllamaAnswer, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        crate::ollama::ask(&address, allow_remote, &model, &prompt)
+        crate::ollama::ask(&address, allow_remote, allow_cloud, &model, &prompt)
     })
     .await
     .map_err(|error| error.to_string())

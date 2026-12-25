@@ -19,12 +19,12 @@ export const tauriReplyStreamer: ReplyStreamer = {
     signal.addEventListener("abort", cancel, { once: true });
     try {
       // where a local chat is answered; the core ignores it for every cloud model
-      const { address, allowRemote } = loadLocalModelSettings();
+      const { address, allowRemote, allowCloud } = loadLocalModelSettings();
       await invoke("stream_reply", {
         chatId,
         streamId,
         outbound,
-        local: { address, allowRemote },
+        local: { address, allowRemote, allowCloud },
         onEvent: channel,
       });
     } finally {

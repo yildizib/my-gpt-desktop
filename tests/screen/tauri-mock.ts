@@ -180,7 +180,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return { clientConfigured: false, signedIn: false, email: null };
           case "ollama_status":
             return ollama.running
-              ? { available: true, models: ollama.models, detail: null }
+              ? {
+                  available: true,
+                  models: ollama.models,
+                  cloudModels: ollama.models.filter((name) => /(:|-)cloud$/i.test(name)),
+                  detail: null,
+                }
               : { available: false, models: [], detail: "Ollama is not running at this address." };
           case "ollama_ask":
             return ollama.running
