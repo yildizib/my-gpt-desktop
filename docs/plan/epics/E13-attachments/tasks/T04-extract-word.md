@@ -2,10 +2,10 @@
 id: T04
 epic: E13
 title: Read Word documents
-status: created
+status: completed
 issue: 84
-branch:
-pr:
+branch: feature/84/read-docx
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Read the text of a .docx file.

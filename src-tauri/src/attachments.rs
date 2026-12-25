@@ -65,7 +65,7 @@ pub fn detect_kind(bytes: &[u8]) -> Result<Kind, String> {
     }
     if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
         return Err(
-            "old Word and Excel files (.doc, .xls) are not supported; save them as .docx or .xlsx"
+            "old Word and Excel files (.doc, .xls) and password-protected Office files are not supported; save an old file as .docx or .xlsx, and remove the password first"
                 .to_owned(),
         );
     }
@@ -170,6 +170,9 @@ pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedTex
         "text" => decode_text(&bytes)
             .map(limit_text)
             .ok_or_else(|| format!("{}: this kind of file is not supported", attachment.name)),
+        "docx" => crate::office::docx_text(&bytes)
+            .map(limit_text)
+            .map_err(|reason| format!("{}: {reason}", attachment.name)),
         "pdf" => extract_pdf(&bytes).map_err(|reason| format!("{}: {reason}", attachment.name)),
         other => Err(format!(
             "{}: a {other} file cannot be read yet",

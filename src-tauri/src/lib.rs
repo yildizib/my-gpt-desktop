@@ -4,6 +4,7 @@ pub mod db;
 mod google_oauth;
 mod mcp;
 mod oauth;
+mod office;
 mod ollama;
 mod open_url;
 mod provider;
