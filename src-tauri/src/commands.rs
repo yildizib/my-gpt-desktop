@@ -320,16 +320,7 @@ pub async fn oauth_sign_in(
 }
 
 fn open_in_browser(url: &str) -> Result<(), String> {
-    std::process::Command::new("open")
-        .arg(url)
-        .status()
-        .map_err(|error| error.to_string())
-        .and_then(|status| {
-            status
-                .success()
-                .then_some(())
-                .ok_or_else(|| "open failed".to_owned())
-        })
+    crate::open_url::open_in_system_browser(url)
 }
 
 #[tauri::command]
@@ -481,17 +472,7 @@ pub async fn run_tool(
 /// Opens a web address in the system browser; only http and https addresses are opened.
 #[tauri::command]
 pub fn open_external(url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://"))
-        || url.contains(char::is_whitespace)
-    {
-        return Err("Only web addresses can be opened.".to_owned());
-    }
-    std::process::Command::new("open")
-        .arg("--")
-        .arg(&url)
-        .spawn()
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    crate::open_url::open_in_system_browser(&url)
 }
 
 #[tauri::command]

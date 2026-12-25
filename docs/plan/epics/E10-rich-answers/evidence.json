@@ -1,0 +1,360 @@
+{
+  "epic": "E10",
+  "tag": "epic-E10-rc",
+  "commit": "63bc9fe",
+  "date": "2026-12-25 03:53",
+  "criteria": {
+    "E10-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A fenced code block is shown with syntax colours for its language and the language name above it.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C1_C6 code is highlighted with its language and an unknown language is plain code"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Every code block has a \"Copy\" button that copies exactly the code, and says it copied.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C2 Copy puts exactly the code on the clipboard and says it copied"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Inline code, block quotes, tables, task lists and links render in the style of the app; links open in the system browser and never inside the app window.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C3 quotes, tables, task lists and inline code render and a link does not navigate the app"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C4": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A long code line scrolls sideways inside its block and does not widen the message.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C4 a long code line scrolls inside its block and does not widen the message"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C5": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A code block that is still being streamed (no closing fence yet) renders without errors and without flicker of the rest of the message.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C5_C28 a block still being streamed shows code only and is drawn when complete"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C6": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A code block with an unknown language is shown as plain code.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C7": {
+      "kind": "manual",
+      "subtask": "T01",
+      "text": "A long answer with code, a table and a quote looks right in the light and the dark theme.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "note": "Owner confirmed in the app on 2026-12-25"
+    },
+    "E10-C8": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "An inline formula between single dollar signs renders as math inside the sentence.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C8_C9_C30 inline and block formulas render and a block formula has the Code and Preview switch"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C9": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A block formula between double dollar signs, or `\\[ ... \\]`, renders centred on its own line.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C10": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A formula that is not valid LaTeX is shown as its source text with a short note; the rest of the answer is not affected.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C10 invalid LaTeX is shown as its source and the rest of the answer is fine"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C11": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A dollar sign in ordinary text, such as a price, is not taken for a formula.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C11 a price is not a formula",
+        "tests/quick/math-source.test.ts.E10_C11 dollar signs that are not formulas > leaves real formulas alone",
+        "tests/quick/math-source.test.ts.E10_C11 dollar signs that are not formulas > escapes prices and other lone dollar signs",
+        "tests/quick/math-source.test.ts.E10_C11 dollar signs that are not formulas > turns LaTeX bracket forms into dollar math",
+        "tests/quick/math-source.test.ts.E10_C11 dollar signs that are not formulas > does not touch code"
+      ],
+      "test_file": [
+        "tests/quick/math-source.test.ts",
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C12": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Formulas in an answer still being streamed never leave a half-drawn formula or an error on screen.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C13": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Nothing is fetched from the network (fonts and styles are part of the app).",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C13 nothing is fetched from the network"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C14": {
+      "kind": "manual",
+      "subtask": "T02",
+      "text": "The formulas of a real answer (fractions, sums, matrices) look right in both themes.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "note": "Owner confirmed in the app on 2026-12-25"
+    },
+    "E10-C30": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A block formula has a \"Code\" and a \"Preview\" switch like the other previews: Preview shows the typeset formula, Code shows the LaTeX source, and Preview is the first view.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C31": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A `latex` or `math` code block is shown as a typeset formula with the same switch.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C31 a latex code block is typeset with the same switch"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C15": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "A valid `mermaid` block has a \"Code\" and a \"Preview\" switch like the other previews: Preview draws the diagram and is the first view, Code shows the source.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C15_C18 a mermaid block has the switch, draws a diagram first and follows the theme"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C16": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "An invalid block is shown as code with the reason, and the rest of the answer is not affected.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C16 an invalid diagram is shown as code with the reason"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C17": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "A diagram is drawn only after its block is complete, so a streamed answer shows the code until then.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C18": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The diagram follows the light or dark theme.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C19": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "Diagram text cannot run scripts or load anything from the network (strict security level).",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C19 diagram text cannot run a script"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C20": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The diagram code loads only when an answer has such a block, so the app still starts fast.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C20 the diagram code is loaded only when an answer has a diagram"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C21": {
+      "kind": "manual",
+      "subtask": "T03",
+      "text": "A flowchart and a sequence diagram of a real answer look right in both themes.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "note": "Owner confirmed in the app on 2026-12-25"
+    },
+    "E10-C22": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "An `html` block has a \"Code\" and a \"Preview\" switch; the preview shows the page.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C22_C23_C24 an html block previews in a sandboxed frame that loads nothing"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C23": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "The preview runs in a sandboxed frame that cannot run scripts, reach the app or its data, open windows or submit forms.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C24": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "The preview cannot load anything from the network: images, styles, fonts and frames from other addresses are blocked, and an image given inline as data is shown.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C25": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "A `markdown` block has the same switch and shows the formatted text.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C25 a markdown block previews as formatted text"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C26": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "A link in a preview does nothing inside the frame.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C26 a link in a html preview does nothing inside the frame"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C27": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "The preview height fits its content up to a limit, and then scrolls.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "tests": [
+        "rich-answers.spec.ts.E10_C27 the preview height fits the content up to a limit"
+      ],
+      "test_file": [
+        "tests/screen/rich-answers.spec.ts"
+      ]
+    },
+    "E10-C28": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "A preview is drawn only after its block is complete.",
+      "result": "EMPTY",
+      "date": "2026-12-25 03:53",
+      "tests": [],
+      "test_file": []
+    },
+    "E10-C29": {
+      "kind": "manual",
+      "subtask": "T04",
+      "text": "A real HTML page from an answer previews correctly and a script in it does nothing.",
+      "result": "GREEN",
+      "date": "2026-12-25 03:53",
+      "note": "Owner confirmed in the app on 2026-12-25"
+    }
+  }
+}

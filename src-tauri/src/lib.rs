@@ -4,6 +4,7 @@ mod google_oauth;
 mod mcp;
 mod oauth;
 mod ollama;
+mod open_url;
 mod provider;
 mod reply;
 mod secrets;
@@ -101,15 +102,24 @@ mod tests {
     // The criterion ID in the name links the test to its acceptance criterion (E01-C9).
     #[test]
     #[allow(non_snake_case)]
-    fn E01_C9_bundle_targets_are_macos_only() {
+    fn E01_C9_E11_C4_bundle_targets_are_desktop_installers_with_icons_for_every_system() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
             .expect("tauri.conf.json is valid JSON");
-        let targets: Vec<&str> = config["bundle"]["targets"]
+        // "all" is every desktop installer of the system being built; no mobile target is listed
+        assert_eq!(config["bundle"]["targets"], "all");
+        let icons: Vec<&str> = config["bundle"]["icon"]
             .as_array()
-            .expect("bundle.targets is a list")
+            .expect("bundle.icon is a list")
             .iter()
-            .map(|target| target.as_str().expect("a target is a string"))
+            .filter_map(|icon| icon.as_str())
             .collect();
-        assert_eq!(targets, ["app", "dmg"]);
+        for needed in ["icons/icon.icns", "icons/icon.ico"] {
+            assert!(icons.contains(&needed), "{needed}");
+            assert!(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(needed)
+                    .exists()
+            );
+        }
     }
 }

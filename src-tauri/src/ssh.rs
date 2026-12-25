@@ -110,7 +110,7 @@ impl HostStore {
                 file.groups.push(group);
             }
         }
-        let askpass = path.with_file_name("ssh-askpass.sh");
+        let askpass = path.with_file_name(askpass_file_name());
         Self {
             path: Some(path),
             askpass,
@@ -358,13 +358,44 @@ impl HostStore {
 
 /// Writes the small helper that `ssh` calls for a secret: it prints the one in its environment.
 fn write_askpass(path: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    let script = format!("#!/bin/sh\nprintf '%s\\n' \"${SECRET_VARIABLE}\"\n");
+    let script = askpass_script(cfg!(windows));
     if std::fs::read_to_string(path).ok().as_deref() != Some(script.as_str()) {
         std::fs::write(path, script).map_err(|error| error.to_string())?;
     }
+    make_executable(path)
+}
+
+/// The file name of the helper: Windows runs `.cmd` files, other systems an executable script.
+fn askpass_file_name() -> &'static str {
+    if cfg!(windows) {
+        "ssh-askpass.cmd"
+    } else {
+        "ssh-askpass.sh"
+    }
+}
+
+/// The helper script. The secret is only read from the environment of the ssh process, so it is on
+/// no command line. On Windows PowerShell reads it, because `cmd` would act on `&` or `%` in it.
+fn askpass_script(windows: bool) -> String {
+    if windows {
+        format!(
+            "@echo off\r\npowershell -NoProfile -NonInteractive -Command \"[Console]::Out.WriteLine($env:{SECRET_VARIABLE})\"\r\n"
+        )
+    } else {
+        format!("#!/bin/sh\nprintf '%s\\n' \"${SECRET_VARIABLE}\"\n")
+    }
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
         .map_err(|error| error.to_string())
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 /// What a finished process left behind.
@@ -1182,5 +1213,20 @@ mod tests {
             vec!["Old".to_owned()]
         );
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn E11_C3_the_askpass_helper_reads_the_secret_from_the_environment_on_every_system() {
+        let unix = askpass_script(false);
+        assert!(unix.starts_with("#!/bin/sh"));
+        assert!(unix.contains(SECRET_VARIABLE));
+        let windows = askpass_script(true);
+        assert!(windows.contains(&format!("$env:{SECRET_VARIABLE}")));
+        assert!(windows.contains("powershell"));
+        // the value is never in the file, only the name of the variable
+        for script in [unix, windows] {
+            assert!(!script.contains("hunter2"));
+        }
+        assert!(askpass_file_name().starts_with("ssh-askpass."));
     }
 }

@@ -23,7 +23,6 @@ serde_json = "1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 uuid = { version = "1.30.0", features = ["v4"] }
 ureq = { version = "3", features = ["json"] }
-keyring = { version = "3", features = ["apple-native"] }
 sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.3"
@@ -41,3 +40,13 @@ strip = true
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# one secret store per system: Keychain, Credential Manager, Secret Service
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

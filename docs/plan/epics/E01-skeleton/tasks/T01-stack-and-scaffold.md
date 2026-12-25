@@ -15,7 +15,7 @@ Record the stack in an ADR and create a Tauri v2 + React + Vite + TypeScript pro
 - E01-C2: The frontend builds with a single command and the build exits with code 0.
 - E01-C3: The Rust core compiles with `cargo check` and exits with code 0.
 - E01-C4 [manual]: `tauri dev` opens a window that shows the empty app shell on macOS.
-- E01-C9: The Tauri bundle configuration lists only macOS targets (`app`, `dmg`) and no mobile or other desktop target is generated.
+- E01-C9: The Tauri bundle configuration builds desktop installers only (`all`) and generates no mobile target. (Changed in E11 on 2026-12-25: it was macOS only before the owner asked for Linux and Windows builds.)
 
 ## Out of scope
 - Sidebar, chat view, database or any provider code.
