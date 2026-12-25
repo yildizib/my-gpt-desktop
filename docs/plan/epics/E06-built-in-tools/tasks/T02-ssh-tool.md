@@ -15,7 +15,7 @@ Let the model run a command on a host over SSH, only for hosts the user listed a
 - E06-C10: A command runs only after the user approved that exact command and host.
 - E06-C11: Host keys are checked against the user's known hosts; an unknown host or a changed key stops the command with the reason, and an unknown host can be accepted only by an explicit confirmation.
 - E06-C12: A command ends after a time limit and its output is cut at a size limit, with a note that it was cut.
-- E06-C13: The app stores no SSH credential; keys come from the SSH agent or the user's own SSH setup, and a password prompt is never opened.
+- E06-C13: The app keeps no SSH credential in its own files or database (a saved password or key passphrase lives only in the system keychain, see E06-C36), and a password prompt is never opened.
 - E06-C14: The output returns to the model masked, with host names and addresses as placeholders.
 Moved by the owner's decision (not tried yet): the real test host check is now E07-C6 in E07-T03.
 

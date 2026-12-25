@@ -790,7 +790,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C10_C33_the_command_runs_on_the_host_with_that_number() {
+    fn E06_C10_E06_C33_the_command_runs_on_the_host_with_that_number() {
         let (tool, calls) = tool(
             vec![host(1, "a", true), host(7, "db1", true)],
             0,
@@ -818,7 +818,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C33_C34_the_model_is_told_numbers_and_names_but_no_address_user_or_secret() {
+    fn E06_C33_E06_C34_the_model_is_told_numbers_and_names_but_no_address_user_or_secret() {
         let mut secret_host = host(3, "db1", true);
         secret_host.auth = "password".to_owned();
         let (tool, _) = tool(vec![secret_host, host(4, "off", false)], 0, "", false);
@@ -879,7 +879,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C36_a_password_is_only_in_the_keychain_and_the_environment_of_the_ssh_process() {
+    fn E06_C13_E06_C36_a_password_is_only_in_the_keychain_and_the_environment_of_the_ssh_process() {
         let path = std::env::temp_dir().join(format!("hosts-{}.json", uuid::Uuid::new_v4()));
         let hosts = HostStore::open(path.clone(), Arc::new(MemorySecrets::default()));
         let mut entry = host(0, "db1", true);
@@ -901,7 +901,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C37_a_password_login_never_prompts_and_a_missing_password_is_an_error() {
+    fn E06_C13_E06_C37_a_password_login_never_prompts_and_a_missing_password_is_an_error() {
         let secrets = Arc::new(MemorySecrets::default());
         let hosts = Arc::new(HostStore::in_memory(Vec::new(), secrets));
         let mut entry = host(0, "db1", true);
@@ -1111,7 +1111,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C24_C35_entries_are_checked() {
+    fn E06_C24_E06_C35_entries_are_checked() {
         let hosts = store(Vec::new());
         assert!(
             hosts
@@ -1142,7 +1142,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C42_C45_groups_are_added_once_and_need_a_name() {
+    fn E06_C42_E06_C45_groups_are_added_once_and_need_a_name() {
         let hosts = store(Vec::new());
         assert_eq!(
             hosts.add_group(" Production ").unwrap(),
