@@ -1,7 +1,7 @@
 ---
 id: E15
 title: Export chats, folders and projects
-status: created        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 92
 ---
 ## Goal

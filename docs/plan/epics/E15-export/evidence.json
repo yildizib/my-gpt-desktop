@@ -1,0 +1,155 @@
+{
+  "epic": "E15",
+  "tag": "epic-E15-rc2",
+  "commit": "072a394",
+  "date": "2026-12-25 06:49",
+  "criteria": {
+    "E15-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A chat exports as Markdown with the title, the date, each message with its role and the code blocks kept, and as JSON with all fields. The export is masked by default.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-chat.test.ts.E15_C1 a chat exports as Markdown or JSON, masked by default > writes the title, the date, each role and the code block, with placeholders",
+        "tests/quick/export-chat.test.ts.E15_C1 a chat exports as Markdown or JSON, masked by default > keeps the real values in a raw export",
+        "tests/quick/export-chat.test.ts.E15_C1 a chat exports as Markdown or JSON, masked by default > writes every message as JSON with its fields"
+      ],
+      "test_file": [
+        "tests/quick/export-chat.test.ts"
+      ]
+    },
+    "E15-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The export is written where the user chooses with the system save window on macOS, Linux and Windows, and a failed write says why.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "my-gpt-desktop.export::tests::E15_C2_a_failed_write_says_why_and_leaves_nothing_behind",
+        "my-gpt-desktop.export::tests::E15_C2_a_single_file_is_written_where_asked",
+        "my-gpt-desktop.export::tests::E15_C2_a_path_that_leaves_the_export_is_refused",
+        "tests/quick/export-chat.test.ts.E15_C2 the export goes where the user chooses and a failure says why > writes to the chosen path and tells where",
+        "tests/quick/export-chat.test.ts.E15_C2 the export goes where the user chooses and a failure says why > writes nothing when the save window is closed",
+        "tests/quick/export-chat.test.ts.E15_C2 the export goes where the user chooses and a failure says why > shows why a write failed"
+      ],
+      "test_file": [
+        "tests/quick/export-chat.test.ts",
+        "src-tauri/src/export.rs"
+      ]
+    },
+    "E15-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Attachments of the chat can be included next to the file (files folder) or left out.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "my-gpt-desktop.export::tests::E15_C3_a_zip_holds_every_entry",
+        "my-gpt-desktop.export::tests::E15_C3_a_missing_attachment_is_reported_not_skipped",
+        "tests/quick/export-chat.test.ts.E15_C3 attachments are included next to the chat file or left out > leaves them out by default",
+        "tests/quick/export-chat.test.ts.E15_C3 attachments are included next to the chat file or left out > puts the originals in a files folder in a raw export and links them",
+        "tests/quick/export-chat.test.ts.E15_C3 attachments are included next to the chat file or left out > holds only the masked text of documents in a masked export, never an original or an image"
+      ],
+      "test_file": [
+        "tests/quick/export-chat.test.ts",
+        "src-tauri/src/export.rs"
+      ]
+    },
+    "E15-C4": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A folder or project exports as a ZIP with the same folder structure, one Markdown file per chat and a manifest.json that lists chats, folders, tags and files.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-tree.test.ts.E15_C4 a folder or project exports as a ZIP with its structure and a manifest > keeps the folders, one file per chat, and lists chats, folders and tags",
+        "tests/quick/export-tree.test.ts.E15_C4 a folder or project exports as a ZIP with its structure and a manifest > exports only a folder and the folders below it",
+        "tests/quick/export-tree.test.ts.E15_C4 a folder or project exports as a ZIP with its structure and a manifest > masks the messages by default"
+      ],
+      "test_file": [
+        "tests/quick/export-tree.test.ts"
+      ]
+    },
+    "E15-C5": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "With files included in a raw export the original attachments are in a files folder and each chat file links to its own; a masked export contains no original files, only the masked text of documents.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-tree.test.ts.E15_C5 files in an export > puts the originals in a files folder and links the chat file to its own, in a raw export",
+        "tests/quick/export-tree.test.ts.E15_C5 files in an export > holds no original and no private value in a masked export"
+      ],
+      "test_file": [
+        "tests/quick/export-tree.test.ts"
+      ]
+    },
+    "E15-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A chat, folder or project name with characters that are not allowed in file names (or two with the same name) still gives unique, valid file names.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-tree.test.ts.E15_C6 names that are not valid file names > replaces forbidden characters, reserved names and empty names",
+        "tests/quick/export-tree.test.ts.E15_C6 names that are not valid file names > gives two equal names, even in another case, different names"
+      ],
+      "test_file": [
+        "tests/quick/export-tree.test.ts"
+      ]
+    },
+    "E15-C7": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Exporting a large project (hundreds of chats) does not freeze the window and shows progress.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-tree.test.ts.E15_C7 a large export shows progress and lets the window breathe > reports progress chat by chat and ends with no progress shown"
+      ],
+      "test_file": [
+        "tests/quick/export-tree.test.ts"
+      ]
+    },
+    "E15-C8": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "Export is in the context menu of a chat, a folder and a project, and in the chat header menu.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "export.spec.ts.E15_C8 export is in the menus of a chat, a folder and a project and in the chat header"
+      ],
+      "test_file": [
+        "tests/screen/export.spec.ts"
+      ]
+    },
+    "E15-C9": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The export dialog offers Masked (the default) and Raw, and Include files; picking Raw needs a deliberate choice and shows a warning that real private values and original files are included.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "export.spec.ts.E15_C9 masked is the default; raw needs a deliberate choice and shows a warning"
+      ],
+      "test_file": [
+        "tests/screen/export.spec.ts"
+      ]
+    },
+    "E15-C10": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "A masked export contains placeholders instead of the real values in messages and in file text, found with the chat's vault, the code filter and the masking rules (the local model is an optional extra pass); it has no original files.",
+      "result": "GREEN",
+      "date": "2026-12-25 06:49",
+      "tests": [
+        "tests/quick/export-chat.test.ts.E15_C10 a masked export holds placeholders for values of the vault and the rules > masks a value that only the chat's vault knows, in messages and in file text, with no original file"
+      ],
+      "test_file": [
+        "tests/quick/export-chat.test.ts"
+      ]
+    }
+  }
+}
