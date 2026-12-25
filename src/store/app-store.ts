@@ -75,6 +75,9 @@ const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
 export type SettingsTab = "connections" | "masking" | "tools" | "tags" | "appearance";
 
+/** The project or folder the user is working in: a new chat starts there. */
+export type Place = { kind: "project"; id: string } | { kind: "folder"; id: string };
+
 export interface AppState {
   projects: Project[];
   folders: Folder[];
@@ -93,6 +96,7 @@ export interface AppState {
   activeProjectId: string | null;
   expandedProjectIds: string[];
   expandedFolderIds: string[];
+  selectedPlace: Place | null;
   searchQuery: string;
   /** The tags a chat must all have to be listed. */
   tagFilter: string[];
@@ -120,6 +124,8 @@ export interface AppState {
   setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
   toggleFolder(id: string): void;
+  /** Selects the project or folder a new chat starts in; null for none. */
+  selectPlace(place: Place | null): void;
   /** Makes a tag; when `chatId` is given the chat gets it too. */
   createTag(name: string, color: string, chatId?: string): Promise<void>;
   updateTag(id: string, name: string, color: string): Promise<void>;
@@ -224,6 +230,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       };
     }
 
+    /** The place a chat sits in: its folder, else its project, else none. */
+    function placeOfChat(chat: Chat | undefined): Place | null {
+      if (chat?.folderId) return { kind: "folder", id: chat.folderId };
+      if (chat?.projectId) return { kind: "project", id: chat.projectId };
+      return null;
+    }
+
     async function refreshChats() {
       set({ chats: await api.listChats() });
     }
@@ -281,6 +294,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       activeProjectId: null,
       expandedProjectIds: [],
       expandedFolderIds: [],
+      selectedPlace: null,
       searchQuery: "",
       tagFilter: [],
       matchingChatIds: null,
@@ -313,6 +327,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             models,
             connections,
             activeChatId: chats[0]?.id ?? null,
+            selectedPlace: placeOfChat(chats[0]),
             ...restoreOpenState(projects, folders),
           });
           if (chats.length === 0) await get().newChat();
@@ -359,11 +374,45 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       newChat: () =>
         run(async () => {
-          const chat = await api.createChat(NEW_CHAT_TITLE, null, DEFAULT_MODEL);
-          set({ chats: [chat, ...get().chats], activeChatId: chat.id, view: "chat" });
+          // a place that was deleted meanwhile is not used
+          const place = get().selectedPlace;
+          const folder =
+            place?.kind === "folder"
+              ? get().folders.find((item) => item.id === place.id)
+              : undefined;
+          const project =
+            place?.kind === "project"
+              ? get().projects.find((item) => item.id === place.id)
+              : undefined;
+          const chat = await api.createChat(
+            NEW_CHAT_TITLE,
+            project?.id ?? null,
+            DEFAULT_MODEL,
+            folder?.id ?? null,
+          );
+          set({
+            chats: [chat, ...get().chats],
+            activeChatId: chat.id,
+            view: "chat",
+            selectedPlace: placeOfChat(chat),
+          });
+          // the place opens in the tree so the new chat can be seen
+          openFolder(chat.folderId);
+          const open = get().expandedProjectIds;
+          if (chat.projectId && !open.includes(chat.projectId)) {
+            set({ expandedProjectIds: [...open, chat.projectId] });
+          }
+          saveOpenState();
         }),
 
-      openChat: (id) => set({ activeChatId: id, view: "chat" }),
+      openChat: (id) =>
+        set({
+          activeChatId: id,
+          view: "chat",
+          selectedPlace: placeOfChat(get().chats.find((chat) => chat.id === id)),
+        }),
+
+      selectPlace: (place) => set({ selectedPlace: place }),
 
       openSettings: () => set({ view: "settings" }),
 

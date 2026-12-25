@@ -38,6 +38,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const expandedFolderIds = useAppStore((state) => state.expandedFolderIds);
   const folders = useAppStore((state) => state.folders);
+  const selectedPlace = useAppStore((state) => state.selectedPlace);
   const tags = useAppStore((state) => state.tags);
   const chatTags = useAppStore((state) => state.chatTags);
   const searchQuery = useAppStore((state) => state.searchQuery);
@@ -53,6 +54,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     togglePinned,
     setSearch,
     toggleFolder,
+    selectPlace,
     toggleTagFilter,
     clearFilter,
     createFolder,
@@ -89,6 +91,13 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const filtering = tagFilter.length > 0;
   const searching = searchQuery.trim() !== "" || filtering;
 
+  const placeName =
+    selectedPlace?.kind === "folder"
+      ? folders.find((folder) => folder.id === selectedPlace.id)?.name
+      : selectedPlace?.kind === "project"
+        ? projects.find((project) => project.id === selectedPlace.id)?.name
+        : undefined;
+
   const moveItem = (item: Dragged, destination: Destination) => {
     const block = destinationBlock(folders, item, destination);
     if (block) {
@@ -123,11 +132,15 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     tagsByChat,
     expandedFolderIds,
     searching,
+    selectedPlace,
     renamingId,
     creating,
     openChat,
     togglePinned: (id) => void togglePinned(id),
-    toggleFolder,
+    toggleFolder: (id) => {
+      selectPlace({ kind: "folder", id });
+      toggleFolder(id);
+    },
     startCreate: (target) => {
       setRenamingId(null);
       setCreating(target);
@@ -158,7 +171,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     <aside className="side" aria-label="Chats and projects">
       <div className="side-top">
         <button type="button" className="btn-new" onClick={() => void newChat()}>
-          ＋ New chat <kbd>⌘N</kbd>
+          ＋ New chat{placeName && ` in ${placeName}`} <kbd>⌘N</kbd>
         </button>
         <label className="search">
           🔍
@@ -227,7 +240,10 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
             group={group}
             open={searching || expandedProjectIds.includes(group.project.id)}
             ctx={ctx}
-            onToggle={() => toggleProject(group.project.id)}
+            onToggle={() => {
+              selectPlace({ kind: "project", id: group.project.id });
+              toggleProject(group.project.id);
+            }}
             onSettings={() => openProject(group.project.id)}
           />
         ))}
@@ -235,7 +251,9 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
           className={`group-title ${standaloneDrop.over ? "drop" : ""}`}
           {...standaloneDrop.handlers}
         >
-          Chats
+          <button type="button" className="group-btn" onClick={() => selectPlace(null)}>
+            Chats
+          </button>
           <span className="sp" />
           <button
             type="button"

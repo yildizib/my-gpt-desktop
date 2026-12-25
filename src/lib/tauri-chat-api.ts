@@ -17,7 +17,8 @@ import { localModels } from "./local-models";
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
   listChats: () => invoke<Chat[]>("list_chats"),
-  createChat: (title, projectId, model) => invoke<Chat>("create_chat", { title, projectId, model }),
+  createChat: (title, projectId, model, folderId = null) =>
+    invoke<Chat>("create_chat", { title, projectId, folderId, model }),
   moveChat: (id, projectId) => invoke<void>("move_chat", { id, projectId }),
   listTags: () => invoke<Tag[]>("list_tags"),
   createTag: (name, color) => invoke<Tag>("create_tag", { name, color }),

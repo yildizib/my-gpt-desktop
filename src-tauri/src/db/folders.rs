@@ -5,7 +5,7 @@
 use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 
-use super::store::{Store, new_id, now_seconds};
+use super::store::{Chat, Store, new_id, now_seconds};
 
 /// How many levels of folders may be nested.
 pub const MAX_DEPTH: usize = 3;
@@ -287,6 +287,38 @@ impl Store {
         Ok(())
     }
 
+    /// Makes a chat in a folder (it takes the folder's project), or in a project, or on its own.
+    pub fn create_chat_in(
+        &self,
+        title: &str,
+        project_id: Option<&str>,
+        folder_id: Option<&str>,
+        model: &str,
+    ) -> rusqlite::Result<Chat> {
+        let project_id = match folder_id {
+            Some(folder) => self.existing_folder(folder)?.project_id,
+            None => {
+                if let Some(project) = project_id {
+                    let exists: bool = self.connection.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM projects WHERE id = ?1)",
+                        [project],
+                        |row| row.get(0),
+                    )?;
+                    if !exists {
+                        return refuse("That project does not exist any more.");
+                    }
+                }
+                project_id.map(str::to_owned)
+            }
+        };
+        let chat = self.create_chat(title, project_id.as_deref(), model)?;
+        if folder_id.is_some() {
+            self.set_chat_folder(&chat.id, folder_id)?;
+            return Ok(self.get_chat(&chat.id)?.unwrap_or(chat));
+        }
+        Ok(chat)
+    }
+
     /// Puts a chat into a folder (the chat takes the folder's project), or takes it out of its
     /// folder with `None` (it keeps its project).
     pub fn set_chat_folder(&self, chat_id: &str, folder_id: Option<&str>) -> rusqlite::Result<()> {
@@ -485,6 +517,40 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn E12_C15_a_chat_is_made_in_a_folder_in_a_project_or_on_its_own() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store.create_project("Work", "", "").unwrap();
+        let folder = store
+            .create_folder("Docs", None, Some(&project.id))
+            .unwrap();
+
+        let in_folder = store
+            .create_chat_in("A", None, Some(&folder.id), "m")
+            .unwrap();
+        assert_eq!(in_folder.folder_id.as_deref(), Some(folder.id.as_str()));
+        assert_eq!(in_folder.project_id.as_deref(), Some(project.id.as_str()));
+        let saved = store.get_chat(&in_folder.id).unwrap().unwrap();
+        assert_eq!(saved.folder_id, in_folder.folder_id);
+
+        let in_project = store
+            .create_chat_in("B", Some(&project.id), None, "m")
+            .unwrap();
+        assert_eq!(in_project.project_id.as_deref(), Some(project.id.as_str()));
+        assert_eq!(in_project.folder_id, None);
+
+        let alone = store.create_chat_in("C", None, None, "m").unwrap();
+        assert_eq!((alone.project_id, alone.folder_id), (None, None));
+    }
+
+    #[test]
+    fn E12_C15_an_unknown_folder_or_project_is_refused_and_no_chat_is_made() {
+        let store = Store::open_in_memory().unwrap();
+        assert!(reason(store.create_chat_in("A", None, Some("gone"), "m")).contains("folder"));
+        assert!(reason(store.create_chat_in("A", Some("gone"), None, "m")).contains("project"));
+        assert!(store.list_chats().unwrap().is_empty());
     }
 
     #[test]

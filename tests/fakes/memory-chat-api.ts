@@ -103,11 +103,12 @@ export function createMemoryChatApi(
     async listChats() {
       return chats;
     },
-    async createChat(title, projectId, model) {
+    async createChat(title, projectId, model, folderId = null) {
+      const folder = folders.find((item) => item.id === folderId);
       const chat: Chat = {
         id: `new-${nextId++}`,
-        projectId,
-        folderId: null,
+        projectId: folder ? folder.projectId : projectId,
+        folderId: folder ? folder.id : null,
         title,
         model,
         pinned: false,

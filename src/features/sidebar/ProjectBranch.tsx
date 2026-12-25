@@ -21,11 +21,12 @@ export function ProjectBranch({ group, open, ctx, onToggle, onSettings }: Projec
   const drop = useDropTarget({ kind: "project", id: project.id }, ctx.moveItem);
   const creatingHere = ctx.creating?.parentId === null && ctx.creating.projectId === project.id;
   const shown = open || creatingHere;
+  const selected = ctx.selectedPlace?.kind === "project" && ctx.selectedPlace.id === project.id;
   return (
     <div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the row is a drop target, its buttons do the work */}
       <div
-        className={`row proj ${shown ? "open" : ""} ${drop.over ? "drop" : ""}`}
+        className={`row proj ${shown ? "open" : ""} ${drop.over ? "drop" : ""} ${selected ? "selected" : ""}`}
         onContextMenu={(event) => {
           event.preventDefault();
           setMenuOpen(true);

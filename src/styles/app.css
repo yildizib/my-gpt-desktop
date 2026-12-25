@@ -1387,3 +1387,19 @@ table.map td {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.row.selected {
+  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--accent-soft);
+}
+
+.group-btn {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0;
+  cursor: pointer;
+}

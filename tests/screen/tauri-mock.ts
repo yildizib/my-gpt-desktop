@@ -271,8 +271,10 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "create_chat": {
             const created = {
               id: `new-${nextId++}`,
-              projectId: null,
-              folderId: null,
+              projectId: folders.find((f) => f.id === args.folderId)
+                ? (folders.find((f) => f.id === args.folderId)?.projectId ?? null)
+                : ((args.projectId as string | null) ?? null),
+              folderId: folders.find((f) => f.id === args.folderId) ? String(args.folderId) : null,
               title: String(args.title),
               model: String(args.model),
               pinned: false,

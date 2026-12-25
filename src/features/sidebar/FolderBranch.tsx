@@ -20,6 +20,7 @@ export function FolderBranch({ node, depth, ctx }: FolderBranchProps) {
   const drop = useDropTarget({ kind: "folder", id: folder.id }, ctx.moveItem);
   const creatingHere = ctx.creating?.parentId === folder.id;
   const open = ctx.searching || creatingHere || ctx.expandedFolderIds.includes(folder.id);
+  const selected = ctx.selectedPlace?.kind === "folder" && ctx.selectedPlace.id === folder.id;
   const renaming = ctx.renamingId === folder.id;
   const dragged = { kind: "folder", id: folder.id } as const;
 
@@ -52,7 +53,7 @@ export function FolderBranch({ node, depth, ctx }: FolderBranchProps) {
     <div className="folder-branch">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the row is a drag source and drop target, its buttons do the work */}
       <div
-        className={`row folder ${open ? "open" : ""} ${drop.over ? "drop" : ""}`}
+        className={`row folder ${open ? "open" : ""} ${drop.over ? "drop" : ""} ${selected ? "selected" : ""}`}
         style={{ "--depth": depth } as React.CSSProperties}
         data-folder={folder.name}
         onContextMenu={(event) => {

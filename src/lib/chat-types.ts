@@ -96,7 +96,12 @@ export interface GoogleStatus {
 export interface ChatApi {
   listProjects(): Promise<Project[]>;
   listChats(): Promise<Chat[]>;
-  createChat(title: string, projectId: string | null, model: string): Promise<Chat>;
+  createChat(
+    title: string,
+    projectId: string | null,
+    model: string,
+    folderId?: string | null,
+  ): Promise<Chat>;
   moveChat(id: string, projectId: string | null): Promise<void>;
   listTags(): Promise<Tag[]>;
   createTag(name: string, color: string): Promise<Tag>;

@@ -73,10 +73,11 @@ pub fn create_chat(
     state: State<'_, AppState>,
     title: String,
     project_id: Option<String>,
+    folder_id: Option<String>,
     model: String,
 ) -> Result<Chat, String> {
     with_store(&state, |store| {
-        store.create_chat(&title, project_id.as_deref(), &model)
+        store.create_chat_in(&title, project_id.as_deref(), folder_id.as_deref(), &model)
     })
 }
 

@@ -2,10 +2,10 @@
 id: T05
 epic: E12
 title: New chat opens in the selected project or folder
-status: created
+status: completed
 issue: 101
-branch:
-pr:
+branch: feature/101/new-chat-in-selected-place
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A new chat starts where the user is working: in the selected project or folder, not always at the top level.
