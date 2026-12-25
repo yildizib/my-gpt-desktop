@@ -304,6 +304,28 @@ pub fn read_attachment_text(
     attachments::extract_text(&files.0, &attachment)
 }
 
+/// Marks the waiting files as sent with a message.
+#[tauri::command]
+pub fn link_attachments(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    message_id: i64,
+) -> Result<(), String> {
+    with_store(&state, |store| store.link_attachments(&ids, message_id))
+}
+
+/// An attached image as base64 with its type, for a model that can look at it.
+#[tauri::command]
+pub fn read_attachment_image(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    id: String,
+) -> Result<attachments::ImageData, String> {
+    let attachment = with_store(&state, |store| store.get_attachment(&id))?
+        .ok_or_else(|| "the file is not attached any more".to_owned())?;
+    attachments::read_image(&files.0, &attachment)
+}
+
 #[tauri::command]
 pub fn remove_attachment(
     state: State<'_, AppState>,
@@ -587,6 +609,16 @@ pub struct Outbound {
     /// A request that must not offer tools (for example the one that asks for a title).
     #[serde(default)]
     without_tools: bool,
+    /// The images of the messages (kept apart from the text so the tool loop does not carry them).
+    #[serde(default)]
+    images: Vec<reply::OutboundImage>,
+}
+
+/// Why a provider cannot be sent images, or `None` when it can.
+fn images_unsupported(provider_id: &str) -> Option<String> {
+    (provider_id != PROVIDER.id()).then(|| {
+        format!("{provider_id} cannot take images yet; remove the image or choose another model")
+    })
 }
 
 /// Streams the answer to the chat's saved messages. Events go to `on_event`; the key stays here.
@@ -606,21 +638,36 @@ pub async fn stream_reply(
 ) -> Result<(), String> {
     let request = with_store(&state, |store| {
         Ok(match outbound {
-            Some(outbound) => reply::request_with_outbound(
-                store,
-                &chat_id,
-                outbound.messages,
-                outbound.turn_message_id,
-                // local chats get no tools: Ollama is not asked to call anything
-                if outbound.without_tools || ollama::is_local_model(&chat_model(store, &chat_id)) {
-                    Vec::new()
-                } else {
-                    tools.0.definitions()
-                },
-            ),
+            Some(mut outbound) => reply::attach_images(&mut outbound.messages, outbound.images)
+                .and_then(|()| {
+                    reply::request_with_outbound(
+                        store,
+                        &chat_id,
+                        outbound.messages,
+                        outbound.turn_message_id,
+                        // local chats get no tools: Ollama is not asked to call anything
+                        if outbound.without_tools
+                            || ollama::is_local_model(&chat_model(store, &chat_id))
+                        {
+                            Vec::new()
+                        } else {
+                            tools.0.definitions()
+                        },
+                    )
+                }),
             None => reply::request_for_chat(store, &chat_id),
         })
     })??;
+    let has_images = request
+        .messages
+        .iter()
+        .any(|message| !message.images.is_empty());
+    let refusal = (has_images && !ollama::is_local_model(&request.model))
+        .then(|| images_unsupported(provider_for_model(&request.model).id()))
+        .flatten();
+    if let Some(reason) = refusal {
+        return Err(reason);
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     streams
         .0
@@ -844,6 +891,23 @@ pub async fn ollama_ask(
     })
     .await
     .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod image_tests {
+    use super::images_unsupported;
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C19_a_provider_that_cannot_take_images_says_so() {
+        assert!(
+            images_unsupported("gemini")
+                .unwrap()
+                .contains("cannot take images")
+        );
+        assert!(images_unsupported("claude").is_some());
+        assert!(images_unsupported("openai").is_none());
+    }
 }
 
 #[cfg(test)]

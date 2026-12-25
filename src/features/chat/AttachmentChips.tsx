@@ -5,7 +5,8 @@ const NO_FILES: never[] = [];
 
 /** The files waiting to be sent, each removable, and why the last files were refused. */
 export function AttachmentChips({ chatId }: { chatId: string }) {
-  const files = useAppStore((state) => state.attachmentsByChat[chatId] ?? NO_FILES);
+  const all = useAppStore((state) => state.attachmentsByChat[chatId] ?? NO_FILES);
+  const files = all.filter((item) => item.messageId === null);
   const errors = useAppStore((state) => state.attachmentErrors);
   const removeAttachment = useAppStore((state) => state.removeAttachment);
   const clearErrors = useAppStore((state) => state.clearAttachmentErrors);

@@ -308,7 +308,17 @@ pub fn stream_chat(
         .into();
     let wire: Vec<Value> = messages
         .iter()
-        .map(|message| json!({ "role": message.role, "content": message.content }))
+        .map(|message| {
+            let mut wire = json!({ "role": message.role, "content": message.content });
+            if !message.images.is_empty() {
+                wire["images"] = message
+                    .images
+                    .iter()
+                    .map(|image| json!(image.data))
+                    .collect();
+            }
+            wire
+        })
         .collect();
     let mut response = agent
         .post(format!("{base}/api/chat"))

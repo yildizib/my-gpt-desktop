@@ -34,6 +34,32 @@ pub fn request_for_chat(store: &Store, chat_id: &str) -> Result<NormalizedReques
     })
 }
 
+/// An image the front end sends with a request: the message it belongs to (its position in the
+/// outbound messages) and the image.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct OutboundImage {
+    pub index: usize,
+    pub mime: String,
+    pub data: String,
+}
+
+/// Puts the images on their messages. An image that points to no message is an error, not ignored.
+pub fn attach_images(
+    messages: &mut [RequestMessage],
+    images: Vec<OutboundImage>,
+) -> Result<(), String> {
+    for image in images {
+        let message = messages
+            .get_mut(image.index)
+            .ok_or_else(|| "an image belongs to no message".to_owned())?;
+        message.images.push(crate::provider::ImagePart {
+            mime: image.mime,
+            data: image.data,
+        });
+    }
+    Ok(())
+}
+
 /// The request for the next answer when the front end supplies the outbound messages (already
 /// masked). The request is saved as the snapshot of the user's message before it is used, so the
 /// snapshot is the request that goes out.
@@ -54,7 +80,14 @@ pub fn request_with_outbound(
         tools,
     };
     if let Some(message_id) = turn_message_id {
-        let payload = serde_json::to_string(&request).map_err(|error| error.to_string())?;
+        // the snapshot shows the request without the bytes of the images
+        let mut shown = request.clone();
+        for message in &mut shown.messages {
+            for image in &mut message.images {
+                image.data = format!("({} bytes of {})", image.data.len() * 3 / 4, image.mime);
+            }
+        }
+        let payload = serde_json::to_string(&shown).map_err(|error| error.to_string())?;
         store
             .save_outbound_snapshot(message_id, &payload)
             .map_err(|error| error.to_string())?;
@@ -444,5 +477,46 @@ mod tests {
     fn a_request_for_a_missing_chat_is_an_error() {
         let store = Store::open_in_memory().unwrap();
         assert!(request_for_chat(&store, "missing").is_err());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C17_images_go_on_their_messages_and_the_snapshot_keeps_no_image_bytes() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Chat", None, "gpt-5").unwrap();
+        let message = store.add_message(&chat.id, "user", "look").unwrap();
+        let mut messages = vec![RequestMessage {
+            role: "user".into(),
+            content: "look".into(),
+            ..Default::default()
+        }];
+        attach_images(
+            &mut messages,
+            vec![OutboundImage {
+                index: 0,
+                mime: "image/png".into(),
+                data: "QUJD".into(),
+            }],
+        )
+        .unwrap();
+        assert_eq!(messages[0].images.len(), 1);
+        assert!(
+            attach_images(
+                &mut messages,
+                vec![OutboundImage {
+                    index: 5,
+                    mime: "x".into(),
+                    data: "y".into()
+                }]
+            )
+            .is_err()
+        );
+
+        let request =
+            request_with_outbound(&store, &chat.id, messages, Some(message.id), Vec::new())
+                .unwrap();
+        assert_eq!(request.messages[0].images[0].data, "QUJD");
+        let snapshot = store.outbound_snapshot(message.id).unwrap().unwrap();
+        assert!(!snapshot.contains("QUJD") && snapshot.contains("image/png"));
     }
 }

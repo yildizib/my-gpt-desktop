@@ -98,8 +98,15 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
     const toolRuns: unknown[] = [];
-    const attachments: { id: string; chatId: string; name: string; kind: string; size: number }[] =
-      [];
+    const attachments: {
+      id: string;
+      chatId: string;
+      name: string;
+      kind: string;
+      size: number;
+      messageId: number | null;
+      text: string;
+    }[] = [];
     const titleRequests: unknown[] = [];
     (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
@@ -186,12 +193,25 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
               name,
               kind: "text",
               size: bytes.byteLength,
+              messageId: null as number | null,
+              text: new TextDecoder().decode(bytes),
             };
             attachments.push(added);
             return added;
           }
           case "list_attachments":
             return attachments.filter((item) => item.chatId === args.chatId);
+          case "read_attachment_text":
+            return {
+              text: attachments.find((item) => item.id === args.id)?.text ?? "",
+              cut: false,
+            };
+          case "link_attachments": {
+            for (const item of attachments) {
+              if ((args.ids as string[]).includes(item.id)) item.messageId = Number(args.messageId);
+            }
+            return null;
+          }
           case "remove_attachment": {
             const at = attachments.findIndex((item) => item.id === args.id);
             if (at >= 0) attachments.splice(at, 1);

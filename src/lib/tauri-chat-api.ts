@@ -52,6 +52,11 @@ export const tauriChatApi: ChatApi = {
       headers: { "chat-id": chatId, "file-name": utf8ToBase64(name) },
     }),
   listAttachments: (chatId) => invoke<Attachment[]>("list_attachments", { chatId }),
+  readAttachmentText: (id) =>
+    invoke<{ text: string; cut: boolean }>("read_attachment_text", { id }),
+  readAttachmentImage: (id) =>
+    invoke<{ mime: string; data: string }>("read_attachment_image", { id }),
+  linkAttachments: (ids, messageId) => invoke<void>("link_attachments", { ids, messageId }),
   removeAttachment: (id) => invoke<void>("remove_attachment", { id }),
   searchChatIds: (query) => invoke<string[]>("search_chat_ids", { query }),
   listMessages: (chatId) => invoke<Message[]>("list_messages", { chatId }),

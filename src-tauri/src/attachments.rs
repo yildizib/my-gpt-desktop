@@ -162,6 +162,40 @@ fn extract_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
     Ok(limit_text(text))
 }
 
+/// An image for the model: its type and its bytes as base64.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ImageData {
+    pub mime: String,
+    pub data: String,
+}
+
+/// The type of an image by its content.
+fn image_mime(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "image/jpeg"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else if bytes.starts_with(b"RIFF") {
+        "image/webp"
+    } else {
+        "image/png"
+    }
+}
+
+/// Reads an attached image for the model.
+pub fn read_image(root: &Path, attachment: &Attachment) -> Result<ImageData, String> {
+    use base64::Engine as _;
+    if attachment.kind != "image" {
+        return Err(format!("{} is not an image", attachment.name));
+    }
+    let bytes = read_file(root, attachment)
+        .map_err(|error| format!("{} could not be read: {error}", attachment.name))?;
+    Ok(ImageData {
+        mime: image_mime(&bytes).to_owned(),
+        data: base64::engine::general_purpose::STANDARD.encode(&bytes),
+    })
+}
+
 /// Reads the text of an attachment of a kind that has a reader.
 pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedText, String> {
     let bytes = read_file(root, attachment)
@@ -473,5 +507,38 @@ mod tests {
         assert!(scanned.contains("no text") && scanned.contains("OCR"));
         let damaged = extract_pdf(b"%PDF-1.4 this is not a pdf at all").unwrap_err();
         assert!(damaged.contains("damaged") || damaged.contains("cannot be read"));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C17_files_are_linked_to_their_message_and_images_are_read_with_their_type() {
+        let store = Store::open_in_memory().unwrap();
+        let root = temp_root("link");
+        let chat = store.create_chat("Chat", None, "").unwrap();
+        let note = attach(&store, &root, &chat.id, "n.txt", b"hi").unwrap();
+        let picture = attach(&store, &root, &chat.id, "p.png", b"\x89PNG\r\n\x1a\n1234").unwrap();
+        assert!(
+            store
+                .list_attachments(&chat.id)
+                .unwrap()
+                .iter()
+                .all(|a| a.message_id.is_none())
+        );
+        let message = store.add_message(&chat.id, "user", "see files").unwrap();
+        store
+            .link_attachments(&[note.id.clone(), picture.id.clone()], message.id)
+            .unwrap();
+        assert!(
+            store
+                .list_attachments(&chat.id)
+                .unwrap()
+                .iter()
+                .all(|a| a.message_id == Some(message.id))
+        );
+        let image = read_image(&root, &picture).unwrap();
+        assert_eq!(image.mime, "image/png");
+        assert!(!image.data.is_empty());
+        assert!(read_image(&root, &note).is_err());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

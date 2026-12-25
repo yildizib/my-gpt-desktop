@@ -16,6 +16,8 @@ export interface Attachment {
   name: string;
   kind: "image" | "pdf" | "docx" | "xlsx" | "text";
   size: number;
+  /** The message the file was sent with; null while it waits in the message box. */
+  messageId: number | null;
 }
 
 export interface Folder {
@@ -85,6 +87,8 @@ export interface ReplyStreamer {
         messages: OutboundMessage[];
         /** The user message the request belongs to; none for a request that is not a turn (a title). */
         turnMessageId?: number;
+        /** The images of the messages, by the position of their message. */
+        images?: { index: number; mime: string; data: string }[];
         /** The request offers no tools. */
         withoutTools?: boolean;
       };
@@ -141,6 +145,12 @@ export interface ChatApi {
   /** Copies a file under the chat; rejects with the reason when the file is refused. */
   addAttachment(chatId: string, name: string, bytes: ArrayBuffer): Promise<Attachment>;
   listAttachments(chatId: string): Promise<Attachment[]>;
+  /** The text of an attached document, read on this computer (cut when very long). */
+  readAttachmentText(id: string): Promise<{ text: string; cut: boolean }>;
+  /** An attached image as base64 with its type. */
+  readAttachmentImage(id: string): Promise<{ mime: string; data: string }>;
+  /** Marks the waiting files as sent with a message. */
+  linkAttachments(ids: string[], messageId: number): Promise<void>;
   removeAttachment(id: string): Promise<void>;
   searchChatIds(query: string): Promise<string[]>;
   /** The request sent for a user message, as JSON, or null when none was saved. */

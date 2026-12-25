@@ -116,6 +116,13 @@ fn chat_completions_body(request: &NormalizedRequest) -> Value {
 /// result answers one call by its id.
 fn chat_completions_message(message: &RequestMessage) -> Value {
     let mut wire = json!({ "role": message.role, "content": message.content });
+    if !message.images.is_empty() {
+        let mut parts = vec![json!({ "type": "text", "text": message.content })];
+        for image in &message.images {
+            parts.push(json!({ "type": "image_url", "image_url": { "url": image.data_url() } }));
+        }
+        wire["content"] = json!(parts);
+    }
     if let Some(calls) = &message.tool_calls {
         wire["tool_calls"] = calls
             .iter()
@@ -169,7 +176,16 @@ fn responses_items(message: &RequestMessage) -> Vec<Value> {
     }
     let mut items = Vec::new();
     if !message.content.is_empty() || message.tool_calls.is_none() {
-        items.push(json!({ "role": message.role, "content": message.content }));
+        let content = if message.images.is_empty() {
+            json!(message.content)
+        } else {
+            let mut parts = vec![json!({ "type": "input_text", "text": message.content })];
+            for image in &message.images {
+                parts.push(json!({ "type": "input_image", "image_url": image.data_url() }));
+            }
+            json!(parts)
+        };
+        items.push(json!({ "role": message.role, "content": content }));
     }
     for call in message.tool_calls.iter().flatten() {
         items.push(json!({
@@ -707,5 +723,35 @@ mod tool_tests {
     fn E06_C1_without_tools_the_body_has_no_tools_field() {
         let body = chat_completions_body(&NormalizedRequest::default());
         assert!(body.get("tools").is_none());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C17_an_image_goes_to_openai_as_an_image_part_in_both_forms() {
+        let request = NormalizedRequest {
+            model: "gpt-5".into(),
+            messages: vec![super::super::RequestMessage {
+                role: "user".into(),
+                content: "what is this".into(),
+                images: vec![super::super::ImagePart {
+                    mime: "image/png".into(),
+                    data: "QUJD".into(),
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let responses = responses_body(&request);
+        assert_eq!(responses["input"][0]["content"][1]["type"], "input_image");
+        assert_eq!(
+            responses["input"][0]["content"][1]["image_url"],
+            "data:image/png;base64,QUJD"
+        );
+        let chat = chat_completions_body(&request);
+        assert_eq!(
+            chat["messages"][0]["content"][1]["image_url"]["url"],
+            "data:image/png;base64,QUJD"
+        );
+        assert_eq!(chat["messages"][0]["content"][0]["text"], "what is this");
     }
 }

@@ -13,6 +13,7 @@ import type {
 } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
+import { type FileContent, requestFilesTooBig, withFiles } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
@@ -289,6 +290,33 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       } catch {
         // a missing title is not worth an error; the next answer tries again
       }
+    }
+
+    // what was read from the attached files, so a later request does not read them again
+    const fileContents = new Map<string, FileContent>();
+
+    async function contentOf(file: Attachment): Promise<FileContent> {
+      const known = fileContents.get(file.id);
+      if (known) return known;
+      const content: FileContent =
+        file.kind === "image"
+          ? { name: file.name, image: await api.readAttachmentImage(file.id) }
+          : { name: file.name, text: (await api.readAttachmentText(file.id)).text };
+      fileContents.set(file.id, content);
+      return content;
+    }
+
+    /** The files of every message of the history, read; a file that cannot be read stops the request. */
+    async function filesOfHistory(chatId: string, history: readonly { id: number }[]) {
+      const sent = (get().attachmentsByChat[chatId] ?? []).filter(
+        (item) => item.messageId !== null,
+      );
+      const byMessage = new Map<number, FileContent[]>();
+      for (const message of history) {
+        const mine = sent.filter((item) => item.messageId === message.id);
+        if (mine.length > 0) byMessage.set(message.id, await Promise.all(mine.map(contentOf)));
+      }
+      return byMessage;
     }
 
     /** A chat that has no model gets the first available one as soon as there is one. */
@@ -715,7 +743,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       loadMessages: (chatId) =>
         run(async () => {
           if (get().streamingChatId === chatId) return;
-          setMessages(chatId, await api.listMessages(chatId));
+          const [messages, files] = await Promise.all([
+            api.listMessages(chatId),
+            api.listAttachments(chatId),
+          ]);
+          set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
+          setMessages(chatId, messages);
         }),
 
       sendMessage: async (text) => {
@@ -725,9 +758,42 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         // nothing is sent while no model is available
         if (get().chats.find((item) => item.id === chatId)?.model === NO_MODEL) return;
 
+        // the waiting files are checked and read before anything is saved or sent
+        const waiting = (get().attachmentsByChat[chatId] ?? []).filter(
+          (item) => item.messageId === null,
+        );
+        const tooBig = requestFilesTooBig(get().attachmentsByChat[chatId] ?? []);
+        if (tooBig) {
+          set({ attachmentErrors: [tooBig] });
+          return;
+        }
+        try {
+          await Promise.all(waiting.map(contentOf));
+        } catch (error) {
+          set({ attachmentErrors: [error instanceof Error ? error.message : String(error)] });
+          return;
+        }
+
         let streamError: unknown = null;
         await run(async () => {
           const userMessage = await api.addMessage(chatId, "user", trimmed);
+          if (waiting.length > 0) {
+            await api.linkAttachments(
+              waiting.map((item) => item.id),
+              userMessage.id,
+            );
+            set({
+              attachmentsByChat: {
+                ...get().attachmentsByChat,
+                [chatId]: (get().attachmentsByChat[chatId] ?? []).map((item) =>
+                  waiting.some((w) => w.id === item.id)
+                    ? { ...item, messageId: userMessage.id }
+                    : item,
+                ),
+              },
+              attachmentErrors: [],
+            });
+          }
           const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
 
           // the user's message and the waiting answer appear at once, before the request is prepared
@@ -755,12 +821,19 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
           // the request that leaves the machine: masked when masking is on, refused by a gate or sent
           let vault: MaskVault | null = null;
-          let outbound: { messages: OutboundMessage[]; turnMessageId: number } | undefined;
+          let outbound:
+            | {
+                messages: OutboundMessage[];
+                turnMessageId: number;
+                images: { index: number; mime: string; data: string }[];
+              }
+            | undefined;
           try {
             vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
             if (vault) {
+              const withDocuments = withFiles(history, await filesOfHistory(chatId, history));
               const building = buildOutbound({
-                history,
+                history: withDocuments.history,
                 vault,
                 maskingEnabled: get().maskingEnabled && !local,
                 localModel: local ? null : (lifecycle?.localModel?.() ?? null),
@@ -769,7 +842,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
               building.catch(() => undefined); // a failure after Stop must not become unhandled
               // Stop works while the request is still being prepared (the local model may be slow)
               const messages = await Promise.race([building, aborted.then(() => null)]);
-              if (messages) outbound = { messages, turnMessageId: userMessage.id };
+              if (messages) {
+                outbound = {
+                  messages,
+                  turnMessageId: userMessage.id,
+                  images: withDocuments.images,
+                };
+              }
             }
           } catch (error) {
             replaceDraft(chatId, null); // the message is saved and shown, but nothing was sent
@@ -799,7 +878,11 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 chatId,
                 history,
                 outbound: outbound
-                  ? { messages: messages.map(toOutboundMessage), turnMessageId: userMessage.id }
+                  ? {
+                      messages: messages.map(toOutboundMessage),
+                      turnMessageId: userMessage.id,
+                      images: outbound.images,
+                    }
                   : undefined,
               },
               controller.signal,

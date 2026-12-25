@@ -65,12 +65,29 @@ pub struct WireToolCall {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestMessage {
+    /// Images the user attached to this message (base64 data with its type).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ImagePart>,
     pub role: String,
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<WireToolCall>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_call_id: Option<String>,
+}
+
+/// An image sent with a message: its type (`image/png` ...) and its bytes as base64.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct ImagePart {
+    pub mime: String,
+    pub data: String,
+}
+
+impl ImagePart {
+    /// The image as a `data:` address, the form the cloud APIs take.
+    pub fn data_url(&self) -> String {
+        format!("data:{};base64,{}", self.mime, self.data)
+    }
 }
 
 /// A tool offered to the model: its name, what it does and the JSON schema of its arguments.

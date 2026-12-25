@@ -30,6 +30,7 @@ export function createMemoryChatApi(
   let nextId = 1;
   let attachments: Attachment[] = [];
   let nextAttachment = 1;
+  const fileTexts = new Map<string, string>();
   let signedIn = false;
   let googleClient = false;
   let googleSignedIn = false;
@@ -188,12 +189,25 @@ export function createMemoryChatApi(
         name,
         kind: "text" as const,
         size: bytes.byteLength,
+        messageId: null,
       };
       attachments = [...attachments, added];
+      fileTexts.set(added.id, new TextDecoder().decode(bytes));
       return added;
     },
     async listAttachments(chatId) {
       return attachments.filter((item) => item.chatId === chatId);
+    },
+    async readAttachmentText(id) {
+      return { text: fileTexts.get(id) ?? "", cut: false };
+    },
+    async readAttachmentImage() {
+      return { mime: "image/png", data: "QUJD" };
+    },
+    async linkAttachments(ids, messageId) {
+      attachments = attachments.map((item) =>
+        ids.includes(item.id) ? { ...item, messageId } : item,
+      );
     },
     async removeAttachment(id) {
       attachments = attachments.filter((item) => item.id !== id);

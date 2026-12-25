@@ -14,6 +14,8 @@ pub struct Attachment {
     /// `image`, `pdf`, `docx`, `xlsx` or `text`
     pub kind: String,
     pub size: i64,
+    /// The message the file was sent with; none while it waits to be sent.
+    pub message_id: Option<i64>,
 }
 
 fn read(row: &Row) -> rusqlite::Result<Attachment> {
@@ -23,6 +25,7 @@ fn read(row: &Row) -> rusqlite::Result<Attachment> {
         name: row.get("name")?,
         kind: row.get("kind")?,
         size: row.get("size")?,
+        message_id: row.get("message_id")?,
     })
 }
 
@@ -40,6 +43,7 @@ impl Store {
             name: name.to_owned(),
             kind: kind.to_owned(),
             size,
+            message_id: None,
         };
         self.connection.execute(
             "INSERT INTO attachments (id, chat_id, name, kind, size, created_at)
@@ -58,7 +62,7 @@ impl Store {
 
     pub fn list_attachments(&self, chat_id: &str) -> rusqlite::Result<Vec<Attachment>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, chat_id, name, kind, size FROM attachments
+            "SELECT id, chat_id, name, kind, size, message_id FROM attachments
              WHERE chat_id = ?1 ORDER BY created_at, rowid",
         )?;
         statement.query_map([chat_id], read)?.collect()
@@ -67,11 +71,22 @@ impl Store {
     pub fn get_attachment(&self, id: &str) -> rusqlite::Result<Option<Attachment>> {
         self.connection
             .query_row(
-                "SELECT id, chat_id, name, kind, size FROM attachments WHERE id = ?1",
+                "SELECT id, chat_id, name, kind, size, message_id FROM attachments WHERE id = ?1",
                 [id],
                 read,
             )
             .optional()
+    }
+
+    /// Marks files as sent with a message.
+    pub fn link_attachments(&self, ids: &[String], message_id: i64) -> rusqlite::Result<()> {
+        for id in ids {
+            self.connection.execute(
+                "UPDATE attachments SET message_id = ?1 WHERE id = ?2 AND message_id IS NULL",
+                params![message_id, id],
+            )?;
+        }
+        Ok(())
     }
 
     pub fn delete_attachment(&self, id: &str) -> rusqlite::Result<()> {

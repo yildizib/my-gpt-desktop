@@ -44,3 +44,23 @@ test("E13_C3 a refused file shows its reason and the other file still attaches",
   );
   await expect(page.locator('[data-attachment="ok.txt"]')).toBeVisible();
 });
+
+test("E13_C17 a sent file travels with the message and shows on it", async ({ page }) => {
+  await installTauriMock(page, { chats: [chat("c1", "Chat")], streamChunks: ["Read it."] });
+  await page.goto("/");
+  await page.getByLabel("Choose files").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("quarterly numbers"),
+  });
+  await page.getByPlaceholder(/Message/).fill("summarise");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.msg.user [data-sent-file="notes.txt"]')).toBeVisible();
+  // the waiting chip is gone and the request carried the text of the file
+  await expect(page.locator(".composer [data-attachment]")).toHaveCount(0);
+  const sent = await page.evaluate(() =>
+    JSON.stringify((window as unknown as { __sentRequests: unknown }).__sentRequests),
+  );
+  expect(sent).toContain("[File: notes.txt]");
+  expect(sent).toContain("quarterly numbers");
+});

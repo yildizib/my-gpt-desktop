@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { ChatMessage } from "../../lib/chat-types";
 import { splitMasked, tokensIn } from "../../lifecycle/masked-text";
 import { useAppStore } from "../../store/use-app-store";
+import { formatSize } from "./attachment-size";
 import { Markdown } from "./Markdown";
 import { OutboundPanel } from "./OutboundPanel";
 
+const NO_FILES: never[] = [];
 const NO_ENTRIES: [string, string][] = []; // one stable value, so the selector does not change on every render
 
 interface MessageItemProps {
@@ -16,6 +18,8 @@ interface MessageItemProps {
 export function MessageItem({ message, modelName }: MessageItemProps) {
   const isUser = message.role === "user";
   const entries = useAppStore((state) => state.vaultByChat[message.chatId] ?? NO_ENTRIES);
+  const files = useAppStore((state) => state.attachmentsByChat[message.chatId] ?? NO_FILES);
+  const sent = files.filter((item) => item.messageId === message.id);
   const [panelOpen, setPanelOpen] = useState(false);
   const masked = message.streaming ? [] : tokensIn(message.text, entries);
 
@@ -37,6 +41,16 @@ export function MessageItem({ message, modelName }: MessageItemProps) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and never reorder
                   <span key={index}>{part.text}</span>
                 ),
+              )}
+              {sent.length > 0 && (
+                <div className="attachments sent">
+                  {sent.map((file) => (
+                    <span key={file.id} className="chip" data-sent-file={file.name}>
+                      <span className="chip-name">{file.name}</span>
+                      <span className="chip-size">{formatSize(file.size)}</span>
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
           ) : (

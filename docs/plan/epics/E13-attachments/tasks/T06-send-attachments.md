@@ -2,10 +2,10 @@
 id: T06
 epic: E13
 title: Send attachments to the model
-status: created
+status: completed
 issue: 86
-branch:
-pr:
+branch: feature/86/send-attachments
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Put the extracted text and the images into the request and show them in the chat.
