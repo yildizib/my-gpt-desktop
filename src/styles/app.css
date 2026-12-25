@@ -1403,3 +1403,57 @@ table.map td {
   padding: 0;
   cursor: pointer;
 }
+
+/* attachments */
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+.chip-size {
+  opacity: 0.6;
+}
+
+.chip-x {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+}
+
+.chip-error {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
+.box.dragging {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+
+.attach-btn {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 16px;
+}

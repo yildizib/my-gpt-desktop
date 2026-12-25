@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  Attachment,
   AuthMethod,
   Chat,
   ChatApi,
@@ -13,6 +14,12 @@ import type {
   Tag,
 } from "./chat-types";
 import { localModels } from "./local-models";
+
+function utf8ToBase64(text: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
 
 export const tauriChatApi: ChatApi = {
   listProjects: () => invoke<Project[]>("list_projects"),
@@ -39,6 +46,13 @@ export const tauriChatApi: ChatApi = {
   setAutoTitle: (id, title) => invoke<boolean>("set_auto_title", { id, title }),
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),
+  addAttachment: (chatId, name, bytes) =>
+    // the file is the raw body; the name travels as base64 of its UTF-8 text
+    invoke<Attachment>("add_attachment", bytes, {
+      headers: { "chat-id": chatId, "file-name": utf8ToBase64(name) },
+    }),
+  listAttachments: (chatId) => invoke<Attachment[]>("list_attachments", { chatId }),
+  removeAttachment: (id) => invoke<void>("remove_attachment", { id }),
   searchChatIds: (query) => invoke<string[]>("search_chat_ids", { query }),
   listMessages: (chatId) => invoke<Message[]>("list_messages", { chatId }),
   addMessage: (chatId, role, text) => invoke<Message>("add_message", { chatId, role, text }),

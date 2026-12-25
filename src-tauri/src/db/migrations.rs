@@ -86,6 +86,16 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE chats ADD COLUMN title_source TEXT NOT NULL DEFAULT 'user'
         CHECK (title_source IN ('default', 'auto', 'user'));
     UPDATE chats SET title_source = 'default' WHERE title = 'New chat';",
+    // 7: files attached to a chat (the files themselves live in the app data folder)
+    "CREATE TABLE attachments (
+        id TEXT PRIMARY KEY,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX attachments_chat ON attachments(chat_id);",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

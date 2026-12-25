@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type {
+  Attachment,
   Chat,
   ChatApi,
   ChatMessage,
@@ -106,6 +107,10 @@ export interface AppState {
   matchingChatIds: string[] | null;
   error: string | null;
   messagesByChat: Record<string, ChatMessage[]>;
+  /** The files waiting to be sent with the next message, per chat. */
+  attachmentsByChat: Record<string, Attachment[]>;
+  /** Why files were refused in the last add (shown next to the chips). */
+  attachmentErrors: string[];
   /** The chat whose answer is streaming right now, if any. */
   streamingChatId: string | null;
   /** The tool call waiting for the user's decision, if any. */
@@ -153,6 +158,10 @@ export interface AppState {
   /** Clears the search text and the tag filter. */
   clearFilter(): Promise<void>;
   loadMessages(chatId: string): Promise<void>;
+  /** Attaches files to the open chat; a refused file adds its reason, the others still attach. */
+  addFiles(files: File[]): Promise<void>;
+  removeAttachment(id: string): Promise<void>;
+  clearAttachmentErrors(): void;
   sendMessage(text: string): Promise<void>;
   stopStreaming(): void;
 }
@@ -352,6 +361,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       matchingChatIds: null,
       error: null,
       messagesByChat: {},
+      attachmentsByChat: {},
+      attachmentErrors: [],
       streamingChatId: null,
       pendingApproval: null,
 
@@ -668,6 +679,38 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         get()
           .setSearch("")
           .then(() => set({ tagFilter: [] })),
+
+      addFiles: async (files) => {
+        const chatId = get().activeChatId;
+        if (!chatId) return;
+        const errors: string[] = [];
+        for (const file of files) {
+          try {
+            const added = await api.addAttachment(chatId, file.name, await file.arrayBuffer());
+            set({
+              attachmentsByChat: {
+                ...get().attachmentsByChat,
+                [chatId]: [...(get().attachmentsByChat[chatId] ?? []), added],
+              },
+            });
+          } catch (error) {
+            errors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+        set({ attachmentErrors: errors });
+      },
+
+      removeAttachment: (id) =>
+        run(async () => {
+          await api.removeAttachment(id);
+          const next: Record<string, Attachment[]> = {};
+          for (const [chatId, items] of Object.entries(get().attachmentsByChat)) {
+            next[chatId] = items.filter((item) => item.id !== id);
+          }
+          set({ attachmentsByChat: next });
+        }),
+
+      clearAttachmentErrors: () => set({ attachmentErrors: [] }),
 
       loadMessages: (chatId) =>
         run(async () => {

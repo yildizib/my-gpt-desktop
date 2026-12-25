@@ -98,6 +98,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
     const toolRuns: unknown[] = [];
+    const attachments: { id: string; chatId: string; name: string; kind: string; size: number }[] =
+      [];
     const titleRequests: unknown[] = [];
     (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
@@ -163,8 +165,38 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       unregisterCallback(id: number) {
         callbacks.delete(id);
       },
-      async invoke(command: string, args: Record<string, unknown>) {
+      async invoke(
+        command: string,
+        args: Record<string, unknown>,
+        options?: { headers?: Record<string, string> },
+      ) {
         switch (command) {
+          case "add_attachment": {
+            const bytes = args as unknown as ArrayBuffer;
+            const name = new TextDecoder().decode(
+              Uint8Array.from(atob(options?.headers?.["file-name"] ?? ""), (c) => c.charCodeAt(0)),
+            );
+            if (bytes.byteLength > 20 * 1024 * 1024) {
+              throw `${name} is too big: the limit is 20 MB`;
+            }
+            if (name.endsWith(".bin")) throw `${name}: this kind of file is not supported`;
+            const added = {
+              id: `a${attachments.length + 1}`,
+              chatId: options?.headers?.["chat-id"] ?? "",
+              name,
+              kind: "text",
+              size: bytes.byteLength,
+            };
+            attachments.push(added);
+            return added;
+          }
+          case "list_attachments":
+            return attachments.filter((item) => item.chatId === args.chatId);
+          case "remove_attachment": {
+            const at = attachments.findIndex((item) => item.id === args.id);
+            if (at >= 0) attachments.splice(at, 1);
+            return null;
+          }
           case "list_projects":
             return (initial.projectNames ?? []).map((name, index) => ({
               id: `p${index}`,

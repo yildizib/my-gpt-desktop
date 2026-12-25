@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
+import { AttachmentChips } from "./AttachmentChips";
 import { composerKeyAction } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
 import { ProjectPicker } from "./ProjectPicker";
@@ -16,6 +17,10 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
   const [text, setText] = useState("");
   const maskingEnabled = useAppStore((state) => state.maskingEnabled);
   const noModel = modelName === NO_MODEL;
+  const chatId = useAppStore((state) => state.activeChatId);
+  const addFiles = useAppStore((state) => state.addFiles);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
 
   function send() {
@@ -27,7 +32,34 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
   return (
     <div className="composer">
       <div className="col">
-        <div className="box">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a drop target for files, the button next to it does the same by keyboard */}
+        <div
+          className={dragging ? "box dragging" : "box"}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            if (event.dataTransfer.files.length === 0) return;
+            event.preventDefault();
+            setDragging(false);
+            void addFiles(Array.from(event.dataTransfer.files));
+          }}
+        >
+          {chatId && <AttachmentChips chatId={chatId} />}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            aria-label="Choose files"
+            onChange={(event) => {
+              void addFiles(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
           <textarea
             rows={1}
             value={text}
@@ -52,6 +84,15 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
             }}
           />
           <div className="box-row">
+            <button
+              type="button"
+              className="attach-btn"
+              aria-label="Attach files"
+              title="Attach files"
+              onClick={() => fileInput.current?.click()}
+            >
+              📎
+            </button>
             <ModelPicker />
             <ProjectPicker />
             <span className="sp" />

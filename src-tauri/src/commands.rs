@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use tauri::State;
 use tauri::ipc::Channel;
 
-use crate::db::{Chat, ChatTag, Folder, Message, Project, Store, Tag};
+use crate::attachments;
+use crate::db::{Attachment, Chat, ChatTag, Folder, Message, Project, Store, Tag};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::ollama;
@@ -237,8 +238,71 @@ pub fn set_pinned(state: State<'_, AppState>, id: String, pinned: bool) -> Resul
 }
 
 #[tauri::command]
-pub fn delete_chat(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    with_store(&state, |store| store.delete_chat(&id))
+pub fn delete_chat(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    id: String,
+) -> Result<(), String> {
+    with_store(&state, |store| store.delete_chat(&id))?;
+    attachments::remove_chat_files(&files.0, &id);
+    Ok(())
+}
+
+/// Where the copies of attached files are kept (one folder per chat).
+pub struct AttachmentRoot(pub std::path::PathBuf);
+
+/// Attaches a file to a chat. The file travels as the raw body of the call (it can be large); the
+/// chat id and the name (base64 of its UTF-8 text) are headers.
+#[tauri::command]
+pub fn add_attachment(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Attachment, String> {
+    use base64::Engine as _;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("the file was not sent".to_owned());
+    };
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+            .ok_or_else(|| format!("the call has no {name}"))
+    };
+    let chat_id = header("chat-id")?;
+    let name = base64::engine::general_purpose::STANDARD
+        .decode(header("file-name")?)
+        .ok()
+        .and_then(|raw| String::from_utf8(raw).ok())
+        .ok_or_else(|| "the file name is not valid".to_owned())?;
+    let store = state
+        .0
+        .lock()
+        .map_err(|_| "the chat database is unavailable".to_owned())?;
+    attachments::attach(&store, &files.0, &chat_id, &name, bytes)
+}
+
+#[tauri::command]
+pub fn list_attachments(
+    state: State<'_, AppState>,
+    chat_id: String,
+) -> Result<Vec<Attachment>, String> {
+    with_store(&state, |store| store.list_attachments(&chat_id))
+}
+
+#[tauri::command]
+pub fn remove_attachment(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    id: String,
+) -> Result<(), String> {
+    let store = state
+        .0
+        .lock()
+        .map_err(|_| "the chat database is unavailable".to_owned())?;
+    attachments::remove(&store, &files.0, &id)
 }
 
 #[tauri::command]

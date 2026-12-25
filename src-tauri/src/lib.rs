@@ -1,3 +1,4 @@
+mod attachments;
 mod commands;
 pub mod db;
 mod google_oauth;
@@ -22,6 +23,7 @@ pub fn run() {
             std::fs::create_dir_all(&directory)?;
             let store = db::Store::open(&directory.join("chats.db"))?;
             app.manage(commands::AppState(Mutex::new(store)));
+            app.manage(commands::AttachmentRoot(directory.join("attachments")));
             app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
             app.manage(commands::Streams::default());
             let hosts = Arc::new(ssh::HostStore::open(
@@ -66,6 +68,9 @@ pub fn run() {
             commands::save_vault_entry,
             commands::set_pinned,
             commands::delete_chat,
+            commands::add_attachment,
+            commands::list_attachments,
+            commands::remove_attachment,
             commands::search_chat_ids,
             commands::list_messages,
             commands::add_message,

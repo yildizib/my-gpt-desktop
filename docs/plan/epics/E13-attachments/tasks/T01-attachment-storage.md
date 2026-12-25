@@ -2,10 +2,10 @@
 id: T01
 epic: E13
 title: Attachment storage and the upload control
-status: created
+status: completed
 issue: 81
-branch:
-pr:
+branch: feature/81/attachment-storage
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Choose files in the message box, keep them with the chat and show them on the message.

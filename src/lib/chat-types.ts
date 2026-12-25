@@ -9,6 +9,15 @@ export interface Project {
 }
 
 /** A folder that sorts chats, inside a project or standalone; folders nest up to 3 levels. */
+/** A file attached to a chat (the copy is kept by the core). */
+export interface Attachment {
+  id: string;
+  chatId: string;
+  name: string;
+  kind: "image" | "pdf" | "docx" | "xlsx" | "text";
+  size: number;
+}
+
 export interface Folder {
   id: string;
   name: string;
@@ -129,6 +138,10 @@ export interface ChatApi {
   setAutoTitle(id: string, title: string): Promise<boolean>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
+  /** Copies a file under the chat; rejects with the reason when the file is refused. */
+  addAttachment(chatId: string, name: string, bytes: ArrayBuffer): Promise<Attachment>;
+  listAttachments(chatId: string): Promise<Attachment[]>;
+  removeAttachment(id: string): Promise<void>;
   searchChatIds(query: string): Promise<string[]>;
   /** The request sent for a user message, as JSON, or null when none was saved. */
   outboundSnapshot(messageId: number): Promise<string | null>;

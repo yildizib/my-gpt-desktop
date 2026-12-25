@@ -1,4 +1,5 @@
 import type {
+  Attachment,
   Chat,
   ChatApi,
   ChatTag,
@@ -27,6 +28,8 @@ export function createMemoryChatApi(
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
+  let attachments: Attachment[] = [];
+  let nextAttachment = 1;
   let signedIn = false;
   let googleClient = false;
   let googleSignedIn = false;
@@ -174,6 +177,26 @@ export function createMemoryChatApi(
           { id: "gpt-4.1", name: "GPT-4.1" },
         ]
       );
+    },
+    async addAttachment(chatId, name, bytes) {
+      if (bytes.byteLength > 20 * 1024 * 1024)
+        throw new Error(`${name} is too big: the limit is 20 MB`);
+      if (name.endsWith(".bin")) throw new Error(`${name}: this kind of file is not supported`);
+      const added = {
+        id: `a${nextAttachment++}`,
+        chatId,
+        name,
+        kind: "text" as const,
+        size: bytes.byteLength,
+      };
+      attachments = [...attachments, added];
+      return added;
+    },
+    async listAttachments(chatId) {
+      return attachments.filter((item) => item.chatId === chatId);
+    },
+    async removeAttachment(id) {
+      attachments = attachments.filter((item) => item.id !== id);
     },
     async setChatModel(id, model) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, model } : chat));
