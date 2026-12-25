@@ -20,7 +20,7 @@ The app offers only models the user can really use. With no account, no API key 
 - E12-C25: A new chat starts on the first available model, or with no model when none is available; the fixed `gpt-5` default is gone (also for a new project).
 - E12-C26: With no model available, the model picker and the composer say so and point to Settings (Connections or the local model), and sending is off; nothing is sent.
 - E12-C27: When a model becomes available (sign-in, saved key, local model switched on), a chat without a model gets the first available one and sending works again, without a restart.
-- E12-C28 [manual]: On a fresh start with nothing connected the app shows no GPT models, the message is clear, and connecting an account or the local model fixes it.
+Moved by the owner's decision (not tried yet): the fresh-start check is now E07-C9 in E07-T03.
 
 ## Out of scope
 - Fetching the model list with an API key (the built-in list stays for keys).
