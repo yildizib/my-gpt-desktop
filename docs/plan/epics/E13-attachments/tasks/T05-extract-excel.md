@@ -2,10 +2,10 @@
 id: T05
 epic: E13
 title: Read Excel workbooks
-status: created
+status: completed
 issue: 85
-branch:
-pr:
+branch: feature/85/read-xlsx
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Read the sheets of a .xlsx file.

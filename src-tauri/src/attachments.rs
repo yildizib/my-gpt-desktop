@@ -173,6 +173,9 @@ pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedTex
         "docx" => crate::office::docx_text(&bytes)
             .map(limit_text)
             .map_err(|reason| format!("{}: {reason}", attachment.name)),
+        "xlsx" => crate::office::xlsx_text(&bytes)
+            .map(limit_text)
+            .map_err(|reason| format!("{}: {reason}", attachment.name)),
         "pdf" => extract_pdf(&bytes).map_err(|reason| format!("{}: {reason}", attachment.name)),
         other => Err(format!(
             "{}: a {other} file cannot be read yet",

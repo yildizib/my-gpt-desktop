@@ -191,6 +191,155 @@ pub fn docx_text(bytes: &[u8]) -> Result<String, String> {
     Ok(blocks.join("\n"))
 }
 
+/// The most rows of one sheet that go to the model.
+pub const MAX_SHEET_ROWS: usize = 1000;
+
+/// The 0-based column of a cell reference such as `AB12`.
+fn column_of(reference: &str) -> usize {
+    reference
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .fold(0, |acc, letter| {
+            acc * 26 + (letter.to_ascii_uppercase() as usize - 'A' as usize + 1)
+        })
+        .saturating_sub(1)
+}
+
+/// The shared strings of a workbook, in order (each may be built of several runs).
+fn shared_strings(bytes: &[u8]) -> Vec<String> {
+    let Ok(xml) = read_part(bytes, "xl/sharedStrings.xml") else {
+        return Vec::new();
+    };
+    let mut strings = Vec::new();
+    let mut current = String::new();
+    let mut in_text = false;
+    for piece in pieces(&xml) {
+        match piece {
+            Piece::Open(tag) => match tag_name(tag) {
+                "si" => current.clear(),
+                "t" => in_text = true,
+                _ => {}
+            },
+            Piece::Close(name) => match name {
+                "t" => in_text = false,
+                "si" => strings.push(std::mem::take(&mut current)),
+                _ => {}
+            },
+            Piece::Text(text) if in_text => current.push_str(&unescape(text)),
+            Piece::Text(_) => {}
+        }
+    }
+    strings
+}
+
+/// The sheets of a workbook as (name, part path), in the order of the workbook.
+fn sheet_parts(bytes: &[u8]) -> Result<Vec<(String, String)>, String> {
+    let workbook = read_part(bytes, "xl/workbook.xml")?;
+    let rels = read_part(bytes, "xl/_rels/workbook.xml.rels")?;
+    let targets: Vec<(String, String)> = pieces(&rels)
+        .filter_map(|piece| match piece {
+            Piece::Open(tag) if tag_name(tag) == "Relationship" => Some((
+                attribute(tag, "Id")?.to_owned(),
+                attribute(tag, "Target")?.to_owned(),
+            )),
+            _ => None,
+        })
+        .collect();
+    let sheets: Vec<(String, String)> = pieces(&workbook)
+        .filter_map(|piece| match piece {
+            Piece::Open(tag) if tag_name(tag) == "sheet" => {
+                let name = unescape(attribute(tag, "name")?);
+                let id = attribute(tag, "r:id")?;
+                let target = &targets.iter().find(|(known, _)| known == id)?.1;
+                let path = match target.strip_prefix('/') {
+                    Some(absolute) => absolute.to_owned(),
+                    None => format!("xl/{target}"),
+                };
+                Some((name, path))
+            }
+            _ => None,
+        })
+        .collect();
+    if sheets.is_empty() {
+        return Err("this workbook has no sheets".to_owned());
+    }
+    Ok(sheets)
+}
+
+/// One sheet as rows of cells joined by ` | `; the second value says the rows were cut.
+fn sheet_rows(xml: &str, strings: &[String]) -> (Vec<String>, bool) {
+    let mut rows: Vec<String> = Vec::new();
+    let mut cut = false;
+    let mut cells: Vec<String> = Vec::new();
+    let (mut column, mut kind) = (0usize, String::new());
+    let (mut value, mut in_value, mut in_inline) = (String::new(), false, false);
+    for piece in pieces(xml) {
+        match piece {
+            Piece::Open(tag) => match tag_name(tag) {
+                "row" => cells.clear(),
+                "c" => {
+                    column = attribute(tag, "r").map_or(cells.len(), column_of);
+                    kind = attribute(tag, "t").unwrap_or("").to_owned();
+                    value.clear();
+                }
+                "v" => in_value = true,
+                "is" => in_inline = true,
+                "t" if in_inline => in_value = true,
+                _ => {}
+            },
+            Piece::Close(name) => match name {
+                "v" | "t" => in_value = false,
+                "is" => in_inline = false,
+                "c" => {
+                    let text = if kind == "s" {
+                        value
+                            .trim()
+                            .parse::<usize>()
+                            .ok()
+                            .and_then(|at| strings.get(at))
+                            .cloned()
+                            .unwrap_or_default()
+                    } else {
+                        value.clone()
+                    };
+                    if cells.len() <= column {
+                        cells.resize(column + 1, String::new());
+                    }
+                    cells[column] = text.replace(['\n', '\r'], " ").trim().to_owned();
+                }
+                "row" if cells.iter().any(|cell| !cell.is_empty()) => {
+                    if rows.len() >= MAX_SHEET_ROWS {
+                        cut = true;
+                    } else {
+                        rows.push(cells.join(" | "));
+                    }
+                }
+                _ => {}
+            },
+            Piece::Text(text) if in_value => value.push_str(&unescape(text)),
+            Piece::Text(_) => {}
+        }
+    }
+    (rows, cut)
+}
+
+/// The text of a workbook: for every sheet its name and its rows. A formula gives its stored value.
+pub fn xlsx_text(bytes: &[u8]) -> Result<String, String> {
+    let strings = shared_strings(bytes);
+    let mut out = Vec::new();
+    for (name, path) in sheet_parts(bytes)? {
+        let (rows, cut) = sheet_rows(&read_part(bytes, &path)?, &strings);
+        let mut block = format!("## Sheet: {name}\n{}", rows.join("\n"));
+        if cut {
+            block.push_str(&format!(
+                "\n[The sheet was cut here: only the first {MAX_SHEET_ROWS} rows are included.]"
+            ));
+        }
+        out.push(block);
+    }
+    Ok(out.join("\n\n"))
+}
+
 #[cfg(test)]
 pub fn zip_of(parts: &[(&str, &str)]) -> Vec<u8> {
     use std::io::Write;
@@ -266,6 +415,102 @@ mod tests {
         assert_eq!(
             unescape("a &lt; b &amp; &#233; &#x41; &unknown; &"),
             "a < b & é A &unknown; &"
+        );
+    }
+
+    fn workbook(sheets: &[(&str, String)], strings: &[&str]) -> Vec<u8> {
+        let mut parts: Vec<(String, String)> = Vec::new();
+        let listing: String = sheets
+            .iter()
+            .enumerate()
+            .map(|(i, (name, _))| {
+                format!(
+                    "<sheet name=\"{name}\" sheetId=\"{}\" r:id=\"rId{}\"/>",
+                    i + 1,
+                    i + 1
+                )
+            })
+            .collect();
+        parts.push((
+            "xl/workbook.xml".into(),
+            format!("<workbook><sheets>{listing}</sheets></workbook>"),
+        ));
+        let rels: String = sheets
+            .iter()
+            .enumerate()
+            .map(|(i, _)| {
+                format!(
+                    "<Relationship Id=\"rId{}\" Target=\"worksheets/sheet{}.xml\"/>",
+                    i + 1,
+                    i + 1
+                )
+            })
+            .collect();
+        parts.push((
+            "xl/_rels/workbook.xml.rels".into(),
+            format!("<Relationships>{rels}</Relationships>"),
+        ));
+        let shared: String = strings
+            .iter()
+            .map(|s| format!("<si><t>{s}</t></si>"))
+            .collect();
+        parts.push((
+            "xl/sharedStrings.xml".into(),
+            format!("<sst>{shared}</sst>"),
+        ));
+        for (i, (_, body)) in sheets.iter().enumerate() {
+            parts.push((
+                format!("xl/worksheets/sheet{}.xml", i + 1),
+                format!("<worksheet><sheetData>{body}</sheetData></worksheet>"),
+            ));
+        }
+        let refs: Vec<(&str, &str)> = parts
+            .iter()
+            .map(|(n, b)| (n.as_str(), b.as_str()))
+            .collect();
+        zip_of(&refs)
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C14_every_sheet_is_read_as_rows_and_a_formula_gives_its_value() {
+        let bytes = workbook(
+            &[
+                (
+                    "Sales",
+                    "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row>\
+                     <row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\"><v>10</v></c></row>\
+                     <row r=\"3\"><c r=\"A3\" t=\"s\"><v>3</v></c><c r=\"B3\"><f>SUM(B2:B2)</f><v>10</v></c><c r=\"D3\" t=\"str\"><f>A3</f><v>done</v></c></row>"
+                        .to_owned(),
+                ),
+                ("Notes", "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>a &amp; b</t></is></c></row>".to_owned()),
+            ],
+            &["Item", "Qty", "Apple", "Total"],
+        );
+        assert_eq!(
+            xlsx_text(&bytes).unwrap(),
+            "## Sheet: Sales\nItem | Qty\nApple | 10\nTotal | 10 |  | done\n\n## Sheet: Notes\na & b"
+        );
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C15_a_sheet_over_the_row_limit_is_cut_and_says_so_and_a_damaged_workbook_is_refused() {
+        let rows: String = (1..=MAX_SHEET_ROWS + 5)
+            .map(|n| format!("<row r=\"{n}\"><c r=\"A{n}\"><v>{n}</v></c></row>"))
+            .collect();
+        let text = xlsx_text(&workbook(&[("Big", rows)], &[])).unwrap();
+        assert!(text.contains(&format!("\n{MAX_SHEET_ROWS}\n[The sheet was cut here")));
+        assert!(!text.contains(&format!("\n{}\n", MAX_SHEET_ROWS + 1)));
+        assert!(
+            xlsx_text(b"PK\x03\x04 broken")
+                .unwrap_err()
+                .contains("damaged")
+        );
+        assert!(
+            xlsx_text(&zip_of(&[("xl/other.xml", "<a/>")]))
+                .unwrap_err()
+                .contains("damaged")
         );
     }
 }
