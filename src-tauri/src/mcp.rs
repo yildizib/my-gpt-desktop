@@ -689,4 +689,39 @@ for line in sys.stdin:
         );
         let _ = std::fs::remove_file(path);
     }
+
+    /// Needs network and node: `cargo test -- --ignored real_mcp_server`. The folder is given by
+    /// the environment variable MCP_REAL_DIR.
+    #[test]
+    #[ignore]
+    fn E06_C22_real_mcp_server_lists_and_calls_a_tool() {
+        let directory = std::env::var("MCP_REAL_DIR").expect("set MCP_REAL_DIR");
+        let server = McpServer {
+            name: "files".to_owned(),
+            transport: "stdio".to_owned(),
+            command: std::env::var("MCP_REAL_NPX").unwrap_or_else(|_| "npx".to_owned()),
+            args: vec![
+                "-y".into(),
+                "@modelcontextprotocol/server-filesystem".into(),
+                directory.clone(),
+            ],
+            url: String::new(),
+            enabled: true,
+        };
+        let manager = McpManager::in_memory(vec![server]);
+        let names: Vec<String> = manager.definitions().into_iter().map(|d| d.name).collect();
+        println!("tools: {names:?}");
+        assert!(
+            names.iter().any(|name| name == "mcp_files_list_directory"),
+            "{:?} {:?}",
+            names,
+            manager.errors()
+        );
+        let listing = manager
+            .call("mcp_files_list_directory", &json!({ "path": directory }))
+            .unwrap()
+            .unwrap();
+        println!("listing: {listing}");
+        assert!(listing.contains("note.txt"));
+    }
 }
