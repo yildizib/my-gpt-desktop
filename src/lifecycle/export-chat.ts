@@ -77,32 +77,34 @@ export function chatMarkdown(
   return `${lines.join("\n")}\n`;
 }
 
-/** Builds the files of a chat export; the single chat file or, with files, a ZIP. */
-export async function buildChatExport(
+/** Where a chat's files go inside the export and how its text links to them. */
+export interface RenderPlace {
+  /** The folder of the chat's files inside the export, e.g. `files` or `files/Plan`. */
+  filesDir: string;
+  /** What to put before a file path to reach it from the chat file, e.g. `../`. */
+  linkPrefix: string;
+}
+
+/** The text of one chat and the entries of its files, for one place in an export. */
+export async function renderChat(
   input: ChatExportInput,
   options: ExportOptions,
-): Promise<BuiltExport> {
+  place: RenderPlace,
+): Promise<{ text: string; files: ExportEntry[]; paths: string[] }> {
   const { chat, messages, attachments, masking } = input;
   const mask = (text: string) => (options.masked ? maskedText(text, masking) : text);
   const names = new UniqueNames();
-  const stored: {
-    attachment: Attachment;
-    path: string;
-    entry: ExportEntry | null;
-  }[] = [];
+  const stored: { attachment: Attachment; path: string; entry: ExportEntry | null }[] = [];
   if (options.includeFiles) {
     for (const attachment of attachments.filter((item) => item.messageId !== null)) {
       if (options.masked) {
         // a masked export holds no original file: only the masked text of a document
         const text = attachment.kind === "image" ? null : await input.textOf(attachment);
-        const path = text === null ? "" : `files/${names.take(attachment.name, ".txt")}`;
-        stored.push({
-          attachment,
-          path,
-          entry: text === null ? null : { path, text: mask(text) },
-        });
+        const path =
+          text === null ? "" : `${place.filesDir}/${names.take(attachment.name, ".txt")}`;
+        stored.push({ attachment, path, entry: text === null ? null : { path, text: mask(text) } });
       } else {
-        const path = `files/${names.take(attachment.name)}`;
+        const path = `${place.filesDir}/${names.take(attachment.name)}`;
         stored.push({ attachment, path, entry: { path, attachmentId: attachment.id } });
       }
     }
@@ -110,14 +112,13 @@ export async function buildChatExport(
   const filesOf = (message: Message) =>
     stored
       .filter((item) => item.attachment.messageId === message.id && item.entry)
-      .map((item) => ({ name: item.attachment.name, link: item.path }));
+      .map((item) => ({ name: item.attachment.name, link: `${place.linkPrefix}${item.path}` }));
 
-  const base = new UniqueNames().take(chat.title);
-  const main =
+  const text =
     options.format === "json"
       ? JSON.stringify(
           {
-            chat: { id: chat.id, title: chat.title, model: chat.model, pinned: chat.pinned },
+            chat: { id: chat.id, title: mask(chat.title), model: chat.model, pinned: chat.pinned },
             exportedAt: input.exportedAt.toISOString(),
             masked: options.masked,
             messages: messages.map((message) => ({
@@ -139,15 +140,20 @@ export async function buildChatExport(
           })),
           input.exportedAt,
         );
-  const extension = options.format === "json" ? ".json" : ".md";
-  const chatFile = `${base}${extension}`;
-  const fileEntries = stored.flatMap((item) => (item.entry ? [item.entry] : []));
-  if (fileEntries.length === 0) {
-    return { entries: [{ path: chatFile, text: main }], asZip: false, fileName: chatFile };
+  const written = stored.flatMap((item) => (item.entry ? [item.entry] : []));
+  return { text, files: written, paths: written.map((entry) => entry.path) };
+}
+
+/** Builds the files of a chat export; the single chat file or, with files, a ZIP. */
+export async function buildChatExport(
+  input: ChatExportInput,
+  options: ExportOptions,
+): Promise<BuiltExport> {
+  const { text, files } = await renderChat(input, options, { filesDir: "files", linkPrefix: "" });
+  const base = new UniqueNames().take(input.chat.title);
+  const chatFile = `${base}${options.format === "json" ? ".json" : ".md"}`;
+  if (files.length === 0) {
+    return { entries: [{ path: chatFile, text }], asZip: false, fileName: chatFile };
   }
-  return {
-    entries: [{ path: chatFile, text: main }, ...fileEntries],
-    asZip: true,
-    fileName: `${base}.zip`,
-  };
+  return { entries: [{ path: chatFile, text }, ...files], asZip: true, fileName: `${base}.zip` };
 }

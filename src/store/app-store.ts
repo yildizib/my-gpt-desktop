@@ -20,6 +20,7 @@ import {
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
+import { buildTreeExport } from "../lifecycle/export-tree";
 import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { maskFileText } from "../lifecycle/mask-file";
@@ -127,6 +128,8 @@ export interface AppState {
   error: string | null;
   /** Where the last export was saved; shown until dismissed. */
   exportNotice: string | null;
+  /** How far a running folder or project export is; null when none runs. */
+  exportProgress: { done: number; total: number } | null;
   messagesByChat: Record<string, ChatMessage[]>;
   /** The files waiting to be sent with the next message, per chat. */
   attachmentsByChat: Record<string, Attachment[]>;
@@ -187,6 +190,8 @@ export interface AppState {
   clearAttachmentErrors(): void;
   /** Saves a chat where the user chooses; "cancelled" when the save window is closed. */
   exportChat(chatId: string, options: ExportOptions): Promise<"saved" | "cancelled">;
+  /** Saves a whole folder or project as a ZIP where the user chooses. */
+  exportPlace(place: Place, options: ExportOptions): Promise<"saved" | "cancelled">;
   clearExportNotice(): void;
   /** Checks the waiting files for private values; "cancel" when the user stops the send. */
   reviewFiles(): Promise<ReviewDecision>;
@@ -438,6 +443,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       matchingChatIds: null,
       error: null,
       exportNotice: null,
+      exportProgress: null,
       messagesByChat: {},
       attachmentsByChat: {},
       attachmentErrors: [],
@@ -792,6 +798,82 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       clearAttachmentErrors: () => set({ attachmentErrors: [] }),
 
       clearExportNotice: () => set({ exportNotice: null }),
+
+      exportPlace: async (place, options) => {
+        try {
+          const state = get();
+          const project =
+            place.kind === "project" ? state.projects.find((p) => p.id === place.id) : null;
+          const folder =
+            place.kind === "folder" ? state.folders.find((f) => f.id === place.id) : null;
+          const name = project?.name ?? folder?.name;
+          if (name === undefined) return "cancelled";
+          // the folders below the place, and the chats in the place or below it
+          const inside = new Set<string>();
+          if (folder) {
+            const queue = [folder.id];
+            for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+              for (const child of state.folders.filter((f) => f.parentId === id)) {
+                inside.add(child.id);
+                queue.push(child.id);
+              }
+            }
+          }
+          const folders = project
+            ? state.folders.filter((f) => f.projectId === project.id)
+            : state.folders.filter((f) => inside.has(f.id));
+          const chats = project
+            ? state.chats.filter((chat) => chat.projectId === project.id)
+            : state.chats.filter(
+                (chat) =>
+                  chat.folderId !== null &&
+                  (chat.folderId === folder?.id || inside.has(chat.folderId)),
+              );
+          const rules = lifecycle?.maskingRules?.() ?? DEFAULT_RULES;
+          const built = await buildTreeExport(
+            {
+              name,
+              kind: place.kind,
+              folders,
+              rootFolderId: folder?.id ?? null,
+              chats: chats.map((chat) => ({
+                chat,
+                tags: state.chatTags
+                  .filter((link) => link.chatId === chat.id)
+                  .flatMap((link) => state.tags.filter((tag) => tag.id === link.tagId)),
+                load: async () => {
+                  const [messages, attachments] = await Promise.all([
+                    api.listMessages(chat.id),
+                    api.listAttachments(chat.id),
+                  ]);
+                  const vault = lifecycle ? await lifecycle.registry.vaultFor(chat.id) : null;
+                  if (options.masked && !vault) throw new Error("a chat has no vault to mask with");
+                  return {
+                    messages,
+                    attachments,
+                    textOf: async (file) => (await api.readAttachmentText(file.id)).text,
+                    masking: { vault: vault as MaskVault, rules },
+                  };
+                },
+              })),
+              exportedAt: new Date(),
+              rules,
+              onProgress: (done, total) => set({ exportProgress: { done, total } }),
+            },
+            options,
+          );
+          const target = await lifecycle?.choosePath?.(built.fileName);
+          if (!target) return "cancelled";
+          await api.writeExport(target, built.entries, true);
+          set({ exportNotice: `Saved to ${target}`, error: null });
+          return "saved";
+        } catch (error) {
+          set({ error: error instanceof Error ? error.message : String(error) });
+          return "cancelled";
+        } finally {
+          set({ exportProgress: null });
+        }
+      },
 
       exportChat: async (chatId, options) => {
         const chat = get().chats.find((item) => item.id === chatId);

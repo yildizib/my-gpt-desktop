@@ -2,10 +2,10 @@
 id: T02
 epic: E15
 title: Export a folder or a project
-status: created
+status: completed
 issue: 94
-branch:
-pr:
+branch: feature/94/export-tree
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Save a whole folder or project as a ZIP.
