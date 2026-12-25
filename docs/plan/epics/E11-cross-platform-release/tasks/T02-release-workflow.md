@@ -2,10 +2,10 @@
 id: T02
 epic: E11
 title: Release workflow
-status: created
+status: completed
 issue: 71
-branch:
-pr:
+branch: feature/71/release-workflow
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Publishing a release on GitHub builds the app on macOS, Linux and Windows and attaches the installers to that release.
