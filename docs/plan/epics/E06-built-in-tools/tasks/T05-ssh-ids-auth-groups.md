@@ -2,10 +2,10 @@
 id: T05
 epic: E06
 title: SSH hosts with ids, key and password logins, and groups
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 66
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/66/ssh-ids-auth
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Each SSH host has a number the chat can use ("connect to ssh #2"), a login method (the user's SSH setup, a key file or a saved password) and an optional group for sorting. The model never sees or handles a credential: it sends only a host number and a command, and the app itself logs in with the saved secret and relays the command.

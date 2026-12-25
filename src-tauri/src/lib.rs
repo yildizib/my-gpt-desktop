@@ -23,7 +23,10 @@ pub fn run() {
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
             app.manage(commands::Streams::default());
-            let hosts = Arc::new(ssh::HostStore::open(directory.join("ssh-hosts.json")));
+            let hosts = Arc::new(ssh::HostStore::open(
+                directory.join("ssh-hosts.json"),
+                Arc::new(secrets::Keychain),
+            ));
             let mut registry = tools::Registry::default();
             registry.register(Box::new(ssh::SshTool::new(
                 Arc::clone(&hosts),
@@ -75,6 +78,9 @@ pub fn run() {
             commands::run_tool,
             commands::list_ssh_hosts,
             commands::save_ssh_hosts,
+            commands::ssh_hosts_with_secret,
+            commands::set_ssh_secret,
+            commands::clear_ssh_secret,
             commands::accept_ssh_host_key,
             commands::test_ssh_host,
             commands::list_mcp_servers,

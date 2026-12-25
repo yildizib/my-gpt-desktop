@@ -811,6 +811,19 @@ textarea.input {
   gap: 6px;
 }
 
+/* a labelled field keeps the width its row gives it, whatever the input's own default size is */
+.field.stack {
+  min-width: 0;
+}
+
+.field.stack input,
+.field.stack select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
 /* the masking skill is long: it uses the whole card width and a fixed height, so it never jumps */
 .field textarea.skill {
   width: 100%;

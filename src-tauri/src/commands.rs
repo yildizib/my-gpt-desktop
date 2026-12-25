@@ -483,38 +483,48 @@ pub fn list_ssh_hosts(hosts: State<'_, SshHosts>) -> Vec<crate::ssh::SshHost> {
     hosts.0.list()
 }
 
+/// Saves the list and returns it with the numbers of new hosts filled in.
 #[tauri::command]
 pub fn save_ssh_hosts(
     hosts: State<'_, SshHosts>,
     list: Vec<crate::ssh::SshHost>,
-) -> Result<(), String> {
+) -> Result<Vec<crate::ssh::SshHost>, String> {
     hosts.0.save(list)
+}
+
+/// The numbers of the hosts that have a saved password or passphrase (never the secret itself).
+#[tauri::command]
+pub fn ssh_hosts_with_secret(hosts: State<'_, SshHosts>) -> Vec<u32> {
+    hosts.0.hosts_with_secret()
+}
+
+#[tauri::command]
+pub fn set_ssh_secret(hosts: State<'_, SshHosts>, id: u32, secret: String) -> Result<(), String> {
+    hosts.0.set_secret(id, &secret)
+}
+
+#[tauri::command]
+pub fn clear_ssh_secret(hosts: State<'_, SshHosts>, id: u32) -> Result<(), String> {
+    hosts.0.clear_secret(id)
 }
 
 /// Checks a saved host with a harmless connection and says what happened.
 #[tauri::command]
 pub async fn test_ssh_host(
     hosts: State<'_, SshHosts>,
-    name: String,
+    id: u32,
 ) -> Result<crate::ssh::HostTest, String> {
     let hosts = Arc::clone(&hosts.0);
-    tauri::async_runtime::spawn_blocking(move || {
-        let host = hosts
-            .list()
-            .into_iter()
-            .find(|host| host.name == name)
-            .ok_or_else(|| "Save the host first.".to_owned())?;
-        Ok(crate::ssh::test_host(&crate::ssh::SystemSsh, &host))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || hosts.test(&crate::ssh::SystemSsh, id))
+        .await
+        .map_err(|error| error.to_string())
 }
 
 /// Trusts a listed host's key after the user confirmed it in the app.
 #[tauri::command]
-pub async fn accept_ssh_host_key(hosts: State<'_, SshHosts>, name: String) -> Result<(), String> {
+pub async fn accept_ssh_host_key(hosts: State<'_, SshHosts>, id: u32) -> Result<(), String> {
     let hosts = Arc::clone(&hosts.0);
-    tauri::async_runtime::spawn_blocking(move || hosts.accept_host_key(&name))
+    tauri::async_runtime::spawn_blocking(move || hosts.accept_host_key(id))
         .await
         .map_err(|error| error.to_string())?
 }

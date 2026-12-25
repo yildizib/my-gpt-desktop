@@ -61,6 +61,118 @@ test("E06_C26 Test on an SSH host says what happened and an unknown key can be t
   await expect(host.getByTestId("ssh-test-result")).toContainText("It works");
 });
 
+test("E06_C32_C33 a host shows its number and how the chat addresses it", async ({ page }) => {
+  await open(page);
+
+  const first = await addHost(page, "db1");
+  await expect(first).toContainText("#1 db1");
+  await expect(first).toContainText("ssh #1");
+  const second = await addHost(page, "web1");
+  await expect(second).toContainText("#2 web1");
+
+  await first.getByRole("button", { name: "Delete" }).click();
+  const third = await addHost(page, "web2");
+  await expect(third).toContainText("#3 web2");
+});
+
+test("E06_C35_C36 a password is saved apart from the host, never shown again and removable", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add host" }).click();
+  const card = page.getByTestId("ssh-host");
+  await card.getByLabel("Name").fill("db1");
+  await card.getByLabel("Host", { exact: true }).fill("db1.example");
+  await card.getByLabel("User").fill("ops");
+  await card.getByLabel("Login").selectOption("password");
+  await expect(card.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(card.getByText("Enter the password.")).toBeVisible();
+  await card.getByLabel("Password").fill("hunter2-secret");
+  await card.getByRole("button", { name: "Save" }).click();
+
+  const saved = page.getByTestId("ssh-host").filter({ hasText: "#1 db1" });
+  await expect(saved.getByLabel("Password")).toHaveValue("");
+  await expect(saved.getByLabel("Password")).toHaveAttribute("placeholder", /keychain/);
+  const hostsFile = await page.evaluate(() => localStorage.getItem("mock.sshHosts"));
+  expect(hostsFile).not.toContain("hunter2-secret");
+
+  await saved.getByRole("button", { name: "Remove saved secret" }).click();
+  await expect(saved.getByLabel("Password")).not.toHaveAttribute("placeholder", /keychain/);
+});
+
+test("E06_C35 a key file login asks for the key path", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add host" }).click();
+  const card = page.getByTestId("ssh-host");
+  await card.getByLabel("Name").fill("db1");
+  await card.getByLabel("Host", { exact: true }).fill("db1.example");
+  await card.getByLabel("User").fill("ops");
+  await card.getByLabel("Login").selectOption("key");
+  await expect(card.getByRole("button", { name: "Save" })).toBeDisabled();
+  await card.getByLabel("Key file path").fill("/Users/me/.ssh/id_work");
+  await expect(card.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+test("E06_C38 deleting a host removes its saved secret", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add host" }).click();
+  const card = page.getByTestId("ssh-host");
+  await card.getByLabel("Name").fill("db1");
+  await card.getByLabel("Host", { exact: true }).fill("db1.example");
+  await card.getByLabel("User").fill("ops");
+  await card.getByLabel("Login").selectOption("password");
+  await card.getByLabel("Password").fill("pw");
+  await card.getByRole("button", { name: "Save" }).click();
+  await page
+    .getByTestId("ssh-host")
+    .filter({ hasText: "#1 db1" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+
+  const secrets = await page.evaluate(() => localStorage.getItem("mock.sshSecrets"));
+  expect(JSON.parse(secrets ?? "{}")).toEqual({});
+});
+
+test("E06_C39 hosts are listed under their group and the rest under Ungrouped", async ({
+  page,
+}) => {
+  await open(page);
+  for (const [name, group] of [
+    ["a", "Production"],
+    ["b", ""],
+    ["c", "Production"],
+  ] as const) {
+    await page.getByRole("button", { name: "Add host" }).click();
+    const card = page.getByTestId("ssh-host").last();
+    await card.getByLabel("Name").fill(name);
+    await card.getByLabel("Group").fill(group);
+    await card.getByLabel("Host", { exact: true }).fill(`${name}.example`);
+    await card.getByLabel("User").fill("ops");
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(
+      page
+        .getByTestId("ssh-host")
+        .filter({ hasText: `${name}` })
+        .first(),
+    ).toBeVisible();
+  }
+
+  const production = page.locator('[data-testid="ssh-group"][data-group="Production"]');
+  await expect(production.getByTestId("ssh-host")).toHaveCount(2);
+  const ungrouped = page.locator('[data-testid="ssh-group"][data-group="Ungrouped"]');
+  await expect(ungrouped.getByTestId("ssh-host")).toHaveCount(1);
+});
+
+test("E06_C40 the port field is narrow and starts at 22", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add host" }).click();
+  const port = page.getByTestId("ssh-host").getByLabel("Port");
+
+  await expect(port).toHaveValue("22");
+  const box = await port.boundingBox();
+  expect(box?.width ?? 999).toBeLessThan(100);
+});
+
 test("E06_C27 an MCP server can be added, edited, switched and deleted", async ({ page }) => {
   await open(page);
 

@@ -1,10 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export type SshAuth = "agent" | "key" | "password";
+
 export interface SshHost {
+  /** The number the chat uses ("#2"); 0 while the host is new. */
+  id: number;
   name: string;
+  /** Only for sorting the list. */
+  group: string;
   host: string;
   user: string;
   port: number;
+  auth: SshAuth;
+  keyPath: string;
   enabled: boolean;
 }
 
@@ -26,9 +34,14 @@ export interface HostTest {
 /** The tool setup that lives in the Rust core. */
 export interface ToolsApi {
   listSshHosts(): Promise<SshHost[]>;
-  saveSshHosts(hosts: SshHost[]): Promise<void>;
-  testSshHost(name: string): Promise<HostTest>;
-  trustSshHost(name: string): Promise<void>;
+  /** Returns the list as saved, with the numbers of new hosts filled in. */
+  saveSshHosts(hosts: SshHost[]): Promise<SshHost[]>;
+  /** The numbers of the hosts that have a saved password or passphrase; never the secret. */
+  sshHostsWithSecret(): Promise<number[]>;
+  setSshSecret(id: number, secret: string): Promise<void>;
+  clearSshSecret(id: number): Promise<void>;
+  testSshHost(id: number): Promise<HostTest>;
+  trustSshHost(id: number): Promise<void>;
   listMcpServers(): Promise<McpServer[]>;
   saveMcpServers(servers: McpServer[]): Promise<void>;
   /** The last connection error of each server, by name. */
@@ -40,8 +53,11 @@ export interface ToolsApi {
 export const tauriToolsApi: ToolsApi = {
   listSshHosts: () => invoke("list_ssh_hosts"),
   saveSshHosts: (list) => invoke("save_ssh_hosts", { list }),
-  testSshHost: (name) => invoke("test_ssh_host", { name }),
-  trustSshHost: (name) => invoke("accept_ssh_host_key", { name }),
+  sshHostsWithSecret: () => invoke("ssh_hosts_with_secret"),
+  setSshSecret: (id, secret) => invoke("set_ssh_secret", { id, secret }),
+  clearSshSecret: (id) => invoke("clear_ssh_secret", { id }),
+  testSshHost: (id) => invoke("test_ssh_host", { id }),
+  trustSshHost: (id) => invoke("accept_ssh_host_key", { id }),
   listMcpServers: () => invoke("list_mcp_servers"),
   saveMcpServers: (list) => invoke("save_mcp_servers", { list }),
   mcpErrors: () => invoke("mcp_errors"),

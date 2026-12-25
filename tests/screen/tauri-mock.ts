@@ -198,9 +198,37 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return args.provider === "anthropic" ? ["apiKey"] : ["oauth", "apiKey"];
           case "list_ssh_hosts":
             return JSON.parse(localStorage.getItem("mock.sshHosts") ?? "[]");
-          case "save_ssh_hosts":
-            localStorage.setItem("mock.sshHosts", JSON.stringify(args.list));
+          case "save_ssh_hosts": {
+            let next = Number(localStorage.getItem("mock.sshNext") ?? "1");
+            const list = (args.list as { id: number }[]).map((host) =>
+              host.id === 0 ? { ...host, id: next++ } : host,
+            );
+            localStorage.setItem("mock.sshNext", String(next));
+            localStorage.setItem("mock.sshHosts", JSON.stringify(list));
+            // the secret of a deleted host goes with it
+            const secrets = JSON.parse(localStorage.getItem("mock.sshSecrets") ?? "{}");
+            for (const id of Object.keys(secrets)) {
+              if (!list.some((host) => String(host.id) === id)) delete secrets[id];
+            }
+            localStorage.setItem("mock.sshSecrets", JSON.stringify(secrets));
+            return list;
+          }
+          case "ssh_hosts_with_secret":
+            return Object.keys(JSON.parse(localStorage.getItem("mock.sshSecrets") ?? "{}")).map(
+              Number,
+            );
+          case "set_ssh_secret": {
+            const secrets = JSON.parse(localStorage.getItem("mock.sshSecrets") ?? "{}");
+            secrets[String(args.id)] = args.secret;
+            localStorage.setItem("mock.sshSecrets", JSON.stringify(secrets));
             return null;
+          }
+          case "clear_ssh_secret": {
+            const secrets = JSON.parse(localStorage.getItem("mock.sshSecrets") ?? "{}");
+            delete secrets[String(args.id)];
+            localStorage.setItem("mock.sshSecrets", JSON.stringify(secrets));
+            return null;
+          }
           case "test_ssh_host":
             return initial.hostTest ?? { status: "ok", message: "It works." };
           case "accept_ssh_host_key":

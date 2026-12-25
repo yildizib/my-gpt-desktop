@@ -1,29 +1,54 @@
 import { useEffect, useState } from "react";
-import type { HostTest, SshHost, ToolsApi } from "../../lib/tools-api";
+import type { HostTest, SshAuth, SshHost, ToolsApi } from "../../lib/tools-api";
 import { validateHost } from "./tools-validation";
 
-const NEW_HOST: SshHost = { name: "", host: "", user: "", port: 22, enabled: true };
+const NEW_HOST: SshHost = {
+  id: 0,
+  name: "",
+  group: "",
+  host: "",
+  user: "",
+  port: 22,
+  auth: "agent",
+  keyPath: "",
+  enabled: true,
+};
+
+const AUTH_LABELS: Record<SshAuth, string> = {
+  agent: "My SSH setup (agent)",
+  key: "Key file",
+  password: "Password",
+};
 
 function HostCard({
   saved,
+  secretSaved,
   otherNames,
+  groups,
   api,
   onSave,
+  onClearSecret,
   onDelete,
 }: {
   /** `null` for a host that is being added. */
   saved: SshHost | null;
+  secretSaved: boolean;
   otherNames: string[];
+  groups: string[];
   api: ToolsApi;
-  onSave(host: SshHost): Promise<void>;
+  /** `secret` is a new password or passphrase to put in the keychain, or empty to keep what is there. */
+  onSave(host: SshHost, secret: string): Promise<void>;
+  onClearSecret(): Promise<void>;
   onDelete(): void;
 }) {
   const [draft, setDraft] = useState<SshHost>(saved ?? NEW_HOST);
+  const [secret, setSecret] = useState("");
   const [result, setResult] = useState<HostTest | null>(null);
   const [busy, setBusy] = useState(false);
-  const problems = validateHost(draft, otherNames);
+  const needsSecret = draft.auth === "password" && !secretSaved && secret === "";
+  const problems = validateHost(draft, otherNames, needsSecret);
   const invalid = Object.keys(problems).length > 0;
-  const dirty = !saved || JSON.stringify(saved) !== JSON.stringify(draft);
+  const dirty = !saved || secret !== "" || JSON.stringify(saved) !== JSON.stringify(draft);
 
   const edit = (patch: Partial<SshHost>) => {
     setDraft({ ...draft, ...patch });
@@ -34,7 +59,7 @@ function HostCard({
     if (!saved) return;
     setBusy(true);
     try {
-      setResult(await api.testSshHost(saved.name));
+      setResult(await api.testSshHost(saved.id));
     } catch (error) {
       setResult({ status: "failed", message: String(error) });
     } finally {
@@ -45,36 +70,33 @@ function HostCard({
   async function trust() {
     if (!saved) return;
     try {
-      await api.trustSshHost(saved.name);
+      await api.trustSshHost(saved.id);
       await test();
     } catch (error) {
       setResult({ status: "failed", message: String(error) });
     }
   }
 
-  const field = (key: keyof SshHost, label: string, flex = "1") => (
-    <label className="field stack" style={{ flex }}>
-      <span>{label}</span>
-      <input
-        aria-label={label}
-        spellCheck={false}
-        value={String(draft[key])}
-        onChange={(event) =>
-          edit({ [key]: key === "port" ? Number(event.target.value) : event.target.value })
-        }
-      />
-      {problems[key] && (
-        <span role="alert" style={{ color: "var(--danger)" }}>
-          {problems[key]}
-        </span>
-      )}
-    </label>
-  );
+  const problem = (key: string) =>
+    problems[key] && (
+      <span role="alert" style={{ color: "var(--danger)" }}>
+        {problems[key]}
+      </span>
+    );
+
+  const secretLabel = draft.auth === "key" ? "Key passphrase (optional)" : "Password";
 
   return (
     <div className="card" data-testid="ssh-host">
       <div className="card-h">
-        <h3>{saved?.name || "New host"}</h3>
+        <h3>
+          {saved ? `#${saved.id} ${saved.name}` : "New host"}
+          {saved && (
+            <span className="sub" style={{ marginLeft: 8 }}>
+              Tell the chat “ssh #{saved.id}” to use it
+            </span>
+          )}
+        </h3>
         <span className="sp" />
         {saved && (
           <button
@@ -84,18 +106,130 @@ function HostCard({
             aria-label={`Allow host ${saved.name}`}
             className={saved.enabled ? "switch on" : "switch"}
             disabled={dirty}
-            onClick={() => void onSave({ ...saved, enabled: !saved.enabled })}
+            onClick={() => void onSave({ ...saved, enabled: !saved.enabled }, "")}
           />
         )}
       </div>
       <div className="field">
-        {field("name", "Name")}
-        {field("host", "Host")}
+        <label className="field stack" style={{ flex: "0 0 150px" }}>
+          <span>Name</span>
+          <input
+            aria-label="Name"
+            value={draft.name}
+            onChange={(event) => edit({ name: event.target.value })}
+          />
+          {problem("name")}
+        </label>
+        <label className="field stack" style={{ flex: "0 0 150px" }}>
+          <span>Group (optional)</span>
+          <input
+            aria-label="Group"
+            list="ssh-groups"
+            value={draft.group}
+            onChange={(event) => edit({ group: event.target.value })}
+          />
+          <datalist id="ssh-groups">
+            {groups.map((group) => (
+              <option key={group} value={group} />
+            ))}
+          </datalist>
+        </label>
       </div>
       <div className="field">
-        {field("user", "User")}
-        {field("port", "Port", "0 0 120px")}
+        <label className="field stack" style={{ flex: "0 0 210px" }}>
+          <span>Host</span>
+          <input
+            aria-label="Host"
+            spellCheck={false}
+            value={draft.host}
+            onChange={(event) => edit({ host: event.target.value })}
+          />
+          {problem("host")}
+        </label>
+        <label className="field stack" style={{ flex: "0 0 110px" }}>
+          <span>User</span>
+          <input
+            aria-label="User"
+            spellCheck={false}
+            value={draft.user}
+            onChange={(event) => edit({ user: event.target.value })}
+          />
+          {problem("user")}
+        </label>
+        <label className="field stack" style={{ flex: "0 0 64px" }}>
+          <span>Port</span>
+          <input
+            aria-label="Port"
+            inputMode="numeric"
+            value={String(draft.port)}
+            onChange={(event) => edit({ port: Number(event.target.value) })}
+          />
+          {problem("port")}
+        </label>
       </div>
+      <div className="field">
+        <label className="field stack" style={{ flex: "0 0 210px" }}>
+          <span>Login</span>
+          <select
+            aria-label="Login"
+            value={draft.auth}
+            onChange={(event) => edit({ auth: event.target.value as SshAuth })}
+          >
+            {(Object.keys(AUTH_LABELS) as SshAuth[]).map((auth) => (
+              <option key={auth} value={auth}>
+                {AUTH_LABELS[auth]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {draft.auth === "key" && (
+          <label className="field stack" style={{ flex: "0 0 260px" }}>
+            <span>Key file path</span>
+            <input
+              aria-label="Key file path"
+              spellCheck={false}
+              placeholder="/Users/you/.ssh/id_ed25519"
+              value={draft.keyPath}
+              onChange={(event) => edit({ keyPath: event.target.value })}
+            />
+            {problem("keyPath")}
+          </label>
+        )}
+        {draft.auth !== "agent" && (
+          <label className="field stack" style={{ flex: "0 0 200px" }}>
+            <span>{secretLabel}</span>
+            <input
+              aria-label={secretLabel}
+              type="password"
+              autoComplete="new-password"
+              placeholder={secretSaved ? "Saved in the keychain" : ""}
+              value={secret}
+              onChange={(event) => {
+                setSecret(event.target.value);
+                setResult(null);
+              }}
+            />
+            {problem("secret")}
+          </label>
+        )}
+      </div>
+      {draft.auth !== "agent" && (
+        <p className="sub">
+          {secretSaved
+            ? "A secret is saved in the system keychain. Type a new one to replace it."
+            : "It will be saved in the system keychain, never in a file, and the model never sees it."}
+          {secretSaved && saved && (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginLeft: 8 }}
+              onClick={() => void onClearSecret()}
+            >
+              Remove saved secret
+            </button>
+          )}
+        </p>
+      )}
       {result && (
         <p role="status" data-testid="ssh-test-result">
           {result.message}
@@ -120,7 +254,9 @@ function HostCard({
           type="button"
           className="btn primary"
           disabled={invalid || !dirty}
-          onClick={() => void onSave({ ...draft, name: draft.name.trim() })}
+          onClick={() => {
+            void onSave({ ...draft, name: draft.name.trim() }, secret).then(() => setSecret(""));
+          }}
         >
           Save
         </button>
@@ -132,20 +268,31 @@ function HostCard({
   );
 }
 
-/** The SSH hosts the model may use: add, edit, switch, test and delete. */
+const UNGROUPED = "Ungrouped";
+
+/** The SSH hosts the model may use: add, edit, switch, test and delete, sorted into groups. */
 export function SshHostsSection({ api }: { api: ToolsApi }) {
   const [hosts, setHosts] = useState<SshHost[]>([]);
+  const [withSecret, setWithSecret] = useState<number[]>([]);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.listSshHosts().then(setHosts, (reason) => setError(String(reason)));
+    api.sshHostsWithSecret().then(setWithSecret, () => setWithSecret([]));
   }, [api]);
 
-  async function persist(next: SshHost[]) {
+  async function persist(
+    next: SshHost[],
+    secretFor: (saved: SshHost[]) => [number, string] | null,
+  ) {
     try {
-      await api.saveSshHosts(next);
-      setHosts(next);
+      const before = new Set(hosts.map((host) => host.id));
+      const savedList = await api.saveSshHosts(next);
+      const entry = secretFor(savedList.filter((host) => !before.has(host.id)));
+      if (entry) await api.setSshSecret(...entry);
+      setHosts(savedList);
+      setWithSecret(await api.sshHostsWithSecret());
       setError(null);
     } catch (reason) {
       setError(String(reason));
@@ -153,37 +300,72 @@ export function SshHostsSection({ api }: { api: ToolsApi }) {
     }
   }
 
+  const groups = [...new Set(hosts.map((host) => host.group).filter(Boolean))].sort();
+  const sections = [...groups, UNGROUPED]
+    .map((group) => ({
+      group,
+      hosts: hosts.filter((host) => (host.group || UNGROUPED) === group),
+    }))
+    .filter((section) => section.hosts.length > 0);
+
   return (
     <>
       <div className="group-title flush">SSH hosts</div>
       <p className="sub">
         The model can run a command only on a host listed here and switched on, and only after you
-        allow that command. Keys come from your SSH agent; no password is stored or asked.
+        allow that command. It names a host by its number and never sees an address, a password or a
+        key: the app logs in itself.
       </p>
       {error && (
         <p role="alert" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}
-      {hosts.map((host) => (
-        <HostCard
-          key={host.name}
-          saved={host}
-          api={api}
-          otherNames={hosts.filter((other) => other !== host).map((other) => other.name)}
-          onSave={(next) => persist(hosts.map((item) => (item === host ? next : item)))}
-          onDelete={() => void persist(hosts.filter((item) => item !== host))}
-        />
+      {sections.map((section) => (
+        <div key={section.group} data-testid="ssh-group" data-group={section.group}>
+          <div className="group-title">{section.group}</div>
+          {section.hosts.map((host) => (
+            <HostCard
+              key={host.id}
+              saved={host}
+              api={api}
+              groups={groups}
+              secretSaved={withSecret.includes(host.id)}
+              otherNames={hosts.filter((other) => other !== host).map((other) => other.name)}
+              onSave={(next, secret) =>
+                persist(
+                  hosts.map((item) => (item === host ? next : item)),
+                  () => (secret ? [host.id, secret] : null),
+                )
+              }
+              onClearSecret={async () => {
+                await api.clearSshSecret(host.id);
+                setWithSecret(await api.sshHostsWithSecret());
+              }}
+              onDelete={() =>
+                void persist(
+                  hosts.filter((item) => item !== host),
+                  () => null,
+                )
+              }
+            />
+          ))}
+        </div>
       ))}
       {adding && (
         <HostCard
           saved={null}
           api={api}
+          groups={groups}
+          secretSaved={false}
           otherNames={hosts.map((host) => host.name)}
-          onSave={async (next) => {
-            await persist([...hosts, next]);
+          onSave={async (next, secret) => {
+            await persist([...hosts, next], (created) =>
+              secret && created[0] ? [created[0].id, secret] : null,
+            );
             setAdding(false);
           }}
+          onClearSecret={async () => undefined}
           onDelete={() => setAdding(false)}
         />
       )}
