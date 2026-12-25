@@ -17,10 +17,10 @@ Connect MCP servers the user added and offer their tools to the model through th
 - E06-C19: A server crash or timeout is shown as an error and does not crash the app.
 - E06-C20: Only servers the user added and switched on are started; none starts by itself.
 - E06-C21: Calls to MCP tools go through the same approval and masking as every other tool.
-- E06-C22 [manual]: A real MCP server's tool is called from a chat.
+Moved by the owner's decision (not tried yet): the real MCP tool check is now E07-C7 in E07-T03.
 
 ## Out of scope
 - MCP resources and prompts; only tools.
 
 ## Notes
-Servers are kept in `mcp-servers.json` in the app data folder and connect when the next request is built, never at start-up. A GUI app does not see the shell's PATH, so a stdio command should be an absolute path (for example the full path of `npx`). E06-C22 waits for a real server.
+Servers are kept in `mcp-servers.json` in the app data folder and connect when the next request is built, never at start-up. A GUI app does not see the shell's PATH, so a stdio command should be an absolute path (for example the full path of `npx`). The real server check moved to E07-C7.

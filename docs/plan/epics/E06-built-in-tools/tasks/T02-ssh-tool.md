@@ -17,11 +17,11 @@ Let the model run a command on a host over SSH, only for hosts the user listed a
 - E06-C12: A command ends after a time limit and its output is cut at a size limit, with a note that it was cut.
 - E06-C13: The app stores no SSH credential; keys come from the SSH agent or the user's own SSH setup, and a password prompt is never opened.
 - E06-C14: The output returns to the model masked, with host names and addresses as placeholders.
-- E06-C15 [manual]: A real read-only command on a test host returns masked output to the model.
+Moved by the owner's decision (not tried yet): the real test host check is now E07-C6 in E07-T03.
 
 ## Out of scope
 - File transfer, interactive shells and port forwarding.
 
 ## Notes
-Runs through the system `ssh` program started by the Rust core, with batch mode, strict host key checking and a connect timeout. Needs a test host from the owner for E06-C15.
-The host list is kept in `ssh-hosts.json` in the app data folder. The core has the command `accept_ssh_host_key`, which trusts a listed host's key only when the app calls it; the confirmation dialog for it is part of T04. E06-C15 waits for a test host.
+Runs through the system `ssh` program started by the Rust core, with batch mode, strict host key checking and a connect timeout. The real test host check is E07-C6.
+The host list is kept in `ssh-hosts.json` in the app data folder. The core has the command `accept_ssh_host_key`, which trusts a listed host's key only when the app calls it; the confirmation dialog for it is part of T04. The real test host check moved to E07-C6.
