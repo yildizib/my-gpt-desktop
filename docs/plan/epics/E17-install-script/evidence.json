@@ -1,0 +1,61 @@
+{
+  "epic": "E17",
+  "tag": "epic-E17-rc",
+  "commit": "56ab153",
+  "date": "2026-12-25 07:55",
+  "criteria": {
+    "E17-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "On macOS (Apple silicon and Intel) and Linux x86_64 the script picks the matching file of the latest release, and a dry run prints its URL without installing.",
+      "result": "EMPTY",
+      "date": "2026-12-25 07:55",
+      "tests": [],
+      "test_file": [
+        "tests/install-script.test.ts"
+      ]
+    },
+    "E17-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "On any other system, or when the release has no matching file, the script stops with a clear message and a non-zero exit code.",
+      "result": "EMPTY",
+      "date": "2026-12-25 07:55",
+      "tests": [],
+      "test_file": [
+        "tests/install-script.test.ts"
+      ]
+    },
+    "E17-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The script passes `shellcheck`, and the README shows the install command.",
+      "result": "EMPTY",
+      "date": "2026-12-25 07:55",
+      "tests": [],
+      "test_file": []
+    },
+    "E17-C4": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The version is 0.2.1 in package.json, tauri.conf.json and Cargo.toml and the release notes list what is new.",
+      "result": "GREEN",
+      "date": "2026-12-25 07:55",
+      "tests": [
+        "tests/gate/e17-release.test.ts.E17_C4 the version is 0.2.1 everywhere and the release notes say what is new > has one version in package.json, tauri.conf.json and Cargo.toml",
+        "tests/gate/e17-release.test.ts.E17_C4 the version is 0.2.1 everywhere and the release notes say what is new > lists what is new and what to check in the release notes"
+      ],
+      "test_file": [
+        "tests/gate/e17-release.test.ts"
+      ]
+    },
+    "E17-C5": {
+      "kind": "manual",
+      "subtask": "T02",
+      "text": "The command in the README installs the latest release on a real Mac (and on Linux when available) and the app starts.",
+      "result": "EMPTY",
+      "date": "",
+      "note": ""
+    }
+  }
+}
