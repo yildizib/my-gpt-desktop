@@ -35,3 +35,11 @@ describe("E11 documents", () => {
     expect(read("docs/coding-standards.md")).not.toContain("plugin SDK");
   });
 });
+
+describe("E11_C13 dependency scan", () => {
+  it("is configured for npm and Rust and the old katex is overridden", () => {
+    const conf = readFileSync(`${repoRoot}/.devflow/qa.conf`, "utf8");
+    expect(conf).toMatch(/^DEPS_CMD=".*pnpm audit.*cargo audit/m);
+    expect(readFileSync(`${repoRoot}/pnpm-workspace.yaml`, "utf8")).toContain("katex:");
+  });
+});
