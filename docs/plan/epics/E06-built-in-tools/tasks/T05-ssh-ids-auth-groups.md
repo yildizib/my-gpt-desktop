@@ -20,7 +20,7 @@ Each SSH host has a number the chat can use ("connect to ssh #2"), a login metho
 - E06-C38: Deleting a host also deletes its secret from the keychain.
 - E06-C39: A host can have a group name. The tab lists hosts under their group headings (hosts without a group under "Ungrouped"), and the group changes nothing else.
 - E06-C40: The port field is narrow and starts at 22. Fields are no wider than their content needs.
-- E06-C41 [manual]: A real host answers a command with a key file and with a password.
+Moved by the owner's decision (not tried yet): the real host login check is now E07-C8 in E07-T03.
 
 ## Out of scope
 - A graphical list of the keys in the SSH agent.
