@@ -18,7 +18,15 @@ A lightweight desktop chat client for ChatGPT, built with Tauri v2. Sign in with
 
 ## Install
 
-Download the installer for your system from the [latest release](https://github.com/yildizib/my-gpt-desktop/releases/latest). The builds are not signed yet, so macOS and Windows will warn before the first start.
+**macOS and Linux (x86_64):** one command installs the latest release (macOS to `/Applications`, Linux as an AppImage in `~/.local/bin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/yildizib/my-gpt-desktop/main/install.sh | sh
+```
+
+**Windows, or if you prefer a package:** download the installer (`.exe`, `.msi`, `.deb`, `.rpm`) from the [latest release](https://github.com/yildizib/my-gpt-desktop/releases/latest).
+
+The builds are not signed yet, so your system will warn before the first start.
 
 ## Develop
 
