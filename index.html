@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>my-gpt-desktop — a private desktop chat client for AI models</title>
+  <meta name="description" content="A desktop chat client that masks your private data on your own computer before it reaches an AI model. Folders, tags, documents and export included.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#top"><span class="logo"></span> my-gpt-desktop</a>
+      <nav class="menu">
+        <a href="#problem">Why</a>
+        <a href="#features">Features</a>
+        <a href="#screens">Screens</a>
+        <a href="https://github.com/yildizib/my-gpt-desktop">GitHub</a>
+        <a class="btn-nav" href="#install">Install</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="hero wrap">
+      <span class="pill">Open source · Local-first · macOS, Linux, Windows</span>
+      <h1>Use AI models without handing over your private data.</h1>
+      <p class="lead">my-gpt-desktop is a desktop chat client that finds names, e-mails, addresses, keys and other private values on your computer and swaps them for placeholders before anything is sent.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install</a>
+        <a class="btn" href="https://github.com/yildizib/my-gpt-desktop">View on GitHub</a>
+      </div>
+      <div class="shot"><img src="assets/chat.png" alt="The chat view with folders, tags and a table answer" width="1700" height="1075"></div>
+    </div>
+
+    <section class="problem" id="problem">
+      <div class="wrap">
+        <span class="kicker">The problem</span>
+        <h2>Pasting real work into a chat box is a quiet leak.</h2>
+        <p class="sub">Invoices, server logs, customer mails and contracts are exactly what AI is good at helping with, and exactly what you should not upload as is. Most people choose between safety and usefulness.</p>
+        <div class="points">
+          <div class="point"><h3>Private values travel</h3><p>Names, mail addresses, IP addresses and keys end up on someone else's server and in someone else's logs.</p></div>
+          <div class="point"><h3>Manual redaction does not scale</h3><p>Editing every prompt by hand is slow, easy to forget and easy to get wrong.</p></div>
+          <div class="point"><h3>Chats become a mess</h3><p>Long histories without folders, tags or export are hard to find, keep and share.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <span class="kicker">Why it exists</span>
+        <h2>Keep the answer. Keep the secrets.</h2>
+        <p class="sub">The model sees placeholders such as <code>&lt;PERSON_1&gt;</code>. The answer comes back and your real values are put back on your screen. The mapping never leaves your computer.</p>
+        <div class="grid">
+          <div class="card"><div class="ico">🛡️</div><h3>Data masking</h3><p>Built-in and custom rules mask e-mails, numbers, hosts and anything you define.</p></div>
+          <div class="card"><div class="ico">🧠</div><h3>Local helper model</h3><p>An optional local model (Ollama) finds names and other values that rules cannot, without leaving your machine.</p></div>
+          <div class="card"><div class="ico">📄</div><h3>Documents, checked first</h3><p>Attach PDF, Word, Excel or text. Private values inside are listed before you send.</p></div>
+          <div class="card"><div class="ico">🗂️</div><h3>Folders and tags</h3><p>Classify chats into projects, folders and coloured tags, then find them again.</p></div>
+          <div class="card"><div class="ico">📤</div><h3>Export</h3><p>Save a chat, a folder or a project as Markdown, with values masked or restored, your choice.</p></div>
+          <div class="card"><div class="ico">🔧</div><h3>SSH and MCP tools</h3><p>Let the model run read-only commands and MCP tools. Output is masked on the way back.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screens" style="padding-top:0">
+      <div class="wrap">
+        <div class="feature">
+          <div class="text">
+            <span class="kicker">Security</span>
+            <h3>See what is private before it is sent.</h3>
+            <p>When a file contains private values, a dialog lists them first. You decide what goes out, or cancel.</p>
+            <ul><li>Values found by rules, by the local model and by what the chat already knows</li><li>Hidden by default, shown on request</li><li>If the local model could not check, you are told</li></ul>
+          </div>
+          <div class="shot"><img src="assets/check.png" alt="The private-data check dialog" loading="lazy" width="1700" height="1075"></div>
+        </div>
+        <div class="feature flip">
+          <div class="text">
+            <span class="kicker">Masking</span>
+            <h3>Rules you can read and change.</h3>
+            <p>Every rule has a name, a kind, a pattern and a switch. Add your own for project codes, customer ids or anything else.</p>
+          </div>
+          <div class="shot"><img src="assets/masking.png" alt="The masking rules in settings" loading="lazy" width="1700" height="1075"></div>
+        </div>
+        <div class="feature">
+          <div class="text">
+            <span class="kicker">Export</span>
+            <h3>Take your work with you.</h3>
+            <p>Export one chat or a whole folder tree to Markdown files. Choose masked for sharing, or raw for yourself.</p>
+          </div>
+          <div class="shot"><img src="assets/export.png" alt="The export dialog" loading="lazy" width="1700" height="1075"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div class="wrap">
+        <span class="kicker">Install</span>
+        <h2>Up and running in a minute.</h2>
+        <p class="sub">Builds come from the latest GitHub release. They are not code-signed yet, so your system may ask you to confirm the first start.</p>
+        <div class="os">
+          <div class="panel">
+            <h3>macOS and Linux</h3>
+            <p>One command downloads the right build for your machine and installs it.</p>
+            <div class="cmd"><code id="curl">curl -fsSL https://yildizib.github.io/my-gpt-desktop/install.sh | sh</code><button type="button" id="copy">Copy</button></div>
+            <p class="note">macOS installs to /Applications (Apple silicon and Intel). Linux (x86_64) installs an AppImage to ~/.local/bin. Prefer .deb or .rpm? They are on the release page.</p>
+          </div>
+          <div class="panel">
+            <h3>Windows</h3>
+            <p>Download the installer and run it.</p>
+            <div class="dl">
+              <a class="btn primary" href="https://github.com/yildizib/my-gpt-desktop/releases/latest">Download from releases</a>
+            </div>
+            <p class="note">Pick the file ending in <code>x64-setup.exe</code> (or the .msi).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sponsor">
+      <div class="wrap">
+        <div class="box">
+          <span class="kicker">Sponsor</span>
+          <h2>eHost</h2>
+          <p>A Turkish hosting provider since 2009. Web and WordPress hosting, VDS and dedicated servers, and domains on NVMe SSD with LiteSpeed, KVM virtualisation and an Istanbul data center. Free SSL, free site migration and 7/24 Turkish support.</p>
+          <div class="tags"><span>Web hosting</span><span>WordPress</span><span>VDS</span><span>Dedicated</span><span>Domains</span></div>
+          <a class="btn primary" href="https://www.ehost.com.tr" rel="sponsored noopener">Visit ehost.com.tr</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>my-gpt-desktop · open source</span>
+      <a href="https://github.com/yildizib/my-gpt-desktop">github.com/yildizib/my-gpt-desktop</a>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById("copy").addEventListener("click", function (e) {
+      var text = document.getElementById("curl").textContent;
+      var btn = e.currentTarget;
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done);
+    });
+  </script>
+</body>
+</html>
