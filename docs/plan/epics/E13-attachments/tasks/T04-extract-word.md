@@ -13,7 +13,7 @@ Read the text of a .docx file.
 ## Acceptance criteria
 - E13-C11: Paragraphs, headings, lists and tables of a .docx are read as text in order; tables become rows of cells.
 - E13-C12: A .docx that is damaged, password-protected or a zip bomb (huge once unpacked) is refused with the reason.
-- E13-C13 [manual]: A real Word document of the owner reads in a way that is useful to the model.
+Moved by the owner's decision (not tried yet): the real Word check is now E07-C11 in E07-T04.
 
 ## Out of scope
 - Old .doc files.

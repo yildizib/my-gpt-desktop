@@ -14,6 +14,7 @@ Check the provider connections that could not be tried with a real account while
 - T01 Real-account checks for Gemini and Claude (#28)
 - T02 Hide Gemini and Claude until they are checked (#32)
 - T03 Real-environment checks for SSH and MCP tools (#105)
+- T04 Real-file checks for attachments (#113)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
