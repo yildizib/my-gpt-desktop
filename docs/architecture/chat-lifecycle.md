@@ -1,6 +1,6 @@
 # Chat lifecycle
 
-The lifecycle is the contract between the core and the plugins. This document is the reference for the engine in epic E03 and for plugin authors in E05. Decisions behind it: [ADR 0002](adr/0002-raw-storage-masking-at-boundary.md) and [ADR 0003](adr/0003-plugin-isolation.md).
+The lifecycle is the contract between the chat engine and the features that hook into it (masking, tool calls, the outbound snapshot). It is built into the app: there is no plugin system (see [ADR 0006](adr/0006-built-in-tools-no-plugin-system.md), which replaced ADR 0003). This document is the reference for the engine in epic E03. Decisions behind it: [ADR 0002](adr/0002-raw-storage-masking-at-boundary.md).
 
 ## Stages of one turn
 
@@ -23,9 +23,9 @@ The lifecycle is the contract between the core and the plugins. This document is
 ## Rules
 - **Deterministic tokens:** within a chat the same value always maps to the same placeholder (`<EMAIL_1>`, `<IP_2>`, `<HOST_1>`).
 - **Vault:** a per-chat mapping with `mask`, `maskAll`, `unmask` and `unmaskDeep`; deleted together with the chat.
-- **Stream unmasker:** provided by the core, not by plugins. It buffers a partial placeholder (`<EMA` + `IL_1>`) until it can be resolved.
+- **Stream unmasker:** provided by the core. It buffers a partial placeholder (`<EMA` + `IL_1>`) until it can be resolved.
 - **Tool calls:** arguments are unmasked only after approval and only for execution; results are masked again before returning to the model.
-- **Fail-closed:** a `critical` plugin that throws or times out blocks the request. Non-critical plugin errors are logged and skipped.
+- **Fail-closed:** a `critical` hook that throws or times out blocks the request. Non-critical hook errors are logged and skipped.
 - **Ordering:** `priority` orders transform hooks; maskers first, loggers last. Observe hooks run in parallel and cannot change data.
 - **Outbound snapshot:** stored on the message, already masked, so showing it leaks nothing new. The UI shows it as "what the model saw".
 

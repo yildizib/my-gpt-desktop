@@ -19,7 +19,7 @@ What a formatter or linter already enforces is not repeated here; name the tool 
 | Database tables, columns, migrations | `snake_case`, plural table names (`chats`, `messages`); a numbered, forward-only migration per change. | ADR 0001, ADR 0002 |
 | API paths and fields | Not applicable: no HTTP API of our own. Tauri command names are `snake_case` in Rust and called with the same name from TypeScript. | ADR 0001 |
 | Test files and test names | Vitest files `*.test.ts` under `tests/`; Rust tests in the module they test. A test that proves an acceptance criterion carries its ID in the name (`E02_C7_...`). Names say what the user or caller sees. | `.devflow/qa/test-structure.md` |
-| Folder structure and layers | Rust core: keychain, SQLite, provider streaming, permission checks. TypeScript: lifecycle engine and plugin SDK have no UI or framework dependency; UI code may call them, never the reverse. | ADR 0001, ADR 0003 |
+| Folder structure and layers | Rust core: keychain, SQLite, provider streaming, permission checks. TypeScript: lifecycle engine has no UI or framework dependency; UI code may call them, never the reverse. | ADR 0001, ADR 0006 |
 | Imports | Absolute imports from `src/`; Biome sorts them. No deep imports into another module's internals. | `biome.json` |
 | Error handling | Handle expected failures explicitly. Rust returns `Result` with context; no `unwrap` outside tests. TypeScript: no empty `catch`. Errors shown to the user say what to do next. | Engineering defaults in the user's AGENTS.md |
 | Logging | Never log tokens, API keys or message text. Log events and ids only. | `docs/architecture/adr/0002-raw-storage-masking-at-boundary.md`, `.devflow/security/security.md` |

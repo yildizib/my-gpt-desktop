@@ -18,6 +18,7 @@ The project started macOS-only (keychain, `open`, a shell helper for ssh). The o
 ## Sub-tasks
 - T01 Cross-platform core: keychain, opening links, the ssh helper and the bundle targets (#70)
 - T02 Release workflow: build and attach installers on a published release (#71)
+- T03 Documents describe the current product (#72)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 

@@ -15,7 +15,7 @@
 | Masked values highlighted in messages and the masking switch with status line | E03 T04 |
 | "What the model saw" panel with mapping table and "hide real values" | E03 T04 |
 | Settings, Connections (OpenAI and Claude, OAuth and API key) | E04 T06 |
-| Settings, Plugins (enable, permissions, critical badge, install from folder) | E05 T04 |
+| Settings, Plugins (enable, permissions, critical badge, install from folder) | Dropped (ADR 0006); the built-in Tools tab replaced it, E06 T04 |
 | Tool card and approval dialog (placeholder command beside the real one) | E06 T02 |
 
 ## Behavior the prototype demonstrates

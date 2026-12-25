@@ -1,73 +1,81 @@
 # my-gpt-desktop
 
-A lightweight desktop chat client for ChatGPT and Claude, built with Tauri v2. Sign in with your own accounts, chat in one place, and extend it with TypeScript plugins.
+A lightweight desktop chat client for ChatGPT, built with Tauri v2. Sign in with your own account, chat in one place, and keep private data on your machine: values such as names, emails, IPs and secrets are masked before a message leaves the computer and put back when the answer arrives.
 
-> Status: idea / planning. Nothing is implemented yet. See [docs/brainstorm/](docs/brainstorm/).
+> Status: in development. Installers for macOS, Linux and Windows are built on every GitHub release (unsigned). Gemini and Claude are built but hidden until they are checked against real accounts.
 
-## What it is
+## What it does
 
-A plain chat app, like the ChatGPT desktop app, that talks to both OpenAI and Anthropic. Chats can stand alone or live inside a project. Anything beyond chat (SSH, MCP, security tooling) comes from plugins, so the core stays small.
+- **Chat.** Projects and standalone chats, pinning and tags, streaming answers, model and project pickers, light and dark themes.
+- **Your account first.** Sign in with ChatGPT (OAuth) or use an API key. Tokens and keys live in the system keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service).
+- **Private data stays local.** A code filter and an editable list of masking rules replace values with placeholders such as `<EMAIL_1>` before the request; answers are unmasked on screen as they stream. "What the model received" shows exactly what was sent. Swear words can be blanked out with `***` and are never restored.
+- **A local helper.** With [Ollama](https://ollama.com) installed, a local model can find more private values (an editable instruction tells it what to look for) and can run chosen tasks so they never leave the machine.
+- **Rich answers.** Highlighted code with a copy button, tables, math (LaTeX), Mermaid diagrams and sandboxed HTML previews. Math, diagrams, HTML and markdown blocks have a Code / Preview switch. Everything is drawn locally; nothing is loaded from the network.
+- **Built-in tools.** SSH commands on hosts you list (agent, key or password login) and tools from MCP servers (stdio and HTTP). Every call needs your approval, and the model only sees masked values and host numbers.
+- **Local-first.** Chats are stored in a local SQLite database.
 
-## What it solves
+## Install
 
-- **One client for two providers.** No switching between apps.
-- **Your accounts first.** OAuth sign-in is the primary way to connect; API keys are the fallback.
-- **Sensitive data stays local.** A security plugin can mask values (emails, IPs, hostnames) before a message leaves your machine and put the real values back when the answer arrives.
-- **Stays lightweight.** Chat is the core. Everything else is opt-in.
+Download the installer for your system from the [latest release](https://github.com/yildizib/my-gpt-desktop/releases/latest). The builds are not signed yet, so macOS and Windows will warn before the first start.
 
-## Main ideas
+## Develop
 
-- **Projects and chats.** Chats can be standalone or grouped in a project; pin and tag to organize.
-- **Chat lifecycle.** Every turn runs through defined stages (input, request, stream, tool call, render, save). Plugins hook into these stages, which is what makes masking and unmasking possible, including in streamed answers.
-- **Plugins in TypeScript.** Isolated, permission-based. First planned plugins: PII masker, SSH, MCP, audit log.
-- **Local-first.** Chats are stored in a local SQLite database; tokens live in the OS keychain.
+Needs Node 22, pnpm 11, Rust (stable) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
-## Planned settings
+```sh
+pnpm install
+pnpm tauri dev          # run the app
+pnpm test:quick         # fast frontend tests
+pnpm test:screen        # Playwright screen tests (mocked backend)
+(cd src-tauri && cargo nextest run)
+```
 
-OpenAI OAuth, OpenAI API key, Claude OAuth, Claude API key.
+## Releases
+
+Publishing a release on GitHub runs `.github/workflows/release.yml`, which builds macOS (Apple silicon and Intel), Linux and Windows installers and attaches them to that release. It can also be started by hand for an existing tag.
 
 ## Tech
 
-Tauri v2 (Rust core), React + Vite + TypeScript, SQLite. macOS desktop only.
+Tauri v2 (Rust core), React + Vite + TypeScript, SQLite, KaTeX and Mermaid for answers.
 
 ## Project workflow
 
-This project follows the devflow kit. Start with [AGENTS.md](AGENTS.md).
+This project follows the devflow kit. Start with [AGENTS.md](AGENTS.md). Decisions are recorded in [docs/architecture/adr/](docs/architecture/adr/).
 
 ---
 
 ## Türkçe
 
-Tauri v2 ile yazılan, ChatGPT ve Claude için hafif bir masaüstü sohbet istemcisi. Kendi hesaplarınla giriş yapar, tüm konuşmalarını tek yerde yürütür ve TypeScript eklentileriyle genişletirsin.
+Tauri v2 ile yazılan, ChatGPT için hafif bir masaüstü sohbet istemcisi. Kendi hesabınla giriş yaparsın, özel veriler makinende kalır: isim, e-posta, IP ve sırlar mesaj çıkmadan önce maskelenir, cevap gelince geri konur.
 
-> Durum: fikir / planlama aşamasında. Henüz bir şey geliştirilmedi. Bkz. [docs/brainstorm/](docs/brainstorm/).
+> Durum: geliştirme aşamasında. Her GitHub sürümünde macOS, Linux ve Windows için (imzasız) kurulum dosyaları üretilir. Gemini ve Claude hazır ama gerçek hesaplarla denenene kadar gizli.
 
-### Nedir
+### Neler yapar
 
-ChatGPT masaüstü uygulaması gibi sade bir sohbet uygulaması. Hem OpenAI hem Anthropic ile konuşur. Sohbetler bağımsız olabilir ya da bir projenin içinde yer alabilir. Sohbetin ötesindeki her şey (SSH, MCP, güvenlik araçları) eklentilerle gelir, böylece çekirdek küçük kalır.
+- **Sohbet.** Projeler ve bağımsız sohbetler, sabitleme ve etiket, akan cevaplar, model ve proje seçici, açık ve koyu tema.
+- **Önce kendi hesabın.** ChatGPT ile giriş (OAuth) ya da API anahtarı. Token ve anahtarlar sistemin anahtar deposunda durur (macOS Anahtar Zinciri, Windows Kimlik Bilgisi Yöneticisi, Linux Secret Service).
+- **Özel veri yerelde kalır.** Bir kod filtresi ve düzenlenebilir maskeleme kuralları, istekten önce değerleri `<EMAIL_1>` gibi yer tutuculara çevirir. Cevap akarken ekranda geri çevrilir. "Modelin aldığı" görünümü tam olarak neyin gönderildiğini gösterir. Küfürler `***` ile silinebilir ve asla geri gelmez.
+- **Yerel yardımcı.** [Ollama](https://ollama.com) kuruluysa yerel bir model daha fazla özel değer bulabilir (ne arayacağını düzenlenebilir bir yönerge söyler) ve seçilen işleri makineden çıkmadan yapabilir.
+- **Zengin cevaplar.** Renkli kod ve kopyala düğmesi, tablolar, matematik (LaTeX), Mermaid diyagramları ve korumalı HTML önizlemesi. Matematik, diyagram, HTML ve markdown bloklarında Kod / Önizleme anahtarı vardır. Her şey yerelde çizilir, ağdan bir şey yüklenmez.
+- **Yerleşik araçlar.** Listendeki sunucularda SSH komutları (agent, anahtar ya da parola ile giriş) ve MCP sunucularının araçları (stdio ve HTTP). Her çağrı onayına bağlıdır; model yalnızca maskeli değerleri ve sunucu numaralarını görür.
+- **Önce yerel.** Sohbetler yerel SQLite veritabanında tutulur.
 
-### Neyi çözer
+### Kurulum
 
-- **İki sağlayıcı, tek istemci.** Uygulamalar arasında geçiş yapmak gerekmez.
-- **Önce kendi hesapların.** Bağlanmanın birincil yolu OAuth girişi, API anahtarı yedek yoldur.
-- **Hassas veri yerelde kalır.** Bir güvenlik eklentisi, mesaj makineden çıkmadan önce değerleri (e-posta, IP, sunucu adı) maskeleyebilir. Cevap gelince gerçek değerleri geri koyar.
-- **Hafif kalır.** Çekirdek sadece sohbettir. Gerisi isteğe bağlıdır.
+Sisteminin kurulum dosyasını [son sürümden](https://github.com/yildizib/my-gpt-desktop/releases/latest) indir. Sürümler henüz imzalı değil, bu yüzden macOS ve Windows ilk açılışta uyarı verir.
 
-### Ana fikirler
+### Geliştirme
 
-- **Projeler ve sohbetler.** Sohbetler bağımsız olabilir ya da projede gruplanır. Sabitleme ve etiketle düzenlenir.
-- **Sohbet yaşam döngüsü.** Her tur belirli aşamalardan geçer (girdi, istek, akış, araç çağrısı, gösterim, kayıt). Eklentiler bu aşamalara bağlanır. Maskeleme ve geri çevirme, akışla gelen cevaplarda bile böyle mümkün olur.
-- **TypeScript eklentileri.** İzole ve izin tabanlı. Planlanan ilk eklentiler: PII maskeleyici, SSH, MCP, denetim kaydı.
-- **Önce yerel.** Sohbetler yerel SQLite veritabanında tutulur, token'lar işletim sisteminin anahtar zincirinde durur.
+Node 22, pnpm 11, Rust (stable) ve sistemin için [Tauri gereksinimleri](https://tauri.app/start/prerequisites/) gerekir. Komutlar yukarıdaki "Develop" bölümünde.
 
-### Planlanan ayarlar
+### Sürümler
 
-OpenAI OAuth, OpenAI API anahtarı, Claude OAuth, Claude API anahtarı.
+GitHub'da bir sürüm yayınlanınca `.github/workflows/release.yml` çalışır; macOS (Apple silikon ve Intel), Linux ve Windows kurulum dosyalarını üretip o sürüme ekler. Var olan bir etiket için elle de başlatılabilir.
 
 ### Teknoloji
 
-Tauri v2 (Rust çekirdek), React + Vite + TypeScript, SQLite. Yalnızca macOS masaüstü.
+Tauri v2 (Rust çekirdek), React + Vite + TypeScript, SQLite; cevaplar için KaTeX ve Mermaid.
 
 ### Çalışma yöntemi
 
-Proje devflow kitini izler. [AGENTS.md](AGENTS.md) dosyasından başla.
+Proje devflow kitini izler. [AGENTS.md](AGENTS.md) dosyasından başla. Kararlar [docs/architecture/adr/](docs/architecture/adr/) altındadır.

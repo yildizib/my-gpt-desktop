@@ -14,7 +14,7 @@ async function open(page: Page, text: string, extra: Parameters<typeof installTa
 
 const answer = (page: Page) => page.locator(".msg.assistant .txt");
 
-test("E10_C1_C6 code is highlighted with its language and an unknown language is plain code", async ({
+test("E10_C1_E10_C6 code is highlighted with its language and an unknown language is plain code", async ({
   page,
 }) => {
   await open(page, `${fence("js", "const answer = 42;")}\n\n${fence("nosuchlang", "plain words")}`);
@@ -70,7 +70,7 @@ test("E10_C4 a long code line scrolls inside its block and does not widen the me
   expect((code?.width ?? 9999) <= (message?.width ?? 0) + 1).toBe(true);
 });
 
-test("E10_C5_C28 a block still being streamed shows code only and is drawn when complete", async ({
+test("E10_C5_E10_C17_E10_C28 a block still being streamed shows code only and is drawn when complete", async ({
   page,
 }) => {
   await open(page, "", {
@@ -86,7 +86,7 @@ test("E10_C5_C28 a block still being streamed shows code only and is drawn when 
   await expect(answer(page).getByTestId("block").first()).toHaveAttribute("data-mode", "preview");
 });
 
-test("E10_C8_C9_C30 inline and block formulas render and a block formula has the Code and Preview switch", async ({
+test("E10_C8_E10_C9_E10_C30 inline and block formulas render and a block formula has the Code and Preview switch", async ({
   page,
 }) => {
   await open(page, "Inline $x^2$ and a block:\n\n$$\n\\frac{a}{b} = c\n$$");
@@ -145,7 +145,7 @@ test("E10_C13 nothing is fetched from the network", async ({ page }) => {
   expect(outside).toEqual([]);
 });
 
-test("E10_C15_C18 a mermaid block has the switch, draws a diagram first and follows the theme", async ({
+test("E10_C15_E10_C18 a mermaid block has the switch, draws a diagram first and follows the theme", async ({
   page,
 }) => {
   await open(page, fence("mermaid", "graph TD\n  A[Start] --> B[End]"));
@@ -173,7 +173,7 @@ test("E10_C16 an invalid diagram is shown as code with the reason", async ({ pag
   await expect(answer(page)).toContainText("still here");
 });
 
-test("E10_C22_C23_C24 an html block previews in a sandboxed frame that loads nothing", async ({
+test("E10_C22_E10_C23_E10_C24 an html block previews in a sandboxed frame that loads nothing", async ({
   page,
 }) => {
   const html =
@@ -257,4 +257,23 @@ test("E10_C19 diagram text cannot run a script", async ({ page }) => {
   expect(
     await page.evaluate(() => (window as never as { __pwned?: number }).__pwned),
   ).toBeUndefined();
+});
+
+test("E10_C12 a formula still being streamed shows no error and no half-drawn formula", async ({
+  page,
+}) => {
+  await open(page, "", {
+    messages: [message(1, "c1", "user", "math")],
+    streamChunks: ["It is $$\\frac{a", "}{b} = c", "$$ and that is all."],
+    streamDelayMs: 250,
+  });
+  await page.getByPlaceholder(/Message/).fill("show it");
+  await page.keyboard.press("Enter");
+
+  await expect(answer(page)).toContainText("It is");
+  await expect(answer(page).getByTestId("math-error")).toHaveCount(0);
+  await expect(answer(page).locator(".katex-error")).toHaveCount(0);
+  await expect(answer(page).locator(".katex").first()).toBeVisible({ timeout: 5000 });
+  await expect(answer(page)).toContainText("and that is all.");
+  await expect(answer(page).getByTestId("math-error")).toHaveCount(0);
 });

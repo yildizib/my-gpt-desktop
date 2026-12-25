@@ -17,7 +17,7 @@ Tauri v2 with a thin Rust core and a React + Vite + TypeScript frontend. State: 
 
 Package manager: pnpm (amendment, 2026-12-24).
 
-Platform: macOS only (amendment, 2026-12-24). The bundle targets are `app` and `dmg`; there is no platform abstraction layer, and macOS APIs (Keychain, WKWebView) may be used directly.
+Platform: macOS only (amendment, 2026-12-24). **Changed on 2026-12-25 (E11, owner's decision): macOS, Linux and Windows.** The secret store, the link opener and the ssh helper are chosen per system, and the bundle targets are `all`. The sentence below is the original decision. The bundle targets are `app` and `dmg`; there is no platform abstraction layer, and macOS APIs (Keychain, WKWebView) may be used directly.
 
 Markdown: react-markdown with remark-gfm, long lists with virtua (amendment, 2026-12-25). Unfinished code fences render safely while streaming, which was the deciding requirement. Syntax highlighting with shiki is left for later.
 
