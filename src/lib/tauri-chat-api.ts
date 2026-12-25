@@ -62,6 +62,7 @@ export const tauriChatApi: ChatApi = {
   searchChatIds: (query) => invoke<string[]>("search_chat_ids", { query }),
   listMessages: (chatId) => invoke<Message[]>("list_messages", { chatId }),
   addMessage: (chatId, role, text) => invoke<Message>("add_message", { chatId, role, text }),
+  deleteProject: (id) => invoke<void>("delete_project", { id }),
   createProject: (name, instructions, defaultModel) =>
     invoke<Project>("create_project", { name, instructions, defaultModel }),
   updateProject: ({ id, name, instructions, defaultModel }) =>

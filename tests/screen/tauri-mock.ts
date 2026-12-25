@@ -88,6 +88,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
     let folders = [...(initial.folders ?? [])];
+    let projects = (initial.projectNames ?? []).map((name, index) => ({
+      id: `p${index}`,
+      name,
+      instructions: "",
+      defaultModel: "",
+    }));
     let nextFolder = 1;
     let tags = [...(initial.tags ?? [])];
     let chatTags = [...(initial.chatTags ?? [])];
@@ -98,6 +104,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
     const toolRuns: unknown[] = [];
+    let webSettings = { enabled: false, searxng: "" };
     const attachments: {
       id: string;
       chatId: string;
@@ -221,12 +228,20 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           }
           case "list_projects":
-            return (initial.projectNames ?? []).map((name, index) => ({
-              id: `p${index}`,
-              name,
-              instructions: "",
-              defaultModel: "",
-            }));
+            return projects;
+          case "delete_chat":
+            chats = chats.filter((item) => item.id !== args.id);
+            chatTags = chatTags.filter((item) => item.chatId !== args.id);
+            return null;
+          case "delete_project": {
+            // the same rule as the database (ADR 0007)
+            const used =
+              folders.some((item) => item.projectId === args.id) ||
+              chats.some((item) => item.projectId === args.id);
+            if (used) throw "The project still has folders or chats in it. Move them first.";
+            projects = projects.filter((item) => item.id !== args.id);
+            return null;
+          }
           case "list_chats":
             return chats;
           case "search_chat_ids": {
@@ -518,6 +533,18 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "export_write":
             exportsWritten.push(args);
             return null;
+          case "get_web_settings":
+            return webSettings;
+          case "save_web_settings": {
+            // the same check as the Rust core
+            const next = args.settings as { enabled: boolean; searxng: string };
+            const address = next.searxng.trim();
+            if (address !== "" && !/^https?:\/\//.test(address)) {
+              throw "The SearXNG address must start with http:// or https://.";
+            }
+            webSettings = { enabled: next.enabled, searxng: address.replace(/\/+$/, "") };
+            return null;
+          }
           case "run_tool":
             toolRuns.push(args);
             return "ran";

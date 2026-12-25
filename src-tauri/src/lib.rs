@@ -13,6 +13,8 @@ mod reply;
 mod secrets;
 mod ssh;
 mod tools;
+mod web;
+mod web_html;
 
 use std::sync::{Arc, Mutex};
 
@@ -40,8 +42,11 @@ pub fn run() {
             )))?;
             let servers = Arc::new(mcp::McpManager::open(directory.join("mcp-servers.json")));
             registry.add_set(servers.clone());
+            let web = Arc::new(web::WebAccess::open(directory.join("web-settings.json")));
+            registry.add_set(web.clone());
             app.manage(commands::Tools(Arc::new(registry)));
             app.manage(commands::McpServers(servers));
+            app.manage(commands::Web(web));
             app.manage(commands::SshHosts(hosts));
             app.manage(commands::SignInCancel::default());
             Ok(())
@@ -83,6 +88,9 @@ pub fn run() {
             commands::add_message,
             commands::create_project,
             commands::update_project,
+            commands::delete_project,
+            commands::get_web_settings,
+            commands::save_web_settings,
             commands::list_auth_methods,
             commands::list_models,
             commands::google_status,

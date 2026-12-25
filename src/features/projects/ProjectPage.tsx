@@ -1,13 +1,16 @@
 import { useState } from "react";
 import type { Project } from "../../lib/chat-types";
 import { useAppStore } from "../../store/use-app-store";
-import { chatsInProject } from "../sidebar/tree";
+import { chatsInProject, projectDeleteBlock } from "../sidebar/tree";
 
 function ProjectForm({ project }: { project: Project }) {
   const models = useAppStore((state) => state.models);
   const chats = useAppStore((state) => state.chats);
   const saveProject = useAppStore((state) => state.saveProject);
   const openChat = useAppStore((state) => state.openChat);
+  const folders = useAppStore((state) => state.folders);
+  const deleteProject = useAppStore((state) => state.deleteProject);
+  const deleteBlock = projectDeleteBlock(folders, chats, project.id);
   const [name, setName] = useState(project.name);
   const [instructions, setInstructions] = useState(project.instructions);
   const [defaultModel, setDefaultModel] = useState(project.defaultModel);
@@ -83,6 +86,16 @@ function ProjectForm({ project }: { project: Project }) {
         ))
       )}
       <div className="field end">
+        {deleteBlock && <span className="sub">{deleteBlock}</span>}
+        <button
+          type="button"
+          className="btn"
+          disabled={deleteBlock !== null}
+          title={deleteBlock ?? undefined}
+          onClick={() => void deleteProject(project.id)}
+        >
+          Delete project
+        </button>
         {saved && <span className="saved">Saved</span>}
         <button type="button" className="btn primary" onClick={() => void save()}>
           Save

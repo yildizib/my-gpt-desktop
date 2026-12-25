@@ -48,6 +48,17 @@ export class ToolLoopLimitError extends Error {
 const DENIED = "The user denied this tool call. It was not run.";
 
 /**
+ * Tools whose arguments leave this computer for a third party (a web site, a search engine). They get
+ * the arguments as the model wrote them: placeholders are never replaced by real values.
+ */
+export const MASKED_ARGUMENT_TOOLS: ReadonlySet<string> = new Set(["web_fetch", "web_search"]);
+
+/** The arguments a tool runs with: real values, except for tools that send them outside. */
+export function argumentsToRun(call: ToolCall, vault: Pick<MaskVault, "unmaskDeep">): unknown {
+  return MASKED_ARGUMENT_TOOLS.has(call.name) ? call.arguments : vault.unmaskDeep(call.arguments);
+}
+
+/**
  * Runs the conversation until the model answers without a tool call. Arguments are unmasked only
  * after the user approved and only to run the tool; the result is masked again before the model
  * sees it (chat lifecycle, stages 8 and 9). Returns the final answer and the whole conversation.
@@ -82,7 +93,7 @@ async function runApproved(
 ): Promise<string> {
   let output: string;
   try {
-    const result = await options.runTool(call.name, options.vault.unmaskDeep(call.arguments));
+    const result = await options.runTool(call.name, argumentsToRun(call, options.vault));
     output = typeof result === "string" ? result : JSON.stringify(result);
   } catch (error) {
     output = `The tool failed: ${error instanceof Error ? error.message : String(error)}`;

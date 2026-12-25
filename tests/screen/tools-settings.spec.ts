@@ -280,3 +280,28 @@ test("E06_C30 the hosts and servers are still there after a restart", async ({ p
   await expect(page.getByTestId("ssh-host").filter({ hasText: "db1" })).toBeVisible();
   await expect(page.getByTestId("mcp-server").filter({ hasText: "files" })).toBeVisible();
 });
+
+test("E18_C7 web access is off by default and the Tools tab turns it on and sets SearXNG", async ({
+  page,
+}) => {
+  await open(page);
+  const card = page.getByTestId("web-access");
+  const toggle = card.getByRole("switch", { name: "Use web access" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+
+  await card.getByLabel("SearXNG address").fill("search.example");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("alert")).toContainText("must start with http");
+
+  await card.getByLabel("SearXNG address").fill("http://localhost:8888/");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByRole("status")).toHaveText("Saved.");
+
+  await page.getByRole("tab", { name: "Masking" }).click();
+  await page.getByRole("tab", { name: "Tools" }).click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByLabel("SearXNG address")).toHaveValue("http://localhost:8888");
+});

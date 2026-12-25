@@ -15,7 +15,7 @@ Project site: https://ibrahimyildiz.dev/my-gpt-desktop/
 - **Documents.** Attach PDF, Word, Excel, text and image files. Before a send, the text of each file is checked on this computer (rules and the local model) and a dialog lists what was found: cancel, send as it is, or mask and send. Images are read by a local vision model when there is one. Scanned PDFs are reported as not checked (no OCR yet).
 - **Export.** Save a chat as Markdown or JSON, or a folder or project as a ZIP with its structure and a manifest. Exports are masked by default; a raw export is a deliberate choice with a warning.
 - **Rich answers.** Highlighted code with a copy button, tables, math (LaTeX), Mermaid diagrams and sandboxed HTML previews. Math, diagrams, HTML and markdown blocks have a Code / Preview switch. Everything is drawn locally; nothing is loaded from the network.
-- **Built-in tools.** SSH commands on hosts you list (agent, key or password login) and tools from MCP servers (stdio and HTTP). Every call needs your approval, and the model only sees masked values and host numbers.
+- **Built-in tools.** SSH commands on hosts you list (agent, key or password login), tools from MCP servers (stdio and HTTP), and web access (read a public page, search with DuckDuckGo or your own SearXNG; off until you turn it on). Every call needs your approval, and the model only sees masked values and host numbers. Web tools send the model's words with placeholders, never your real values.
 - **Local-first.** Chats are stored in a local SQLite database.
 
 ## Install
@@ -75,7 +75,7 @@ Proje sitesi: https://ibrahimyildiz.dev/my-gpt-desktop/
 - **Belgeler.** PDF, Word, Excel, metin ve resim dosyaları eklenir. Gönderimden önce her dosyanın metni bu bilgisayarda (kurallar ve yerel model) taranır ve bir pencere bulunanları listeler: iptal, olduğu gibi gönder ya da maskele ve gönder. Yerel görüntü modeli varsa resimler onunla okunur. Taranmış PDF'ler "kontrol edilemedi" olarak bildirilir (henüz OCR yok).
 - **Dışa aktarma.** Bir sohbet Markdown ya da JSON, bir klasör ya da proje yapısı ve manifestiyle ZIP olarak kaydedilir. Dışa aktarma varsayılan olarak maskelidir; ham dışa aktarma uyarılı, bilinçli bir seçimdir.
 - **Zengin cevaplar.** Renkli kod ve kopyala düğmesi, tablolar, matematik (LaTeX), Mermaid diyagramları ve korumalı HTML önizlemesi. Matematik, diyagram, HTML ve markdown bloklarında Kod / Önizleme anahtarı vardır. Her şey yerelde çizilir, ağdan bir şey yüklenmez.
-- **Yerleşik araçlar.** Listendeki sunucularda SSH komutları (agent, anahtar ya da parola ile giriş) ve MCP sunucularının araçları (stdio ve HTTP). Her çağrı onayına bağlıdır; model yalnızca maskeli değerleri ve sunucu numaralarını görür.
+- **Yerleşik araçlar.** Listendeki sunucularda SSH komutları (agent, anahtar ya da parola ile giriş), MCP sunucularının araçları (stdio ve HTTP) ve web erişimi (herkese açık bir sayfayı okuma, DuckDuckGo ya da kendi SearXNG adresinle arama; sen açana kadar kapalı). Her çağrı onayına bağlıdır; model yalnızca maskeli değerleri ve sunucu numaralarını görür. Web araçları modelin yazdığını yer tutucularla gönderir, gerçek değerlerini asla göndermez.
 - **Önce yerel.** Sohbetler yerel SQLite veritabanında tutulur.
 
 ### Kurulum

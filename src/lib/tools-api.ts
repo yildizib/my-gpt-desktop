@@ -32,6 +32,12 @@ export interface HostTest {
 }
 
 /** The tool setup that lives in the Rust core. */
+export interface WebSettings {
+  enabled: boolean;
+  /** A SearXNG address; empty means DuckDuckGo. */
+  searxng: string;
+}
+
 export interface ToolsApi {
   listSshHosts(): Promise<SshHost[]>;
   /** Returns the list as saved, with the numbers of new hosts filled in. */
@@ -51,6 +57,8 @@ export interface ToolsApi {
   mcpErrors(): Promise<Record<string, string>>;
   /** The names of the tools the server offers; no tool is called. */
   testMcpServer(server: McpServer): Promise<string[]>;
+  getWebSettings(): Promise<WebSettings>;
+  saveWebSettings(settings: WebSettings): Promise<void>;
 }
 
 export const tauriToolsApi: ToolsApi = {
@@ -68,4 +76,6 @@ export const tauriToolsApi: ToolsApi = {
   saveMcpServers: (list) => invoke("save_mcp_servers", { list }),
   mcpErrors: () => invoke("mcp_errors"),
   testMcpServer: (server) => invoke("test_mcp_server", { server }),
+  getWebSettings: () => invoke("get_web_settings"),
+  saveWebSettings: (settings) => invoke("save_web_settings", { settings }),
 };

@@ -458,24 +458,25 @@ mod tests {
     }
 
     #[test]
-    fn E12_C1_deleting_a_project_keeps_its_folders_and_chats() {
+    fn E18_C1_a_project_with_a_folder_is_not_deleted_and_keeps_it() {
         let store = Store::open_in_memory().unwrap();
         let project = store.create_project("Work", "", "").unwrap();
         let folder = store
             .create_folder("Docs", None, Some(&project.id))
             .unwrap();
-        let chat = store.create_chat("Chat", None, "").unwrap();
-        store.set_chat_folder(&chat.id, Some(&folder.id)).unwrap();
 
-        store.delete_project(&project.id).unwrap();
+        let error = store.delete_project(&project.id).unwrap_err();
 
+        assert!(error.to_string().contains("Move them first"), "{error}");
         assert_eq!(
-            store.get_folder(&folder.id).unwrap().unwrap().project_id,
-            None
+            store
+                .get_folder(&folder.id)
+                .unwrap()
+                .unwrap()
+                .project_id
+                .as_deref(),
+            Some(project.id.as_str())
         );
-        let saved = store.get_chat(&chat.id).unwrap().unwrap();
-        assert_eq!(saved.project_id, None);
-        assert_eq!(saved.folder_id.as_deref(), Some(folder.id.as_str()));
     }
 
     #[test]

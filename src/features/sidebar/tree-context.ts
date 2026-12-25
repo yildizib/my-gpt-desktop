@@ -30,6 +30,8 @@ export interface TreeContext {
   commitCreate(name: string): void;
   commitRename(id: string, name: string): void;
   deleteFolder(id: string): void;
+  deleteProject(id: string): void;
+  deleteChat(id: string): void;
   exportItem(target: { kind: "chat" | "folder" | "project"; id: string }): void;
   moveItem(item: Dragged, destination: Destination): void;
 }

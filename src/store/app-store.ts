@@ -38,6 +38,7 @@ import {
 } from "../lifecycle/sensitive-scan";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 import {
+  argumentsToRun,
   type LoopMessage,
   type ModelTurn,
   runToolLoop,
@@ -157,6 +158,7 @@ export interface AppState {
   setSettingsTab(tab: SettingsTab): void;
   openProject(id: string): void;
   createProject(): Promise<void>;
+  deleteProject(id: string): Promise<void>;
   saveProject(project: Project): Promise<void>;
   setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
@@ -593,6 +595,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             view: "project",
             activeProjectId: project.id,
           });
+        }),
+
+      deleteProject: (id) =>
+        run(async () => {
+          await api.deleteProject(id);
+          const closing = get().view === "project" && get().activeProjectId === id;
+          const place = get().selectedPlace;
+          set({
+            projects: get().projects.filter((project) => project.id !== id),
+            expandedProjectIds: get().expandedProjectIds.filter((open) => open !== id),
+            selectedPlace: place?.kind === "project" && place.id === id ? null : place,
+            ...(closing ? { view: "chat" as const, activeProjectId: null } : {}),
+          });
+          saveOpenState();
         }),
 
       saveProject: (project) =>
@@ -1238,7 +1254,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                     askApproval({
                       name: call.name,
                       maskedArguments: call.arguments,
-                      realArguments: vault.unmaskDeep(call.arguments),
+                      realArguments: argumentsToRun(call, vault),
                     }),
                   vault,
                   maxIterations: lifecycle?.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS,

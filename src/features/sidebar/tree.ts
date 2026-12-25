@@ -135,6 +135,14 @@ export function folderDeleteBlock(folders: Folder[], chats: Chat[], id: string):
   return null;
 }
 
+/** Why a project cannot be deleted, or null when it can (it is empty, ADR 0007). */
+export function projectDeleteBlock(folders: Folder[], chats: Chat[], id: string): string | null {
+  const used =
+    folders.some((folder) => folder.projectId === id) ||
+    chats.some((chat) => chat.projectId === id);
+  return used ? "The project still has folders or chats in it. Move them first." : null;
+}
+
 /** Why a folder cannot be moved into `parentId`, or null when it can. */
 export function folderMoveBlock(folders: Folder[], id: string, parentId: string): string | null {
   if (isInsideFolder(folders, parentId, id)) {

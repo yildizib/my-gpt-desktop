@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { MASKED_ARGUMENT_TOOLS } from "../../lifecycle/tool-loop";
 import { useAppStore } from "../../store/use-app-store";
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
@@ -8,6 +9,7 @@ export function ToolApprovalDialog() {
   const approval = useAppStore((state) => state.pendingApproval);
   const answer = useAppStore((state) => state.answerApproval);
   if (!approval) return null;
+  const goesOutside = MASKED_ARGUMENT_TOOLS.has(approval.name);
 
   return createPortal(
     <div className="overlay show" role="dialog" aria-modal="true" aria-label="Run this tool?">
@@ -22,7 +24,11 @@ export function ToolApprovalDialog() {
               </div>
             </div>
             <div>
-              <h4>What will run on this computer</h4>
+              <h4>
+                {goesOutside
+                  ? "What will be sent to the web (placeholders stay)"
+                  : "What will run on this computer"}
+              </h4>
               <div className="codebox" data-testid="tool-real-arguments">
                 {pretty(approval.realArguments)}
               </div>

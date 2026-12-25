@@ -42,6 +42,8 @@ pub struct Message {
 pub const DEFAULT_TITLE: &str = "New chat";
 /// The longest title the AI may give a chat.
 const MAX_AUTO_TITLE_CHARS: usize = 60;
+/// Shown when a project that still has folders or chats is deleted.
+const PROJECT_NOT_EMPTY: &str = "The project still has folders or chats in it. Move them first.";
 
 pub struct Store {
     pub(super) connection: Connection,
@@ -159,8 +161,19 @@ impl Store {
             .optional()
     }
 
-    /// Deleting a project keeps its chats; they become standalone chats.
+    /// Deletes an empty project; one that still has folders or chats is refused (ADR 0007).
     pub fn delete_project(&self, id: &str) -> rusqlite::Result<()> {
+        let has_content: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM folders WHERE project_id = ?1)
+                 OR EXISTS(SELECT 1 FROM chats WHERE project_id = ?1)",
+            [id],
+            |row| row.get(0),
+        )?;
+        if has_content {
+            return Err(rusqlite::Error::InvalidParameterName(
+                PROJECT_NOT_EMPTY.to_owned(),
+            ));
+        }
         self.connection
             .execute("DELETE FROM projects WHERE id = ?1", [id])?;
         Ok(())
@@ -447,18 +460,29 @@ mod tests {
     }
 
     #[test]
-    fn E02_C3_deleting_a_project_keeps_its_chats_as_standalone_chats() {
+    fn E18_C1_a_project_with_chats_is_not_deleted_and_keeps_them() {
         let store = Store::open_in_memory().unwrap();
         let project = store.create_project("Writing", "", "").unwrap();
         let chat = store.create_chat("Outline", Some(&project.id), "").unwrap();
 
-        store.delete_project(&project.id).unwrap();
+        let error = store.delete_project(&project.id).unwrap_err();
 
+        assert!(error.to_string().contains("Move them first"), "{error}");
+        assert!(store.get_project(&project.id).unwrap().is_some());
         let kept = store
             .get_chat(&chat.id)
             .unwrap()
             .expect("chat still exists");
-        assert_eq!(kept.project_id, None);
+        assert_eq!(kept.project_id.as_deref(), Some(project.id.as_str()));
+    }
+
+    #[test]
+    fn E18_C1_an_empty_project_is_deleted() {
+        let store = Store::open_in_memory().unwrap();
+        let project = store.create_project("Empty", "", "").unwrap();
+
+        store.delete_project(&project.id).unwrap();
+
         assert_eq!(store.get_project(&project.id).unwrap(), None);
     }
 

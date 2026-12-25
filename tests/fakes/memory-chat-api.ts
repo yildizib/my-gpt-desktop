@@ -175,6 +175,13 @@ export function createMemoryChatApi(
       projects = [...projects, created];
       return created;
     },
+    async deleteProject(id) {
+      const used =
+        folders.some((folder) => folder.projectId === id) ||
+        chats.some((chat) => chat.projectId === id);
+      if (used) throw new Error("The project still has folders or chats in it. Move them first.");
+      projects = projects.filter((item) => item.id !== id);
+    },
     async updateProject(updated) {
       projects = projects.map((item) => (item.id === updated.id ? updated : item));
     },
