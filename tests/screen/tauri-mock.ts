@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 export interface MockChat {
   id: string;
   projectId: string | null;
+  folderId: string | null;
   title: string;
   model: string;
   pinned: boolean;
@@ -34,6 +35,7 @@ export interface MockOptions {
 export const chat = (id: string, title: string): MockChat => ({
   id,
   projectId: null,
+  folderId: null,
   title,
   model: "gpt-5",
   pinned: false,
@@ -120,10 +122,13 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             }));
           case "list_chats":
             return chats;
+          case "list_folders":
+            return [];
           case "create_chat": {
             const created = {
               id: `new-${nextId++}`,
               projectId: null,
+              folderId: null,
               title: String(args.title),
               model: String(args.model),
               pinned: false,
@@ -146,7 +151,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "move_chat":
             chats = chats.map((item) =>
               item.id === args.id
-                ? { ...item, projectId: (args.projectId as string | null) ?? null }
+                ? { ...item, projectId: (args.projectId as string | null) ?? null, folderId: null }
                 : item,
             );
             return null;

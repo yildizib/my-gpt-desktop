@@ -2,10 +2,10 @@
 id: T01
 epic: E12
 title: Folder data model and migration
-status: created
+status: completed
 issue: 76
-branch:
-pr:
+branch: feature/76/folder-data-model
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Store folders and move chats between them without losing any existing data.

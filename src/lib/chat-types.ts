@@ -11,6 +11,8 @@ export interface Project {
 export interface Chat {
   id: string;
   projectId: string | null;
+  /** The folder the chat is sorted into (it then has the folder's project), if any. */
+  folderId: string | null;
   title: string;
   model: string;
   pinned: boolean;

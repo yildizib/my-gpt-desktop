@@ -21,12 +21,19 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
       return chats;
     },
     async createChat(title, projectId, model) {
-      const chat: Chat = { id: `new-${nextId++}`, projectId, title, model, pinned: false };
+      const chat: Chat = {
+        id: `new-${nextId++}`,
+        projectId,
+        folderId: null,
+        title,
+        model,
+        pinned: false,
+      };
       chats = [chat, ...chats];
       return chat;
     },
     async moveChat(id, projectId) {
-      chats = chats.map((chat) => (chat.id === id ? { ...chat, projectId } : chat));
+      chats = chats.map((chat) => (chat.id === id ? { ...chat, projectId, folderId: null } : chat));
     },
     async outboundSnapshot() {
       return null;
@@ -135,7 +142,15 @@ export function project(id: string, name: string): Project {
 }
 
 export function chat(id: string, title: string, overrides: Partial<Chat> = {}): Chat {
-  return { id, projectId: null, title, model: "gpt-5", pinned: false, ...overrides };
+  return {
+    id,
+    projectId: null,
+    folderId: null,
+    title,
+    model: "gpt-5",
+    pinned: false,
+    ...overrides,
+  };
 }
 
 /** Emits the given deltas, then optionally stays open until the signal is aborted (like a live stream). */

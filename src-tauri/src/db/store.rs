@@ -21,6 +21,7 @@ pub struct Project {
 pub struct Chat {
     pub id: String,
     pub project_id: Option<String>,
+    pub folder_id: Option<String>,
     pub title: String,
     pub model: String,
     pub pinned: bool,
@@ -36,17 +37,17 @@ pub struct Message {
 }
 
 pub struct Store {
-    connection: Connection,
+    pub(super) connection: Connection,
 }
 
-fn now_seconds() -> i64 {
+pub(super) fn now_seconds() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|elapsed| elapsed.as_secs() as i64)
         .unwrap_or(0)
 }
 
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     Uuid::new_v4().to_string()
 }
 
@@ -54,6 +55,7 @@ fn chat_from_row(row: &Row<'_>) -> rusqlite::Result<Chat> {
     Ok(Chat {
         id: row.get("id")?,
         project_id: row.get("project_id")?,
+        folder_id: row.get("folder_id")?,
         title: row.get("title")?,
         model: row.get("model")?,
         pinned: row.get::<_, i64>("pinned")? != 0,
@@ -70,7 +72,7 @@ impl Store {
         Self::from_connection(Connection::open_in_memory()?)
     }
 
-    fn from_connection(mut connection: Connection) -> rusqlite::Result<Self> {
+    pub(super) fn from_connection(mut connection: Connection) -> rusqlite::Result<Self> {
         connection.pragma_update(None, "foreign_keys", 1_i64)?;
         migrate(&mut connection)?;
         Ok(Self { connection })
@@ -165,6 +167,7 @@ impl Store {
         let chat = Chat {
             id: new_id(),
             project_id: project_id.map(str::to_owned),
+            folder_id: None,
             title: title.to_owned(),
             model: model.to_owned(),
             pinned: false,
@@ -181,7 +184,7 @@ impl Store {
     pub fn get_chat(&self, id: &str) -> rusqlite::Result<Option<Chat>> {
         self.connection
             .query_row(
-                "SELECT id, project_id, title, model, pinned FROM chats WHERE id = ?1",
+                "SELECT id, project_id, folder_id, title, model, pinned FROM chats WHERE id = ?1",
                 [id],
                 chat_from_row,
             )
@@ -191,7 +194,7 @@ impl Store {
     /// All chats, most recently updated first.
     pub fn list_chats(&self) -> rusqlite::Result<Vec<Chat>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, project_id, title, model, pinned FROM chats ORDER BY updated_at DESC, rowid DESC",
+            "SELECT id, project_id, folder_id, title, model, pinned FROM chats ORDER BY updated_at DESC, rowid DESC",
         )?;
         statement
             .query_map([], chat_from_row)?
@@ -216,7 +219,7 @@ impl Store {
 
     pub fn move_chat(&self, id: &str, project_id: Option<&str>) -> rusqlite::Result<()> {
         self.connection.execute(
-            "UPDATE chats SET project_id = ?2, updated_at = ?3 WHERE id = ?1",
+            "UPDATE chats SET project_id = ?2, folder_id = NULL, updated_at = ?3 WHERE id = ?1",
             params![id, project_id, now_seconds()],
         )?;
         Ok(())

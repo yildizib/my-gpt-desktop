@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use tauri::State;
 use tauri::ipc::Channel;
 
-use crate::db::{Chat, Message, Project, Store};
+use crate::db::{Chat, Folder, Message, Project, Store};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::ollama;
@@ -51,7 +51,11 @@ fn with_store<T>(
         .0
         .lock()
         .map_err(|_| "the chat database is unavailable".to_owned())?;
-    action(&store).map_err(|error| error.to_string())
+    action(&store).map_err(|error| match error {
+        // a refusal written for the user (for example a folder rule) is shown as it is
+        rusqlite::Error::InvalidParameterName(reason) => reason,
+        other => other.to_string(),
+    })
 }
 
 #[tauri::command]
@@ -83,6 +87,56 @@ pub fn move_chat(
     project_id: Option<String>,
 ) -> Result<(), String> {
     with_store(&state, |store| store.move_chat(&id, project_id.as_deref()))
+}
+
+#[tauri::command]
+pub fn list_folders(state: State<'_, AppState>) -> Result<Vec<Folder>, String> {
+    with_store(&state, Store::list_folders)
+}
+
+#[tauri::command]
+pub fn create_folder(
+    state: State<'_, AppState>,
+    name: String,
+    parent_id: Option<String>,
+    project_id: Option<String>,
+) -> Result<Folder, String> {
+    with_store(&state, |store| {
+        store.create_folder(&name, parent_id.as_deref(), project_id.as_deref())
+    })
+}
+
+#[tauri::command]
+pub fn rename_folder(state: State<'_, AppState>, id: String, name: String) -> Result<(), String> {
+    with_store(&state, |store| store.rename_folder(&id, &name))
+}
+
+#[tauri::command]
+pub fn move_folder(
+    state: State<'_, AppState>,
+    id: String,
+    parent_id: Option<String>,
+    project_id: Option<String>,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        store.move_folder(&id, parent_id.as_deref(), project_id.as_deref())
+    })
+}
+
+#[tauri::command]
+pub fn delete_folder(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    with_store(&state, |store| store.delete_folder(&id))
+}
+
+#[tauri::command]
+pub fn set_chat_folder(
+    state: State<'_, AppState>,
+    id: String,
+    folder_id: Option<String>,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        store.set_chat_folder(&id, folder_id.as_deref())
+    })
 }
 
 #[tauri::command]

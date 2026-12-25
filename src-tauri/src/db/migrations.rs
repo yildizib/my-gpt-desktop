@@ -47,12 +47,37 @@ const MIGRATIONS: &[&str] = &[
         message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
         payload TEXT NOT NULL
     );",
+    // 4: folders (nested up to 3 levels, in a project or standalone) and the folder of a chat. A
+    // folder with chats or folders in it cannot be deleted (RESTRICT); deleting a project keeps its
+    // folders as standalone folders.
+    "CREATE TABLE folders (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        parent_id TEXT REFERENCES folders(id) ON DELETE RESTRICT,
+        project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX folders_parent_id ON folders(parent_id);
+    CREATE INDEX folders_project_id ON folders(project_id);
+    ALTER TABLE chats ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE RESTRICT;
+    CREATE INDEX chats_folder_id ON chats(folder_id);",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.
 pub fn migrate(connection: &mut Connection) -> rusqlite::Result<()> {
+    migrate_to(connection, MIGRATIONS.len())
+}
+
+/// Brings the database to a given schema version (never back). The whole list is used by `migrate`;
+/// a test uses an older version to check that data survives the next migrations.
+pub(super) fn migrate_to(connection: &mut Connection, version: usize) -> rusqlite::Result<()> {
     let current: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    for (index, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
+    for (index, sql) in MIGRATIONS
+        .iter()
+        .enumerate()
+        .take(version)
+        .skip(current as usize)
+    {
         let transaction = connection.transaction()?;
         transaction.execute_batch(sql)?;
         transaction.pragma_update(None, "user_version", (index + 1) as i64)?;

@@ -17,7 +17,7 @@ function setup(model: string) {
   };
   let asked = 0;
   const api = createMemoryChatApi({
-    chats: [{ id: "c1", projectId: null, title: "Chat", model, pinned: false }],
+    chats: [{ id: "c1", projectId: null, folderId: null, title: "Chat", model, pinned: false }],
   });
   const store = createAppStore(api, streamer, {
     registry: new VaultRegistry(noStorage),
