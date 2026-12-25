@@ -1,7 +1,7 @@
 ---
 id: E16
 title: Release v0.2.0
-status: created        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 96
 ---
 ## Goal
