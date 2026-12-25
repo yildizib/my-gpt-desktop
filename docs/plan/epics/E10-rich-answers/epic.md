@@ -7,6 +7,9 @@ issue: 61
 ## Goal
 Answers in the chat are shown fully formatted: markdown with highlighted code and quotes, math formulas, diagrams and a safe preview of HTML. Everything is drawn on this computer, from the answer text, with nothing loaded from the network.
 
+## Preview modes
+Every block that can be drawn (`html`, `markdown`, `mermaid` and block formulas) has the same two views, "Code" and "Preview", in one shared control, so they look and work the same.
+
 ## Out of scope
 - Running code from an answer.
 - Editing a diagram or a formula.

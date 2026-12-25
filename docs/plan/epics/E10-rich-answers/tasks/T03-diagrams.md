@@ -11,7 +11,7 @@ pr:
 A code block marked `mermaid` is drawn as a diagram (flowchart, sequence, class, state, Gantt and others) instead of shown as text.
 
 ## Acceptance criteria
-- E10-C15: A valid `mermaid` block is drawn as a diagram, with a switch to see its source.
+- E10-C15: A valid `mermaid` block has a "Code" and a "Preview" switch like the other previews: Preview draws the diagram and is the first view, Code shows the source.
 - E10-C16: An invalid block is shown as code with the reason, and the rest of the answer is not affected.
 - E10-C17: A diagram is drawn only after its block is complete, so a streamed answer shows the code until then.
 - E10-C18: The diagram follows the light or dark theme.

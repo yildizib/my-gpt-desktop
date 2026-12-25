@@ -20,5 +20,8 @@ A code block in `html` or `markdown` can be seen as the page or the formatted te
 - E10-C28: A preview is drawn only after its block is complete.
 - E10-C29 [manual]: A real HTML page from an answer previews correctly and a script in it does nothing.
 
+## Notes
+The Code and Preview switch is one shared component that T02 and T03 use too, so build it here or in T01 first and reuse it.
+
 ## Out of scope
 - Running scripts in the preview, even on request.
