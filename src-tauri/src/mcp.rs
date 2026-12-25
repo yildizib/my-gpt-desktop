@@ -676,4 +676,17 @@ for line in sys.stdin:
         manager.save(vec![stdio("a", true)]).unwrap();
         assert_eq!(manager.list().len(), 1);
     }
+
+    #[test]
+    fn E06_C30_saved_servers_are_read_again_after_a_restart() {
+        let path = std::env::temp_dir().join(format!("servers-{}.json", uuid::Uuid::new_v4()));
+        McpManager::open(path.clone())
+            .save(vec![stdio("a", true)])
+            .unwrap();
+        assert_eq!(
+            McpManager::open(path.clone()).list(),
+            vec![stdio("a", true)]
+        );
+        let _ = std::fs::remove_file(path);
+    }
 }

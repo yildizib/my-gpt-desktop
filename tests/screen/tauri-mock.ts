@@ -25,6 +25,9 @@ export interface MockOptions {
   /** The local Ollama server: running with these models, or missing. */
   /** The first answer asks for this tool; later answers (after a tool message) are text. */
   toolCall?: { name: string; arguments: string };
+  /** What "Test" says for an SSH host (status and message) and which tools an MCP server lists. */
+  hostTest?: { status: string; message: string };
+  mcpTools?: string[] | { error: string };
   ollama?: { running: boolean; models: string[]; answer?: string };
 }
 
@@ -193,6 +196,28 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           case "list_auth_methods":
             return args.provider === "anthropic" ? ["apiKey"] : ["oauth", "apiKey"];
+          case "list_ssh_hosts":
+            return JSON.parse(localStorage.getItem("mock.sshHosts") ?? "[]");
+          case "save_ssh_hosts":
+            localStorage.setItem("mock.sshHosts", JSON.stringify(args.list));
+            return null;
+          case "test_ssh_host":
+            return initial.hostTest ?? { status: "ok", message: "It works." };
+          case "accept_ssh_host_key":
+            initial.hostTest = { status: "ok", message: "It works." };
+            return null;
+          case "list_mcp_servers":
+            return JSON.parse(localStorage.getItem("mock.mcpServers") ?? "[]");
+          case "save_mcp_servers":
+            localStorage.setItem("mock.mcpServers", JSON.stringify(args.list));
+            return null;
+          case "mcp_errors":
+            return {};
+          case "test_mcp_server": {
+            const tools = initial.mcpTools ?? ["echo"];
+            if (!Array.isArray(tools)) throw tools.error;
+            return tools;
+          }
           case "run_tool":
             toolRuns.push(args);
             return "ran";

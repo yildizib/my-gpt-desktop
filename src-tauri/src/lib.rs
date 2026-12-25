@@ -76,6 +76,7 @@ pub fn run() {
             commands::list_ssh_hosts,
             commands::save_ssh_hosts,
             commands::accept_ssh_host_key,
+            commands::test_ssh_host,
             commands::list_mcp_servers,
             commands::save_mcp_servers,
             commands::mcp_errors,

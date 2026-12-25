@@ -11,6 +11,7 @@ import { LocalModelCard } from "./LocalModelCard";
 import { MaskingTab } from "./MaskingTab";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
+import { ToolsTab } from "./ToolsTab";
 
 const PROVIDERS: {
   id: ProviderId;
@@ -91,21 +92,6 @@ function ConnectionsTab() {
   );
 }
 
-function PluginsTab() {
-  return (
-    <>
-      <h2>Plugins</h2>
-      <p className="sub">
-        Extensions are TypeScript plugins that run isolated and only get the permissions listed
-        here.
-      </p>
-      <div className="card">
-        <p>No plugins are installed yet.</p>
-      </div>
-    </>
-  );
-}
-
 export function SettingsPage() {
   const tab = useAppStore((state) => state.settingsTab);
   const setSettingsTab = useAppStore((state) => state.setSettingsTab);
@@ -120,7 +106,7 @@ export function SettingsPage() {
           <SettingsTabs active={tab} onSelect={setSettingsTab} />
           {tab === "connections" && <ConnectionsTab />}
           {tab === "masking" && <MaskingTab />}
-          {tab === "plugins" && <PluginsTab />}
+          {tab === "tools" && <ToolsTab />}
           {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>

@@ -30,7 +30,7 @@ async function loadedStore() {
 }
 
 describe("Settings screen", () => {
-  it("E02_C27 the settings tabs are Connections, Plugins and Appearance and switching changes the active one", async () => {
+  it("E02_C27 the settings tabs are Connections, Tools and Appearance and switching changes the active one", async () => {
     const { store } = await loadedStore();
 
     store.getState().openSettings();
@@ -43,7 +43,7 @@ describe("Settings screen", () => {
     const html = renderToStaticMarkup(
       createElement(SettingsTabs, { active: "appearance", onSelect: () => undefined }),
     );
-    expect(html).toMatch(/Connections.*Plugins.*Appearance/s);
+    expect(html).toMatch(/Connections.*Tools.*Appearance/s);
     expect(html).toMatch(/tab active[^>]*>Appearance/);
   });
 

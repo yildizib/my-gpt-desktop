@@ -491,6 +491,25 @@ pub fn save_ssh_hosts(
     hosts.0.save(list)
 }
 
+/// Checks a saved host with a harmless connection and says what happened.
+#[tauri::command]
+pub async fn test_ssh_host(
+    hosts: State<'_, SshHosts>,
+    name: String,
+) -> Result<crate::ssh::HostTest, String> {
+    let hosts = Arc::clone(&hosts.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        let host = hosts
+            .list()
+            .into_iter()
+            .find(|host| host.name == name)
+            .ok_or_else(|| "Save the host first.".to_owned())?;
+        Ok(crate::ssh::test_host(&crate::ssh::SystemSsh, &host))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Trusts a listed host's key after the user confirmed it in the app.
 #[tauri::command]
 pub async fn accept_ssh_host_key(hosts: State<'_, SshHosts>, name: String) -> Result<(), String> {

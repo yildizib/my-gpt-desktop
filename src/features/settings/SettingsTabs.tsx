@@ -3,7 +3,7 @@ import type { SettingsTab } from "../../store/app-store";
 const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
   { id: "connections", label: "Connections" },
   { id: "masking", label: "Masking" },
-  { id: "plugins", label: "Plugins" },
+  { id: "tools", label: "Tools" },
   { id: "appearance", label: "Appearance" },
 ];
 

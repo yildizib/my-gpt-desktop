@@ -244,6 +244,52 @@ fn describe_ssh_failure(text: &str) -> String {
     }
 }
 
+/// The result of "Test" on a host, in plain words.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum HostTest {
+    Ok {
+        message: String,
+    },
+    /// The key is not in the user's known hosts; the user may choose to trust it.
+    UnknownKey {
+        message: String,
+    },
+    KeyChanged {
+        message: String,
+    },
+    Failed {
+        message: String,
+    },
+}
+
+/// Connects to the host and runs the harmless `true`; no command of the user or the model runs.
+pub fn test_host(runner: &dyn Runner, host: &SshHost) -> HostTest {
+    if let Some(problem) = host.problem() {
+        return HostTest::Failed { message: problem };
+    }
+    match runner.run(&ssh_arguments(host, "true")) {
+        Err(message) => HostTest::Failed { message },
+        Ok(output) if output.status == Some(0) => HostTest::Ok {
+            message: "It works: the host answered and the login was accepted.".to_owned(),
+        },
+        Ok(output) if output.status == Some(255) => {
+            let lower = output.text.to_lowercase();
+            let message = describe_ssh_failure(&output.text);
+            if lower.contains("identification has changed") {
+                HostTest::KeyChanged { message: "The host key has changed since you trusted it. This can mean the host was rebuilt or that someone is in the way. Nothing was run.".to_owned() }
+            } else if lower.contains("host key verification failed") {
+                HostTest::UnknownKey { message: "The host key is not known yet. You can trust it after checking the fingerprint with the host's owner.".to_owned() }
+            } else {
+                HostTest::Failed { message }
+            }
+        }
+        Ok(output) => HostTest::Failed {
+            message: format!("The check ended with status {:?}.", output.status),
+        },
+    }
+}
+
 /// The key lines of an `ssh-keyscan` answer (comment lines dropped).
 fn key_lines(scan: &str) -> Vec<&str> {
     scan.lines()
@@ -400,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C9_a_host_that_is_not_listed_or_is_off_is_refused_without_a_connection() {
+    fn E06_C9_C25_a_host_that_is_not_listed_or_is_off_is_refused_without_a_connection() {
         let (tool, calls) = tool(vec![host("db1", true), host("off", false)], 0, "x", false);
         for name in ["other", "off"] {
             let error = tool
@@ -491,6 +537,54 @@ mod tests {
     }
 
     #[test]
+    fn E06_C26_the_test_of_a_host_explains_each_outcome_in_plain_words() {
+        let answer = |status: i32, text: &str| {
+            let runner = Fake {
+                calls: Arc::new(StdMutex::new(Vec::new())),
+                reply: ProcessOutput {
+                    status: Some(status),
+                    text: text.to_owned(),
+                    cut: false,
+                },
+            };
+            test_host(&runner, &host("db1", true))
+        };
+        assert!(matches!(answer(0, ""), HostTest::Ok { .. }));
+        assert!(matches!(
+            answer(255, "Host key verification failed."),
+            HostTest::UnknownKey { .. }
+        ));
+        assert!(matches!(
+            answer(
+                255,
+                "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed."
+            ),
+            HostTest::KeyChanged { .. }
+        ));
+        assert!(
+            matches!(answer(255, "Permission denied (publickey)."), HostTest::Failed { message } if message.contains("refused"))
+        );
+        assert!(
+            matches!(answer(255, "Connection timed out"), HostTest::Failed { message } if message.contains("timed out"))
+        );
+    }
+
+    #[test]
+    fn E06_C26_the_test_runs_only_the_harmless_check() {
+        let calls = Arc::new(StdMutex::new(Vec::new()));
+        let runner = Fake {
+            calls: Arc::clone(&calls),
+            reply: ProcessOutput {
+                status: Some(0),
+                text: String::new(),
+                cut: false,
+            },
+        };
+        test_host(&runner, &host("db1", true));
+        assert_eq!(calls.lock().unwrap()[0].last().unwrap(), "true");
+    }
+
+    #[test]
     fn E06_C11_only_key_lines_of_a_scan_are_kept() {
         let scan = "# db1.example:22 SSH-2.0\ndb1.example ssh-ed25519 AAAA\n\n";
         assert_eq!(key_lines(scan), vec!["db1.example ssh-ed25519 AAAA"]);
@@ -510,5 +604,16 @@ mod tests {
         assert!(store.save(vec![bad]).is_err());
         store.save(vec![host("a", true)]).unwrap();
         assert_eq!(store.list().len(), 1);
+    }
+
+    #[test]
+    fn E06_C30_saved_hosts_are_read_again_after_a_restart() {
+        let path = std::env::temp_dir().join(format!("hosts-{}.json", uuid::Uuid::new_v4()));
+        HostStore::open(path.clone())
+            .save(vec![host("db1", true)])
+            .unwrap();
+        let reopened = HostStore::open(path.clone());
+        assert_eq!(reopened.list(), vec![host("db1", true)]);
+        let _ = std::fs::remove_file(path);
     }
 }

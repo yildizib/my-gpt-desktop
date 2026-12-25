@@ -49,7 +49,7 @@ export interface ToolApproval {
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
-export type SettingsTab = "connections" | "masking" | "plugins" | "appearance";
+export type SettingsTab = "connections" | "masking" | "tools" | "appearance";
 
 export interface AppState {
   projects: Project[];

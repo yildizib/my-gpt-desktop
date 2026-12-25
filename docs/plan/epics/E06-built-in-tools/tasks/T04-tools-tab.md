@@ -2,9 +2,9 @@
 id: T04
 epic: E06
 title: Tools tab in Settings
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 59
-branch:                # feature/<issue-no>/<short-description>
+branch: feature/59/tools-tab
 pr:
 ---
 ## Goal
