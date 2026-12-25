@@ -1,6 +1,6 @@
 # 0003: Plugins run in Web Workers with declared permissions
 
-- Status: accepted
+- Status: superseded by ADR 0006 (2026-12-25)
 - Date: 2026-12-24
 - Related issue: #
 
