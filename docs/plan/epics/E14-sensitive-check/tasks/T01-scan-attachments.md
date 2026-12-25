@@ -2,10 +2,10 @@
 id: T01
 epic: E14
 title: Scan extracted text for private values
-status: created
+status: completed
 issue: 88
-branch:
-pr:
+branch: feature/88/scan-text
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Find private values in the text of a file with the code filter, the rules and, when available, the local model.

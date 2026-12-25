@@ -91,6 +91,34 @@ export function applyRules(
   return result;
 }
 
+/** One value a rule found: what it is, what kind of rule found it and where in the text. */
+export interface RuleMatch {
+  kind: string;
+  text: string;
+  start: number;
+  end: number;
+}
+
+/** Where the enabled rules find values in a text (placeholders already in the text are skipped). */
+export function findWithRules(text: string, rules: readonly MaskingRule[]): RuleMatch[] {
+  const matches: RuleMatch[] = [];
+  for (const rule of rules) {
+    if (!rule.enabled || validateRule(rule) !== null) continue;
+    const expression = compile(rule.pattern);
+    let offset = 0;
+    text.split(PLACEHOLDER_SPLIT).forEach((part, index) => {
+      if (index % 2 === 0) {
+        for (const found of part.matchAll(expression)) {
+          const start = offset + (found.index ?? 0);
+          matches.push({ kind: rule.kind, text: found[0], start, end: start + found[0].length });
+        }
+      }
+      offset += part.length;
+    });
+  }
+  return matches.sort((a, b) => a.start - b.start);
+}
+
 const STORAGE_KEY = "maskingRules";
 
 export interface RuleStorage {

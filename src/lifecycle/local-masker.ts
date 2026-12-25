@@ -66,6 +66,16 @@ export async function addLocalFindings(
   message: string,
   local: LocalModelMasking,
 ): Promise<number> {
+  const findings = (await askLocalFindings(message, local)) ?? [];
+  for (const finding of findings) vault.mask(finding.kind, finding.text);
+  return findings.length;
+}
+
+/** What the local model finds in a text; `null` when it did not answer (missing, slow or failing). */
+export async function askLocalFindings(
+  message: string,
+  local: LocalModelMasking,
+): Promise<Finding[] | null> {
   let answer: string | null = null;
   try {
     answer = await withTimeout(
@@ -74,12 +84,9 @@ export async function addLocalFindings(
       null,
     );
   } catch {
-    return 0;
+    return null;
   }
-  if (answer === null) return 0;
-  const findings = parseFindings(answer, message);
-  for (const finding of findings) vault.mask(finding.kind, finding.text);
-  return findings.length;
+  return answer === null ? null : parseFindings(answer, message);
 }
 
 /**
