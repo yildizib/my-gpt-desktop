@@ -17,6 +17,8 @@ export function createMemoryChatApi(
     folders?: Folder[];
     tags?: Tag[];
     chatTags?: ChatTag[];
+    /** The models the fake offers; the two built-in ones when not given. */
+    models?: { id: string; name: string }[];
   } = {},
 ) {
   let folders = [...(seed.folders ?? [])];
@@ -166,10 +168,12 @@ export function createMemoryChatApi(
       return provider === "openai" ? ["oauth", "apiKey"] : ["apiKey"];
     },
     async listModels() {
-      return [
-        { id: "gpt-5", name: "GPT-5" },
-        { id: "gpt-4.1", name: "GPT-4.1" },
-      ];
+      return (
+        seed.models ?? [
+          { id: "gpt-5", name: "GPT-5" },
+          { id: "gpt-4.1", name: "GPT-4.1" },
+        ]
+      );
     },
     async setChatModel(id, model) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, model } : chat));

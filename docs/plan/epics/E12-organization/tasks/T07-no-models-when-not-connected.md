@@ -2,10 +2,10 @@
 id: T07
 epic: E12
 title: No built-in models while nothing is connected
-status: created
+status: completed
 issue: 104
-branch:
-pr:
+branch: feature/104/no-models-until-connected
+pr: local (fast-forward into develop)
 ---
 ## Goal
 The app offers only models the user can really use. With no account, no API key and the local model off, no model is shown and the app says how to get one, instead of showing a built-in list such as GPT-5.

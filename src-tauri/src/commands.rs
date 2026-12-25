@@ -272,8 +272,18 @@ fn unix_now() -> i64 {
         .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }
 
-/// The models to offer: the signed-in account's catalog, or the built-in list when there is no
-/// sign-in. A signed-in account whose catalog cannot be fetched is an error, so the app never
+/// The OpenAI models offered without a signed-in account: the built-in list when an API key is
+/// saved, none otherwise.
+fn models_without_account(api_key_saved: bool) -> Vec<Model> {
+    if api_key_saved {
+        PROVIDER.list_models()
+    } else {
+        Vec::new()
+    }
+}
+
+/// The models to offer: the signed-in account's catalog, the built-in list when only an API key is
+/// saved, and no OpenAI model when neither exists. A signed-in account whose catalog cannot be fetched is an error, so the app never
 /// shows models the account may not have.
 #[tauri::command]
 pub async fn list_models(
@@ -292,7 +302,12 @@ pub async fn list_models(
             let status =
                 oauth::status(secrets.as_ref()).map_err(|error| unavailable(error.to_string()))?;
             if !status.signed_in {
-                return Ok(None);
+                // a saved API key is a connection, so it gets the built-in list; nothing else does
+                let key_saved = secrets
+                    .get(&api_key_account(PROVIDER.id()))
+                    .map_err(|error| unavailable(error.to_string()))?
+                    .is_some();
+                return Ok(Some(models_without_account(key_saved)));
             }
             let token = oauth::fresh_access_token(secrets.as_ref(), &UreqClient, unix_now())
                 .map_err(|error| unavailable(error.to_string()))?;
@@ -307,7 +322,7 @@ pub async fn list_models(
         })
         .await
         .map_err(|error| error.to_string())??;
-    let mut models = fetched.unwrap_or_else(|| PROVIDER.list_models());
+    let mut models = fetched.unwrap_or_default();
     // Gemini models are offered once a key is saved or a Google account is signed in.
     // Only the providers the app offers are looked up, so the keychain is not asked about the rest.
     let offered = |name: &str| providers.iter().any(|provider| provider == name);
@@ -753,4 +768,16 @@ pub async fn ollama_ask(
     })
     .await
     .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod model_list_tests {
+    use super::models_without_account;
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E12_C24_without_an_account_only_a_saved_api_key_gets_the_built_in_models() {
+        assert!(models_without_account(false).is_empty());
+        assert!(!models_without_account(true).is_empty());
+    }
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
 import { composerKeyAction } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
@@ -14,10 +15,11 @@ interface ComposerProps {
 export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps) {
   const [text, setText] = useState("");
   const maskingEnabled = useAppStore((state) => state.maskingEnabled);
+  const noModel = modelName === NO_MODEL;
   const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
 
   function send() {
-    if (streaming || text.trim() === "") return;
+    if (noModel || streaming || text.trim() === "") return;
     onSend(text);
     setText("");
   }
@@ -29,7 +31,12 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
           <textarea
             rows={1}
             value={text}
-            placeholder={`Message ${modelName}…`}
+            disabled={noModel}
+            placeholder={
+              noModel
+                ? "No model available. Sign in or save a key in Settings, or switch on the local model."
+                : `Message ${modelName}…`
+            }
             aria-label="Message"
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
@@ -53,7 +60,12 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
                 ■ Stop
               </button>
             ) : (
-              <button type="button" className="send" onClick={send} disabled={text.trim() === ""}>
+              <button
+                type="button"
+                className="send"
+                onClick={send}
+                disabled={noModel || text.trim() === ""}
+              >
                 Send ➤
               </button>
             )}

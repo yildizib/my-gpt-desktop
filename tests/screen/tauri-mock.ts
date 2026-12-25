@@ -60,6 +60,8 @@ export interface MockOptions {
   hostTest?: { status: string; message: string };
   mcpTools?: string[] | { error: string };
   ollama?: { running: boolean; models: string[]; answer?: string };
+  /** No model is offered (nothing is connected). */
+  noModels?: boolean;
   /** What the model answers when it is asked for a chat title (none when not given). */
   titleReply?: string;
 }
@@ -357,7 +359,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             );
             return null;
           case "list_models":
-            return [{ id: "gpt-5", name: "GPT-5" }];
+            return initial.noModels ? [] : [{ id: "gpt-5", name: "GPT-5" }];
           case "oauth_status":
             return { signedIn: false, email: null };
           case "google_status":

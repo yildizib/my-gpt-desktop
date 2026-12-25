@@ -25,7 +25,8 @@ import {
   type ToolCall,
 } from "../lifecycle/tool-loop";
 
-export const DEFAULT_MODEL = "gpt-5";
+/** The model of a chat while no model is available. */
+export const NO_MODEL = "";
 const NEW_CHAT_TITLE = "New chat";
 const NEW_PROJECT_NAME = "New project";
 
@@ -281,6 +282,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       }
     }
 
+    /** A chat that has no model gets the first available one as soon as there is one. */
+    async function giveFirstModelTo(chatId: string | null) {
+      const chat = get().chats.find((item) => item.id === chatId);
+      const first = get().models[0];
+      if (chat && chat.model === NO_MODEL && first) await get().setModel(chat.id, first.id);
+    }
+
     async function refreshChats() {
       set({ chats: await api.listChats() });
     }
@@ -375,6 +383,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             ...restoreOpenState(projects, folders),
           });
           if (chats.length === 0) await get().newChat();
+          await giveFirstModelTo(get().activeChatId);
           // shown after the load, so the rest of the app still opens when only the models fail
           if (!modelResult.ok) throw modelResult.error;
         }).finally(() => {
@@ -402,6 +411,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           ) {
             await get().setModel(active.id, first.id);
           }
+          await giveFirstModelTo(get().activeChatId);
         }),
 
       setMaskingEnabled: (enabled) => {
@@ -431,7 +441,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const chat = await api.createChat(
             NEW_CHAT_TITLE,
             project?.id ?? null,
-            DEFAULT_MODEL,
+            get().models[0]?.id ?? NO_MODEL,
             folder?.id ?? null,
           );
           set({
@@ -449,12 +459,14 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           saveOpenState();
         }),
 
-      openChat: (id) =>
+      openChat: (id) => {
         set({
           activeChatId: id,
           view: "chat",
           selectedPlace: placeOfChat(get().chats.find((chat) => chat.id === id)),
-        }),
+        });
+        void giveFirstModelTo(id);
+      },
 
       selectPlace: (place) => set({ selectedPlace: place }),
 
@@ -466,7 +478,11 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       createProject: () =>
         run(async () => {
-          const project = await api.createProject(NEW_PROJECT_NAME, "", DEFAULT_MODEL);
+          const project = await api.createProject(
+            NEW_PROJECT_NAME,
+            "",
+            get().models[0]?.id ?? NO_MODEL,
+          );
           set({
             projects: [...get().projects, project],
             expandedProjectIds: [...get().expandedProjectIds, project.id],
@@ -663,6 +679,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         const chatId = get().activeChatId;
         const trimmed = text.trim();
         if (!chatId || trimmed === "" || get().streamingChatId) return;
+        // nothing is sent while no model is available
+        if (get().chats.find((item) => item.id === chatId)?.model === NO_MODEL) return;
 
         let streamError: unknown = null;
         await run(async () => {
