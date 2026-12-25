@@ -1,0 +1,19 @@
+---
+id: T03
+epic: E13
+title: Read PDF
+status: created
+issue: 83
+branch:
+pr:
+---
+## Goal
+Read the text of a PDF.
+
+## Acceptance criteria
+- E13-C8: The text of a PDF is read page by page in order and each page is marked.
+- E13-C9: A PDF without any text (scanned) is told apart and handled like an image, with a note; a password-protected or damaged PDF is refused with the reason.
+- E13-C10 [manual]: A real PDF of the owner (a report with headings and a table) reads in a way that is useful to the model.
+
+## Out of scope
+- OCR.
