@@ -2,10 +2,10 @@
 id: T02
 epic: E17
 title: Release v0.2.1
-status: created
+status: completed
 issue: 123
-branch:
-pr:
+branch: feature/123/release-0-2-1
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Publish v0.2.1 so that `install.sh` is on `main`, then check the real install.

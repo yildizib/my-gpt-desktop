@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
-describe("E16_C1 the version is 0.2.0 everywhere and the release notes say what is new", () => {
+describe("E16_C1 the version is the same everywhere and the release notes say what is new", () => {
   it("has one version in package.json, tauri.conf.json and Cargo.toml", () => {
     const pkg = JSON.parse(read("package.json")).version;
     const tauri = JSON.parse(read("src-tauri/tauri.conf.json")).version;
     const cargo = /^version = "([^"]+)"/m.exec(read("src-tauri/Cargo.toml"))?.[1];
-    expect([pkg, tauri, cargo]).toEqual(["0.2.0", "0.2.0", "0.2.0"]);
+    expect(pkg).toMatch(/^\d+\.\d+\.\d+$/);
+    expect([tauri, cargo]).toEqual([pkg, pkg]);
   });
 
   it("lists what is new and what to check in the release notes", () => {
