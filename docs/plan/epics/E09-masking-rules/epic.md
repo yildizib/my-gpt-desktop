@@ -1,7 +1,7 @@
 ---
 id: E09
 title: Editable built-in masking rules
-status: created        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 51
 ---
 ## Goal
