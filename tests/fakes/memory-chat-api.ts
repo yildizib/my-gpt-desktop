@@ -187,7 +187,7 @@ export function createMemoryChatApi(
         id: `a${nextAttachment++}`,
         chatId,
         name,
-        kind: "text" as const,
+        kind: (name.endsWith(".png") ? "image" : "text") as "image" | "text",
         size: bytes.byteLength,
         messageId: null,
       };
@@ -199,7 +199,12 @@ export function createMemoryChatApi(
       return attachments.filter((item) => item.chatId === chatId);
     },
     async readAttachmentText(id) {
-      return { text: fileTexts.get(id) ?? "", cut: false };
+      const scanned = attachments.find((item) => item.id === id)?.name.startsWith("scan");
+      return {
+        text: fileTexts.get(id) ?? "",
+        cut: false,
+        note: scanned ? "This PDF has no text, so it could not be checked." : null,
+      };
     },
     async readAttachmentImage() {
       return { mime: "image/png", data: "QUJD" };

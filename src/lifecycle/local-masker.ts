@@ -14,6 +14,8 @@ export type AskLocalModel = (prompt: string) => Promise<string | null>;
 export interface LocalModelMasking {
   ask: AskLocalModel;
   skill: string;
+  /** Asks the model to look at an image (base64 data); `null` when it cannot answer. Must not throw. */
+  askAboutImage?: (prompt: string, imageData: string) => Promise<string | null>;
   /** Longer waits are given up on, and the message goes on with the code filter alone. */
   timeoutMs?: number;
 }
@@ -48,7 +50,7 @@ export function parseFindings(answer: string, message: string): Finding[] {
   return [...found.values()];
 }
 
-function withTimeout<T>(work: Promise<T>, ms: number, onTimeout: T): Promise<T> {
+export function withTimeout<T>(work: Promise<T>, ms: number, onTimeout: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<T>((resolve) => {
     timer = setTimeout(() => resolve(onTimeout), ms);

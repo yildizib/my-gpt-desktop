@@ -885,9 +885,17 @@ pub async fn ollama_ask(
     allow_cloud: bool,
     model: String,
     prompt: String,
+    images: Option<Vec<String>>,
 ) -> Result<crate::ollama::OllamaAnswer, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        crate::ollama::ask(&address, allow_remote, allow_cloud, &model, &prompt)
+        crate::ollama::ask(
+            &address,
+            allow_remote,
+            allow_cloud,
+            &model,
+            &prompt,
+            &images.unwrap_or_default(),
+        )
     })
     .await
     .map_err(|error| error.to_string())

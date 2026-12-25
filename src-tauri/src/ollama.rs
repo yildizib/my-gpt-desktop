@@ -208,7 +208,7 @@ fn status_with(address: &str, allow_remote: bool, timeout: Duration) -> OllamaSt
     }
 }
 
-/// Asks one model one question and waits for the whole answer. Never fails: the reason comes back
+/// Asks one model one question (optionally about images, as base64 data) and waits for the whole answer. Never fails: the reason comes back
 /// in the value.
 pub fn ask(
     address: &str,
@@ -216,6 +216,7 @@ pub fn ask(
     allow_cloud: bool,
     model: &str,
     prompt: &str,
+    images: &[String],
 ) -> OllamaAnswer {
     ask_with(
         address,
@@ -223,6 +224,7 @@ pub fn ask(
         allow_cloud,
         model,
         prompt,
+        images,
         ASK_TIMEOUT,
     )
 }
@@ -233,6 +235,7 @@ fn ask_with(
     allow_cloud: bool,
     model: &str,
     prompt: &str,
+    images: &[String],
     timeout: Duration,
 ) -> OllamaAnswer {
     let failed = |error: String| OllamaAnswer {
@@ -246,7 +249,10 @@ fn ask_with(
     if let Some(reason) = refuse_cloud(&base, model, allow_cloud, timeout) {
         return failed(reason);
     }
-    let body = json!({ "model": model, "prompt": prompt, "stream": false });
+    let mut body = json!({ "model": model, "prompt": prompt, "stream": false });
+    if !images.is_empty() {
+        body["images"] = images.iter().map(|image| json!(image)).collect();
+    }
     let mut response = match agent(timeout)
         .post(format!("{base}/api/generate"))
         .send_json(body)
@@ -461,6 +467,7 @@ mod tests {
             false,
             "m",
             "hi",
+            &[],
             Duration::from_millis(300),
         );
         assert_eq!(answer.text, None);
@@ -475,7 +482,7 @@ mod tests {
         let address = fake_server("500 Internal Server Error", "boom", Duration::ZERO);
         assert!(!status(&address, false).available);
         let address = fake_server("200 OK", "not json", Duration::ZERO);
-        assert_eq!(ask(&address, false, false, "m", "hi").text, None);
+        assert_eq!(ask(&address, false, false, "m", "hi", &[]).text, None);
     }
 
     #[test]
@@ -485,7 +492,7 @@ mod tests {
             r#"{"response":"[\"Dana\"]","done":true}"#,
             Duration::ZERO,
         );
-        let answer = ask(&address, false, false, "llama3.2:3b", "find names");
+        let answer = ask(&address, false, false, "llama3.2:3b", "find names", &[]);
         assert_eq!(answer.text.as_deref(), Some("[\"Dana\"]"));
         assert_eq!(answer.error, None);
     }
@@ -517,7 +524,14 @@ mod tests {
                 .unwrap()
                 .contains("Only an address on this computer")
         );
-        let answer = ask("http://192.0.2.1:11434", false, false, "m", "secret text");
+        let answer = ask(
+            "http://192.0.2.1:11434",
+            false,
+            false,
+            "m",
+            "secret text",
+            &[],
+        );
         assert_eq!(answer.text, None);
     }
 
@@ -554,7 +568,14 @@ mod tests {
         listener.set_nonblocking(true).unwrap();
         let address = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
 
-        let answer = ask(&address, false, false, "gemma4:31b-cloud", "private text");
+        let answer = ask(
+            &address,
+            false,
+            false,
+            "gemma4:31b-cloud",
+            "private text",
+            &[],
+        );
         assert_eq!(answer.text, None);
         assert!(answer.error.unwrap().contains("Ollama's servers"));
         let cancel = AtomicBool::new(false);
@@ -582,7 +603,7 @@ mod tests {
             r#"{"models":[{"name":"plain","remote_host":"https://ollama.com"}]}"#,
             Duration::ZERO,
         );
-        let answer = ask(&address, false, false, "plain", "private text");
+        let answer = ask(&address, false, false, "plain", "private text", &[]);
         assert_eq!(answer.text, None);
         assert!(answer.error.unwrap().contains("Ollama's servers"));
     }
@@ -591,7 +612,7 @@ mod tests {
     #[allow(non_snake_case)]
     fn E14_C19_an_allowed_cloud_model_is_used() {
         let address = fake_server("200 OK", r#"{"response":"ok"}"#, Duration::ZERO);
-        let answer = ask(&address, false, true, "gemma4:31b-cloud", "hi");
+        let answer = ask(&address, false, true, "gemma4:31b-cloud", "hi", &[]);
         assert_eq!(answer.text.as_deref(), Some("ok"));
     }
 

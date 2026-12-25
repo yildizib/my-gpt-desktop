@@ -19,6 +19,7 @@ import {
   requestFilesTooBig,
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
+import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { maskFileText } from "../lifecycle/mask-file";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
@@ -330,7 +331,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       const content: FileContent =
         file.kind === "image"
           ? { id: file.id, name: file.name, image: await api.readAttachmentImage(file.id) }
-          : { id: file.id, name: file.name, text: (await api.readAttachmentText(file.id)).text };
+          : await api.readAttachmentText(file.id).then((read) => ({
+              id: file.id,
+              name: file.name,
+              text: read.text,
+              ...(read.note ? { note: read.note } : {}),
+            }));
       fileContents.set(file.id, content);
       return content;
     }
@@ -792,6 +798,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         const controller = new AbortController();
         reviewScan = controller;
         const files: ReviewFile[] = [];
+        let imagesChecked = 0;
         try {
           set({ pendingReview: { phase: "scanning", progress: null, files: [], canMask: false } });
           const decision = new Promise<ReviewDecision>((resolve) => {
@@ -800,15 +807,41 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const scanning = (async () => {
             for (const file of waiting) {
               const content = await contentOf(file);
-              if (content.text === undefined) {
+              if (content.image) {
+                // the text in an image is read by the local vision model and scanned like any text
+                const local = lifecycle?.localModel?.() ?? null;
+                const limited = imagesChecked >= MAX_IMAGES_CHECKED;
+                imagesChecked += 1;
+                const read = limited ? null : await readImageText(content.image.data, local);
+                const found =
+                  read === null || controller.signal.aborted
+                    ? null
+                    : await scanText(read, {
+                        maskingEnabled: true,
+                        rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,
+                        local,
+                        signal: controller.signal,
+                      });
+                if (controller.signal.aborted) return "cancel" as const;
                 files.push({
                   name: file.name,
-                  byKind: [],
-                  findings: [],
-                  note: "Text in an image cannot be masked, so it is sent as it is.",
+                  byKind: found?.byKind ?? [],
+                  findings: found?.findings ?? [],
+                  note:
+                    (found
+                      ? "The text in this image was read on this computer and checked. "
+                      : limited
+                        ? `Only the first ${MAX_IMAGES_CHECKED} images are checked; this one was not. `
+                        : "This image could not be checked: no local vision model answered in time. ") +
+                    "Text in an image cannot be masked, so it is sent as it is.",
                 });
                 continue;
               }
+              if (content.note) {
+                files.push({ name: file.name, byKind: [], findings: [], note: content.note });
+                continue;
+              }
+              if (content.text === undefined) continue;
               const result = await scanText(content.text, {
                 maskingEnabled: true,
                 rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,

@@ -146,7 +146,7 @@ export interface ChatApi {
   addAttachment(chatId: string, name: string, bytes: ArrayBuffer): Promise<Attachment>;
   listAttachments(chatId: string): Promise<Attachment[]>;
   /** The text of an attached document, read on this computer (cut when very long). */
-  readAttachmentText(id: string): Promise<{ text: string; cut: boolean }>;
+  readAttachmentText(id: string): Promise<{ text: string; cut: boolean; note: string | null }>;
   /** An attached image as base64 with its type. */
   readAttachmentImage(id: string): Promise<{ mime: string; data: string }>;
   /** Marks the waiting files as sent with a message. */

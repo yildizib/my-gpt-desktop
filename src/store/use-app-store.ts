@@ -40,6 +40,22 @@ export function savedLocalModel(storage?: SettingsStorage | null): LocalModelMas
         return null;
       }
     },
+    // a model that cannot see images answers with an error, which is a missing answer
+    askAboutImage: async (prompt, imageData) => {
+      try {
+        const answer = await tauriOllamaApi.ask(
+          settings.address,
+          settings.allowRemote,
+          settings.allowCloud,
+          settings.model,
+          prompt,
+          [imageData],
+        );
+        return answer.text;
+      } catch {
+        return null;
+      }
+    },
   };
 }
 

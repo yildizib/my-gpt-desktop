@@ -9,6 +9,8 @@ export interface FileContent {
   id: string;
   name: string;
   text?: string;
+  /** Why the file could not be checked (a scanned PDF has no text). */
+  note?: string;
   image?: { mime: string; data: string };
 }
 

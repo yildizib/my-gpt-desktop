@@ -53,7 +53,7 @@ export const tauriChatApi: ChatApi = {
     }),
   listAttachments: (chatId) => invoke<Attachment[]>("list_attachments", { chatId }),
   readAttachmentText: (id) =>
-    invoke<{ text: string; cut: boolean }>("read_attachment_text", { id }),
+    invoke<{ text: string; cut: boolean; note: string | null }>("read_attachment_text", { id }),
   readAttachmentImage: (id) =>
     invoke<{ mime: string; data: string }>("read_attachment_image", { id }),
   linkAttachments: (ids, messageId) => invoke<void>("link_attachments", { ids, messageId }),

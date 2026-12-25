@@ -2,10 +2,10 @@
 id: T04
 epic: E14
 title: Images in the check
-status: created
+status: completed
 issue: 91
-branch:
-pr:
+branch: feature/91/images-in-check
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Treat images honestly: they cannot be masked.

@@ -205,6 +205,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return {
               text: attachments.find((item) => item.id === args.id)?.text ?? "",
               cut: false,
+              note: null,
             };
           case "link_attachments": {
             for (const item of attachments) {

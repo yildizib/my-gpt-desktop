@@ -24,5 +24,7 @@ export const tauriOllamaApi = {
     allowCloud: boolean,
     model: string,
     prompt: string,
-  ) => invoke<OllamaAnswer>("ollama_ask", { address, allowRemote, allowCloud, model, prompt }),
+    images?: string[],
+  ) =>
+    invoke<OllamaAnswer>("ollama_ask", { address, allowRemote, allowCloud, model, prompt, images }),
 };

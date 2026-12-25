@@ -115,12 +115,18 @@ pub struct ExtractedText {
     pub text: String,
     /// The file was longer than the limit and was cut.
     pub cut: bool,
+    /// Set when the file has no text to read (a scanned PDF): the check says it could not be checked.
+    pub note: Option<String>,
 }
 
 /// Cuts a text at the limit and says so inside the text.
 pub fn limit_text(text: String) -> ExtractedText {
     if text.chars().count() <= MAX_TEXT_CHARS {
-        return ExtractedText { text, cut: false };
+        return ExtractedText {
+            text,
+            cut: false,
+            note: None,
+        };
     }
     let mut kept: String = text.chars().take(MAX_TEXT_CHARS).collect();
     kept.push_str(&format!(
@@ -129,11 +135,12 @@ pub fn limit_text(text: String) -> ExtractedText {
     ExtractedText {
         text: kept,
         cut: true,
+        note: None,
     }
 }
 
-/// The text of a PDF, page by page in order, each page marked. A PDF with no text at all (a scan),
-/// a password-protected one and a damaged one are refused with the reason.
+/// The text of a PDF, page by page in order, each page marked. A PDF with no text at all (a scan)
+/// comes back with a note; a password-protected or damaged one is refused with the reason.
 fn extract_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
     // a damaged file can make the reader panic; that is a refusal, not a crash
     let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(bytes))
@@ -148,10 +155,14 @@ fn extract_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
             }
         })?;
     if pages.iter().all(|page| page.trim().is_empty()) {
-        return Err(
-            "this PDF has no text (it looks scanned), so it cannot be read or checked; OCR is not part of this version"
-                .to_owned(),
-        );
+        return Ok(ExtractedText {
+            text: "[No text could be read from this PDF: it looks scanned.]".to_owned(),
+            cut: false,
+            note: Some(
+                "This PDF has no text (it looks scanned), so it could not be checked; OCR is not part of this version."
+                    .to_owned(),
+            ),
+        });
     }
     let text = pages
         .iter()
@@ -503,8 +514,9 @@ mod tests {
     #[test]
     #[allow(non_snake_case)]
     fn E13_C9_a_pdf_without_text_and_a_damaged_one_are_refused_with_the_reason() {
-        let scanned = extract_pdf(&pdf_with_pages(&["", ""])).unwrap_err();
-        assert!(scanned.contains("no text") && scanned.contains("OCR"));
+        let scanned = extract_pdf(&pdf_with_pages(&["", ""])).unwrap();
+        let note = scanned.note.unwrap();
+        assert!(note.contains("no text") && note.contains("could not be checked"));
         let damaged = extract_pdf(b"%PDF-1.4 this is not a pdf at all").unwrap_err();
         assert!(damaged.contains("damaged") || damaged.contains("cannot be read"));
     }

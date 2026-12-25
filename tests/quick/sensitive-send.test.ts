@@ -7,7 +7,12 @@ import { createMemoryChatApi } from "../fakes/memory-chat-api";
 const noStorage: VaultStorage = { entries: async () => [], save: async () => undefined };
 
 function setup(
-  options: { maskingEnabled?: boolean; model?: string; withLocalModel?: boolean } = {},
+  options: {
+    maskingEnabled?: boolean;
+    model?: string;
+    withLocalModel?: boolean;
+    imageText?: string;
+  } = {},
 ) {
   const requests: Parameters<ReplyStreamer["stream"]>[0][] = [];
   let answer = "ok";
@@ -33,7 +38,13 @@ function setup(
   const store = createAppStore(api, streamer, {
     registry: new VaultRegistry(noStorage),
     maskingEnabled: options.maskingEnabled ?? true,
-    localModel: options.withLocalModel ? () => ({ ask: async () => "[]", skill: "" }) : undefined,
+    localModel: options.withLocalModel
+      ? () => ({
+          ask: async () => "[]",
+          skill: "",
+          askAboutImage: async () => options.imageText ?? null,
+        })
+      : undefined,
   });
   const file = (name: string, text: string) => new File([text], name);
   return { api, store, requests, file, replyWith: (text: string) => (answer = text) };
@@ -178,5 +189,58 @@ describe("E14_C11 the answer shows the real values again", () => {
     await sending;
     const answer = store.getState().messagesByChat.c1?.find((item) => item.role === "assistant");
     expect(answer?.text).toBe("Write to dana@acme.example.");
+  });
+});
+
+describe("E14_C13_E14_C14 images are read by the local vision model and checked", () => {
+  it("lists a private value read from an image, with the reason it cannot be masked", async () => {
+    const { store, file } = setup({ withLocalModel: true, imageText: "call dana@acme.example" });
+    await store.getState().load();
+    await store.getState().addFiles([file("p.png", "x")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    const review = store.getState().pendingReview;
+    expect(review?.files[0]?.byKind).toEqual([{ kind: "EMAIL", count: 1 }]);
+    expect(review?.files[0]?.note).toContain("cannot be masked");
+    expect(review?.canMask).toBe(false);
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+
+  it("says it could not be checked without a vision model", async () => {
+    const { store, file } = setup();
+    await store.getState().load();
+    await store.getState().addFiles([file("p.png", "x")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    expect(store.getState().pendingReview?.files[0]?.note).toContain("could not be checked");
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+
+  it("checks only the first images", async () => {
+    const { store, file } = setup({ withLocalModel: true, imageText: "nothing" });
+    await store.getState().load();
+    await store.getState().addFiles(Array.from({ length: 6 }, (_, i) => file(`p${i}.png`, "x")));
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    const notes = store.getState().pendingReview?.files.map((item) => item.note ?? "");
+    expect(notes?.filter((note) => note.includes("Only the first 5"))).toHaveLength(1);
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+});
+
+describe("E14_C15 a scanned PDF is reported as not checked", () => {
+  it("shows the note and offers only Cancel and Send", async () => {
+    const { store, file } = setup({ withLocalModel: true });
+    await store.getState().load();
+    await store.getState().addFiles([file("scan.pdf", "x")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    expect(store.getState().pendingReview?.files[0]?.note).toContain("could not be checked");
+    expect(store.getState().pendingReview?.canMask).toBe(false);
+    store.getState().answerReview("cancel");
+    await sending;
   });
 });
