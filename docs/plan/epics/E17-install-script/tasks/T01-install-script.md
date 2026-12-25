@@ -2,10 +2,10 @@
 id: T01
 epic: E17
 title: The install script
-status: in_progress
+status: completed
 issue: 122
 branch: feature/122/install-script
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A `install.sh` in the repository root that installs the latest release on macOS and Linux.
