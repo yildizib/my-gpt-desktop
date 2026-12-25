@@ -8,7 +8,7 @@ issue: 92
 A chat, a folder or a project can be saved to disk with its conversations and, if wanted, its files.
 
 ## Notes
-A chat exports as Markdown (and JSON). A folder or project exports as a ZIP that keeps the folder structure, one Markdown file per chat, a files folder and a manifest. The export is raw (real values) unless the user picks masked; a raw export shows a warning because it contains private values.
+A chat exports as Markdown (and JSON). A folder or project exports as a ZIP that keeps the folder structure, one Markdown file per chat, a files folder and a manifest. The export is masked by default (placeholders instead of private values, no original files). The user can choose raw on purpose, for their own backup; a raw export shows a warning because it contains private values and the original files.
 
 ## Out of scope
 - Import; export to other apps' formats; scheduled backups.

@@ -11,7 +11,7 @@ A message can carry files: images, text and code, PDF, Word and Excel. The text 
 Files are stored in the app data folder, one place per chat. A document is sent as its extracted text; an image is sent as an image. Reading never leaves this computer. The sensitive-data check is E14 and runs on the text this epic extracts.
 
 ## Out of scope
-- OCR of scanned PDFs and of images.
+- OCR of scanned PDFs (v0.3). Images are read by a local vision model only for the private-data check (E14).
 - Editing a document.
 - Documents in projects as shared knowledge.
 

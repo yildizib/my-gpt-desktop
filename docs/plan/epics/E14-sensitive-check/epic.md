@@ -8,7 +8,7 @@ issue: 87
 Before a file leaves the computer it is scanned for private values. If there are some, the user decides: cancel, send as it is, or mask and send.
 
 ## Notes
-Scans run only while masking is on; with masking off, nothing is scanned and no dialog appears. The code filter and the masking rules always scan. The local Ollama model scans too when it is available. When Ollama is not available the dialog offers only Cancel and Send, never Mask and send. An image cannot be masked, so for an image the dialog offers only Cancel and Send.
+Scans run only while masking is on; with masking off, nothing is scanned and no dialog appears. The code filter and the masking rules always scan. The local Ollama model scans too when it is available. When Ollama is not available the code filter and the rules still scan and the dialog offers only Cancel and Send, never Mask and send. An image cannot be masked, so for an image the dialog offers only Cancel and Send; its text is read by a local vision model when there is one (the owner has gemma4:e2b). Scanned PDFs are not read by OCR in this version (planned for v0.3, it needs a PDF page renderer on every system); they are reported as not checkable. T05 (Ollama cloud models are off by default) must be done first: the scan must never run on a model that is not on this computer.
 
 ## Out of scope
 - OCR of images; blocking a send without a choice by the user.
@@ -18,6 +18,7 @@ Scans run only while masking is on; with masking off, nothing is scanned and no 
 - T02 Warning dialog with the choices (#89)
 - T03 Mask and send (#90)
 - T04 Images in the check (#91)
+- T05 Ollama cloud models are off by default (#99), to be done before T01
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
