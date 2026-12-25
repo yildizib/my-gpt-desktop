@@ -132,6 +132,36 @@ pub fn limit_text(text: String) -> ExtractedText {
     }
 }
 
+/// The text of a PDF, page by page in order, each page marked. A PDF with no text at all (a scan),
+/// a password-protected one and a damaged one are refused with the reason.
+fn extract_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
+    // a damaged file can make the reader panic; that is a refusal, not a crash
+    let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(bytes))
+        .map_err(|_| "this PDF is damaged and cannot be read".to_owned())?
+        .map_err(|error| {
+            let reason = error.to_string();
+            let lower = reason.to_lowercase();
+            if lower.contains("encrypt") || lower.contains("password") {
+                "this PDF is password protected".to_owned()
+            } else {
+                format!("this PDF cannot be read ({reason})")
+            }
+        })?;
+    if pages.iter().all(|page| page.trim().is_empty()) {
+        return Err(
+            "this PDF has no text (it looks scanned), so it cannot be read or checked; OCR is not part of this version"
+                .to_owned(),
+        );
+    }
+    let text = pages
+        .iter()
+        .enumerate()
+        .map(|(index, page)| format!("--- Page {} ---\n{}", index + 1, page.trim()))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    Ok(limit_text(text))
+}
+
 /// Reads the text of an attachment of a kind that has a reader.
 pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedText, String> {
     let bytes = read_file(root, attachment)
@@ -140,6 +170,7 @@ pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedTex
         "text" => decode_text(&bytes)
             .map(limit_text)
             .ok_or_else(|| format!("{}: this kind of file is not supported", attachment.name)),
+        "pdf" => extract_pdf(&bytes).map_err(|reason| format!("{}: {reason}", attachment.name)),
         other => Err(format!(
             "{}: a {other} file cannot be read yet",
             attachment.name
@@ -363,5 +394,78 @@ mod tests {
         let attachment = attach(&store, &root, &chat.id, "a.csv", b"a,b\n1,2\n").unwrap();
         assert_eq!(extract_text(&root, &attachment).unwrap().text, "a,b\n1,2\n");
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A small PDF with one text per page (a real file, with a correct cross-reference table).
+    fn pdf_with_pages(texts: &[&str]) -> Vec<u8> {
+        let mut objects: Vec<String> = vec![
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            String::new(),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+        ];
+        let mut kids = Vec::new();
+        for text in texts {
+            let page = objects.len() + 1;
+            kids.push(format!("{page} 0 R"));
+            let content = if text.is_empty() {
+                String::new()
+            } else {
+                format!("BT /F1 18 Tf 72 700 Td ({text}) Tj ET")
+            };
+            objects.push(format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {} 0 R /Resources << /Font << /F1 3 0 R >> >> >>",
+                page + 1
+            ));
+            objects.push(format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ));
+        }
+        objects[1] = format!(
+            "<< /Type /Pages /Kids [{}] /Count {} >>",
+            kids.join(" "),
+            texts.len()
+        );
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (index, body) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend(format!("{} 0 obj\n{body}\nendobj\n", index + 1).bytes());
+        }
+        let xref = out.len();
+        out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).bytes());
+        for offset in offsets {
+            out.extend(format!("{offset:010} 00000 n \n").bytes());
+        }
+        out.extend(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .bytes(),
+        );
+        out
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C8_a_pdf_is_read_page_by_page_with_each_page_marked() {
+        let text = extract_pdf(&pdf_with_pages(&["Alpha report", "Beta table"]))
+            .unwrap()
+            .text;
+        let first = text.find("--- Page 1 ---").unwrap();
+        let second = text.find("--- Page 2 ---").unwrap();
+        assert!(first < text.find("Alpha report").unwrap());
+        assert!(text.find("Alpha report").unwrap() < second);
+        assert!(second < text.find("Beta table").unwrap());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C9_a_pdf_without_text_and_a_damaged_one_are_refused_with_the_reason() {
+        let scanned = extract_pdf(&pdf_with_pages(&["", ""])).unwrap_err();
+        assert!(scanned.contains("no text") && scanned.contains("OCR"));
+        let damaged = extract_pdf(b"%PDF-1.4 this is not a pdf at all").unwrap_err();
+        assert!(damaged.contains("damaged") || damaged.contains("cannot be read"));
     }
 }

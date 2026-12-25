@@ -2,10 +2,10 @@
 id: T03
 epic: E13
 title: Read PDF
-status: created
+status: completed
 issue: 83
-branch:
-pr:
+branch: feature/83/read-pdf
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Read the text of a PDF.
