@@ -122,3 +122,30 @@ describe("E03_C29 the iteration limit", () => {
     expect(seen).toHaveLength(3);
   });
 });
+
+describe("E18_C8 web tools get the arguments as the model wrote them", () => {
+  it.each(["web_fetch", "web_search"])(
+    "%s runs with placeholders and its result is masked",
+    async (name) => {
+      const webCall = { id: "w1", name, arguments: { query: "who runs <HOST_1>" } };
+      const { options, seen, runTool } = await setup([
+        { text: "", toolCalls: [webCall] },
+        { text: "done", toolCalls: [] },
+      ]);
+      await runToolLoop(start, options);
+      expect(runTool).toHaveBeenCalledWith(name, { query: "who runs <HOST_1>" });
+      const toolMessage = lastOf(seen[1]);
+      expect(toolMessage?.content).toContain("<HOST_1>");
+      expect(toolMessage?.content).not.toContain("db1.corp");
+    },
+  );
+
+  it("other tools still run with the real values", async () => {
+    const { options, runTool } = await setup([
+      { text: "", toolCalls: [call()] },
+      { text: "done", toolCalls: [] },
+    ]);
+    await runToolLoop(start, options);
+    expect(runTool).toHaveBeenCalledWith("ssh", { host: "db1.corp", cmd: "uptime" });
+  });
+});

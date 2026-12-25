@@ -33,6 +33,9 @@ pub struct SshHosts(pub Arc<crate::ssh::HostStore>);
 /// The MCP servers the user added.
 pub struct McpServers(pub Arc<crate::mcp::McpManager>);
 
+/// The web access tools and their settings.
+pub struct Web(pub Arc<crate::web::WebAccess>);
+
 /// Cancel flags of the answers that are streaming right now, by stream id.
 #[derive(Default)]
 pub struct Streams(pub Mutex<HashMap<String, Arc<AtomicBool>>>);
@@ -850,6 +853,19 @@ pub fn create_project(
     with_store(&state, |store| {
         store.create_project(&name, &instructions, &default_model)
     })
+}
+
+#[tauri::command]
+pub fn get_web_settings(web: State<'_, Web>) -> crate::web::WebSettings {
+    web.0.settings()
+}
+
+#[tauri::command]
+pub fn save_web_settings(
+    web: State<'_, Web>,
+    settings: crate::web::WebSettings,
+) -> Result<(), String> {
+    web.0.save(settings)
 }
 
 #[tauri::command]

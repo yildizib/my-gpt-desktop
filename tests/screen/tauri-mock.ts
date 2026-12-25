@@ -104,6 +104,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
     const toolRuns: unknown[] = [];
+    let webSettings = { enabled: false, searxng: "" };
     const attachments: {
       id: string;
       chatId: string;
@@ -532,6 +533,18 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "export_write":
             exportsWritten.push(args);
             return null;
+          case "get_web_settings":
+            return webSettings;
+          case "save_web_settings": {
+            // the same check as the Rust core
+            const next = args.settings as { enabled: boolean; searxng: string };
+            const address = next.searxng.trim();
+            if (address !== "" && !/^https?:\/\//.test(address)) {
+              throw "The SearXNG address must start with http:// or https://.";
+            }
+            webSettings = { enabled: next.enabled, searxng: address.replace(/\/+$/, "") };
+            return null;
+          }
           case "run_tool":
             toolRuns.push(args);
             return "ran";

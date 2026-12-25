@@ -38,6 +38,7 @@ import {
 } from "../lifecycle/sensitive-scan";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 import {
+  argumentsToRun,
   type LoopMessage,
   type ModelTurn,
   runToolLoop,
@@ -1253,7 +1254,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                     askApproval({
                       name: call.name,
                       maskedArguments: call.arguments,
-                      realArguments: vault.unmaskDeep(call.arguments),
+                      realArguments: argumentsToRun(call, vault),
                     }),
                   vault,
                   maxIterations: lifecycle?.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS,

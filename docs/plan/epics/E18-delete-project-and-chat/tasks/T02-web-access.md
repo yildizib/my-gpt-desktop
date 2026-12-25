@@ -2,10 +2,10 @@
 id: T02
 epic: E18
 title: Web access tools (web_fetch and web_search)
-status: created
+status: completed
 issue: 126
 branch: hotfix/125/delete-project-and-chat
-pr:
+pr: local (hotfix branch, merged into main and develop)
 ---
 ## Goal
 The model can read a web page and search the web through two built-in tools that run in the Rust core, without an API key, under the same approval and masking rules as SSH and MCP.
