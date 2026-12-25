@@ -33,7 +33,8 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .brand { font-weight: 700; letter-spacing: -0.01em; text-decoration: none; display: flex; align-items: center; gap: 10px; }
 .logo { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #a855f7); display: inline-block; }
-.menu { display: flex; align-items: center; gap: 26px; }
+.menu { display: flex; align-items: center; gap: 22px; }
+.menu a { white-space: nowrap; }
 .menu a { text-decoration: none; color: var(--muted); font-size: 15px; }
 .menu a:hover { color: var(--ink); }
 .menu .btn-nav { color: #fff; background: var(--ink); padding: 8px 16px; border-radius: 999px; }
@@ -83,10 +84,30 @@ h2 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -0.02em; line-height: 1.
 .feature li { margin: 6px 0; }
 .feature .shot { margin: 0; }
 
+/* how it works */
+.how { padding-top: 40px; scroll-margin-top: 40px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 32px; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; }
+.step .num { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.step h3 { margin: 12px 0 10px; font-size: 18px; }
+.step .msg { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-wrap: anywhere; }
+.step mark { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; background: var(--accent-soft); color: var(--accent); padding: 2px 6px; border-radius: 6px; }
+.step p { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+
+/* limits */
+.limits { padding-top: 24px; scroll-margin-top: 56px; }
+.tablewrap { overflow-x: auto; margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.limits table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; }
+.limits th, .limits td { text-align: left; vertical-align: top; padding: 14px 20px; border-top: 1px solid var(--line); width: 30%; }
+.limits thead th { border-top: 0; color: var(--muted); font-size: 14px; }
+.limits tbody th { font-weight: 600; width: 40%; }
+.limits .yes { color: #166534; }
+.limits .no { color: #92400e; }
+
 /* install */
 .install { background: #f4f4f2; }
 .os { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-top: 40px; }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
+.panel { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
 .panel h3 { margin: 0 0 6px; }
 .panel p { color: var(--muted); font-size: 15px; margin: 6px 0 14px; }
 .cmd { display: flex; align-items: center; gap: 10px; background: var(--dark); color: #e6e7ff; border-radius: 12px; padding: 14px 16px; }
@@ -108,9 +129,30 @@ footer { border-top: 1px solid var(--line); padding: 32px 0; color: var(--muted)
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
 @media (max-width: 860px) {
-  .points, .grid, .os { grid-template-columns: 1fr; }
+  .points, .grid, .os, .steps { grid-template-columns: 1fr; }
   .feature, .feature.flip { grid-template-columns: 1fr; gap: 24px; }
   .feature.flip .text { order: 0; }
   .menu a:not(.btn-nav) { display: none; }
   .hero { padding-top: 56px; }
+}
+
+@media (max-width: 640px) {
+  .hero { padding-left: 24px; padding-right: 24px; }
+  .menu { gap: 12px; }
+  .nav .wrap { padding: 0 16px; }
+  .brand { white-space: nowrap; font-size: 15px; }
+
+  /* the limits table becomes one block per row; the column name moves into the cell */
+  .limits table { display: block; min-width: 0; }
+  .limits tbody, .limits tr { display: block; }
+  .limits thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .limits tbody tr { padding: 16px 20px; border-top: 1px solid var(--line); }
+  .limits tbody tr:first-child { border-top: 0; }
+  .limits tbody th, .limits tbody td { display: block; width: auto; padding: 0; border: 0; }
+  .limits tbody td { margin-top: 10px; }
+  .limits td::before { display: block; color: var(--muted); font-size: 13px; }
+  .limits td:nth-child(2)::before { content: "Rules only, no Ollama"; }
+  .limits td:nth-child(3)::before { content: "Rules + Ollama"; }
+  html[lang="tr"] .limits td:nth-child(2)::before { content: "Yalnızca kurallar, Ollama yok"; }
+  html[lang="tr"] .limits td:nth-child(3)::before { content: "Kurallar + Ollama"; }
 }

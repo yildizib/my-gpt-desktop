@@ -3,8 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>my-gpt-desktop — a private desktop chat client for AI models</title>
-  <meta name="description" content="A desktop chat client that masks your private data on your own computer before it reaches an AI model. Folders, tags, documents and export included.">
+  <title>my-gpt-desktop — ChatGPT on your desktop, with private data masked</title>
+  <meta name="description" content="Use your own ChatGPT account on your desktop. Private values are masked on your computer before they are sent, and restored in the answer.">
+  <link rel="canonical" href="https://ibrahimyildiz.dev/my-gpt-desktop/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ibrahimyildiz.dev/my-gpt-desktop/">
+  <meta property="og:title" content="my-gpt-desktop — ChatGPT on your desktop, with private data masked">
+  <meta property="og:description" content="Use your own ChatGPT account on your desktop. Private values are masked on your computer before they are sent, and restored in the answer.">
+  <meta property="og:image" content="https://ibrahimyildiz.dev/my-gpt-desktop/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="627">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,9 +21,11 @@
     <div class="wrap">
       <a class="brand" href="#top"><span class="logo"></span> my-gpt-desktop</a>
       <nav class="menu">
+        <a href="#how" data-tr="Nasıl çalışır">How it works</a>
         <a href="#problem" data-tr="Neden">Why</a>
         <a href="#features" data-tr="Özellikler">Features</a>
         <a href="#screens" data-tr="Ekranlar">Screens</a>
+        <a href="#limits" data-tr="Sınırlar">Limits</a>
         <a href="https://github.com/yildizib/my-gpt-desktop">GitHub</a>
         <span class="lang" role="group" aria-label="Language">
           <button type="button" data-lang="en" aria-pressed="true">EN</button>
@@ -29,13 +40,25 @@
     <div class="hero wrap">
       <span class="pill" data-tr="Açık kaynak · Yerel öncelikli · macOS, Linux, Windows">Open source · Local-first · macOS, Linux, Windows</span>
       <h1 data-tr="Yapay zekâ modellerini özel verini vermeden kullan.">Use AI models without handing over your private data.</h1>
-      <p class="lead" data-tr="my-gpt-desktop, bilgisayarında isimleri, e-postaları, adresleri, anahtarları ve diğer özel değerleri bulan, hiçbir şey gönderilmeden önce yer tutucularla değiştiren bir masaüstü sohbet istemcisidir.">my-gpt-desktop is a desktop chat client that finds names, e-mails, addresses, keys and other private values on your computer and swaps them for placeholders before anything is sent.</p>
+      <p class="lead" data-tr="Kendi ChatGPT hesabınla giriş yap. Hassas değerler mesaj gönderilmeden önce bilgisayarında etiketlere çevrilir, cevapta gerçek halleri geri konur. Hazır kurallar tek başına çalışır. İsim, parola ve belgeler için Ollama ile yerel bir model ekle.">Sign in with your own ChatGPT account. Private values become placeholders on your computer before a message is sent, and the real ones come back in the answer. Built-in rules work on their own. Add a local model with Ollama for names, passwords and documents.</p>
       <div class="cta">
         <a class="btn primary" href="#install" data-tr="Kur">Install</a>
         <a class="btn" href="https://github.com/yildizib/my-gpt-desktop" data-tr="GitHub'da gör">View on GitHub</a>
       </div>
       <div class="shot"><img src="assets/chat.png" alt="The chat view with folders, tags and a table answer" data-tr-alt="Klasörler, etiketler ve tablo cevabı olan sohbet ekranı" width="1700" height="1075"></div>
     </div>
+
+    <section class="how" id="how">
+      <div class="wrap">
+        <span class="kicker" data-tr="Nasıl çalışır">How it works</span>
+        <h2 data-tr="Model soruyu görür, maskelenen değerleri görmez.">The model sees the question, not the masked values.</h2>
+        <div class="steps">
+          <div class="step"><span class="num">1</span><h3 data-tr="Sen yazarsın">You write</h3><div class="msg" data-tr="&lt;b&gt;ayse@firma.com&lt;/b&gt; adresine &lt;b&gt;10.0.4.12&lt;/b&gt; sunucusu için yanıt hazırla.">Draft a reply to <b>anna@company.com</b> about server <b>10.0.4.12</b>.</div><p data-tr="Her zamanki gibi yaz.">Write as you normally do.</p></div>
+          <div class="step"><span class="num">2</span><h3 data-tr="Model bunu görür">The model sees</h3><div class="msg" data-tr="&lt;mark&gt;&amp;lt;EMAIL_1&amp;gt;&lt;/mark&gt; adresine &lt;mark&gt;&amp;lt;IP_1&amp;gt;&lt;/mark&gt; sunucusu için yanıt hazırla.">Draft a reply to <mark>&lt;EMAIL_1&gt;</mark> about server <mark>&lt;IP_1&gt;</mark>.</div><p data-tr="Neyin gönderildiğini “What the model saw” penceresinde aynen görürsün.">Open “What the model saw” to check exactly what was sent.</p></div>
+          <div class="step"><span class="num">3</span><h3 data-tr="Sen okursun">You read</h3><div class="msg" data-tr="Merhaba, &lt;b&gt;10.0.4.12&lt;/b&gt; üzerindeki çalışma bitti. Ayrıntıları &lt;b&gt;ayse@firma.com&lt;/b&gt; adresine iletiyorum.">Hi, the work on <b>10.0.4.12</b> is done. I am sending the details to <b>anna@company.com</b>.</div><p data-tr="Etiketler ekranında gerçek değerlere döner.">Placeholders turn back into real values on your screen.</p></div>
+        </div>
+      </div>
+    </section>
 
     <section class="problem" id="problem">
       <div class="wrap">
@@ -54,11 +77,11 @@
       <div class="wrap">
         <span class="kicker" data-tr="Neden var">Why it exists</span>
         <h2 data-tr="Cevabı al. Sırları sakla.">Keep the answer. Keep the secrets.</h2>
-        <p class="sub" data-tr="Model <code>&lt;PERSON_1&gt;</code> gibi yer tutucuları görür. Cevap gelince gerçek değerlerin ekranında geri konur. Eşleştirme bilgisayarından hiç çıkmaz.">The model sees placeholders such as <code>&lt;PERSON_1&gt;</code>. The answer comes back and your real values are put back on your screen. The mapping never leaves your computer.</p>
+        <p class="sub" data-tr="Model <code>&lt;EMAIL_1&gt;</code> gibi yer tutucuları görür. Cevap gelince gerçek değerlerin ekranında geri konur. Eşleştirme bilgisayarından hiç çıkmaz.">The model sees placeholders such as <code>&lt;EMAIL_1&gt;</code>. The answer comes back and your real values are put back on your screen. The mapping never leaves your computer.</p>
         <div class="grid">
-          <div class="card"><div class="ico">🛡️</div><h3 data-tr="Veri maskeleme">Data masking</h3><p data-tr="Hazır ve kendi kurallarınla e-posta, numara, sunucu adı ve tanımladığın her şeyi maskele.">Built-in and custom rules mask e-mails, numbers, hosts and anything you define.</p></div>
-          <div class="card"><div class="ico">🧠</div><h3 data-tr="Yerel yardımcı model">Local helper model</h3><p data-tr="İsteğe bağlı yerel model (Ollama), kuralların bulamadığı isimleri ve değerleri makineni terk etmeden bulur.">An optional local model (Ollama) finds names and other values that rules cannot, without leaving your machine.</p></div>
-          <div class="card"><div class="ico">📄</div><h3 data-tr="Önce kontrol edilen belgeler">Documents, checked first</h3><p data-tr="PDF, Word, Excel ya da metin ekle. İçindeki özel değerler göndermeden önce listelenir.">Attach PDF, Word, Excel or text. Private values inside are listed before you send.</p></div>
+          <div class="card"><div class="ico">🛡️</div><h3 data-tr="Veri maskeleme">Data masking</h3><p data-tr="Mesajlarındaki e-posta, IPv4 adresi ve iç sunucu adları hazır kurallarla, Ollama olmadan da maskelenir. Proje kodu, müşteri numarası ya da başka her şey için kendi kuralını ekle.">E-mails, IPv4 addresses and internal host names in your messages are masked out of the box, without Ollama. Add your own rules for project codes, customer numbers or anything else.</p></div>
+          <div class="card"><div class="ico">🧠</div><h3 data-tr="Yerel yardımcı model">Local helper model</h3><p data-tr="Ollama ile bilgisayarındaki bir model isim, parola, adres, telefon ve hesap numaralarını da arar. İsteğe bağlıdır ve yerelde çalışır.">With Ollama, a model on your machine also looks for names, passwords, addresses, phone and account numbers. Optional, and it runs locally.</p></div>
+          <div class="card"><div class="ico">📄</div><h3 data-tr="Önce kontrol edilen belgeler">Documents, checked first</h3><p data-tr="PDF, Word, Excel ya da metin ekle. Bulunan özel değerler göndermeden önce listelenir. Yerel model açıksa maskeleyip gönderebilirsin.">Attach PDF, Word, Excel or text. The private values found are listed before you send. With the local model on, you can mask and send.</p></div>
           <div class="card"><div class="ico">🗂️</div><h3 data-tr="Klasörler ve etiketler">Folders and tags</h3><p data-tr="Sohbetleri projelere, klasörlere ve renkli etiketlere ayır, sonra kolayca bul.">Classify chats into projects, folders and coloured tags, then find them again.</p></div>
           <div class="card"><div class="ico">📤</div><h3 data-tr="Dışa aktarma">Export</h3><p data-tr="Bir sohbeti, klasörü ya da projeyi Markdown olarak kaydet. Değerler maskeli ya da geri konmuş, seçim senin.">Save a chat, a folder or a project as Markdown, with values masked or restored, your choice.</p></div>
           <div class="card"><div class="ico">🔧</div><h3 data-tr="SSH ve MCP araçları">SSH and MCP tools</h3><p data-tr="Modelin salt okunur komutlar ve MCP araçları çalıştırmasına izin ver. Çıktı dönerken maskelenir.">Let the model run read-only commands and MCP tools. Output is masked on the way back.</p></div>
@@ -97,6 +120,25 @@
           </div>
           <div class="shot"><img src="assets/export.png" alt="The export dialog" data-tr-alt="Dışa aktarma penceresi" loading="lazy" width="1700" height="1075"></div>
         </div>
+      </div>
+    </section>
+
+    <section class="limits" id="limits">
+      <div class="wrap">
+        <span class="kicker" data-tr="Sınırlarını bil">Know the limits</span>
+        <h2 data-tr="Ne maskelenir, ne maskelenmez.">What is masked, and what is not.</h2>
+        <p class="sub" data-tr="Hiçbir maskeleme her şeyi yakalamaz. Önemli bir şey gönderirken yine de göz at.">No masking catches everything. Look over what you send when it matters.</p>
+        <div class="tablewrap"><table role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" data-tr="Mesajında ya da dosyanda">In your message or file</th><th role="columnheader" data-tr="Yalnızca kurallar, Ollama yok">Rules only, no Ollama</th><th role="columnheader" data-tr="Kurallar + Ollama">Rules + Ollama</th></tr></thead>
+          <tbody role="rowgroup">
+            <tr role="row"><th scope="row" role="rowheader" data-tr="Mesajdaki e-posta, IPv4 adresi, iç sunucu adı">E-mail, IPv4 address, internal host name in a message</th><td role="cell" class="yes" data-tr="Maskelenir">Masked</td><td role="cell" class="yes" data-tr="Maskelenir">Masked</td></tr>
+            <tr role="row"><th scope="row" role="rowheader" data-tr="Mesajdaki isim, parola, adres, telefon ya da hesap numarası">Name, password, address, phone or account number in a message</th><td role="cell" class="no" data-tr="Yalnızca kendi kuralınla">Only with your own rule</td><td role="cell" class="yes" data-tr="Yerel model arar, bulunan maskelenir">Searched by the local model, then masked</td></tr>
+            <tr role="row"><th scope="row" role="rowheader" data-tr="PDF, Word, Excel ve metin dosyaları">PDF, Word, Excel and text files</th><td role="cell" class="no" data-tr="Bulunanlar listelenir, maskesiz gider">Findings listed, sent unmasked</td><td role="cell" class="yes" data-tr="Bulunanlar listelenir, maskelenip gönderilir">Findings listed, then mask and send</td></tr>
+            <tr role="row"><th scope="row" role="rowheader" data-tr="Görseller">Images</th><td role="cell" class="no" data-tr="Kontrol edilmez, olduğu gibi gider">Not checked, sent as they are</td><td role="cell" class="no" data-tr="Metni yerel görüntü modeli kontrol eder, görsel olduğu gibi gider">Text checked by a local vision model, image sent as it is</td></tr>
+            <tr role="row"><th scope="row" role="rowheader" data-tr="Taranmış PDF’ler">Scanned PDFs</th><td role="cell" class="no" data-tr="Henüz okunamaz">Cannot be read yet</td><td role="cell" class="no" data-tr="Henüz okunamaz">Cannot be read yet</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note" data-tr="my-gpt-desktop hâlâ geliştirme aşamasında. Bugün ChatGPT ile, kendi hesabınla ya da API anahtarınla çalışır.">my-gpt-desktop is still in development. It works with ChatGPT today, through your account or an API key.</p>
       </div>
     </section>
 
@@ -139,7 +181,7 @@
 
   <footer>
     <div class="wrap">
-      <span data-tr="my-gpt-desktop · açık kaynak">my-gpt-desktop · open source</span>
+      <span data-tr="my-gpt-desktop · açık kaynak · bağımsız bir projedir, OpenAI ile bağlantısı yoktur">my-gpt-desktop · open source · an independent project, not affiliated with OpenAI</span>
       <a href="https://github.com/yildizib/my-gpt-desktop">github.com/yildizib/my-gpt-desktop</a>
     </div>
   </footer>
@@ -147,12 +189,12 @@
   <script>
     (function () {
       var TITLE = {
-        en: "my-gpt-desktop — a private desktop chat client for AI models",
-        tr: "my-gpt-desktop — yapay zekâ modelleri için özel masaüstü sohbet istemcisi"
+        en: "my-gpt-desktop — ChatGPT on your desktop, with private data masked",
+        tr: "my-gpt-desktop — ChatGPT masaüstünde, hassas veriler maskeli"
       };
       var DESC = {
-        en: "A desktop chat client that masks your private data on your own computer before it reaches an AI model. Folders, tags, documents and export included.",
-        tr: "Özel verini, bir yapay zekâ modeline ulaşmadan önce kendi bilgisayarında maskeleyen masaüstü sohbet istemcisi. Klasörler, etiketler, belgeler ve dışa aktarma dahil."
+        en: "Use your own ChatGPT account on your desktop. Private values are masked on your computer before they are sent, and restored in the answer.",
+        tr: "Kendi ChatGPT hesabını masaüstünde kullan. Hassas değerler gönderilmeden önce bilgisayarında maskelenir, cevapta geri konur."
       };
       var COPIED = { en: "Copied", tr: "Kopyalandı" };
       var current = "en";
