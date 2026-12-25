@@ -2,10 +2,10 @@
 id: T02
 epic: E13
 title: Read text, markdown, code and CSV
-status: created
+status: completed
 issue: 82
-branch:
-pr:
+branch: feature/82/read-text-files
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Turn plain text files into text for the model.

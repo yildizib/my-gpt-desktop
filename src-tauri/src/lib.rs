@@ -71,6 +71,7 @@ pub fn run() {
             commands::add_attachment,
             commands::list_attachments,
             commands::remove_attachment,
+            commands::read_attachment_text,
             commands::search_chat_ids,
             commands::list_messages,
             commands::add_message,

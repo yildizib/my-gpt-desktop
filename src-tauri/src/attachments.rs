@@ -69,11 +69,82 @@ pub fn detect_kind(bytes: &[u8]) -> Result<Kind, String> {
                 .to_owned(),
         );
     }
-    let head = &bytes[..bytes.len().min(8192)];
-    if head.contains(&0) || std::str::from_utf8(bytes).is_err() {
+    if decode_text(bytes).is_none() {
         return Err("this kind of file is not supported".to_owned());
     }
     Ok(Kind::Text)
+}
+
+/// The text of a file in any common encoding (UTF-8, UTF-16 with a mark, or the legacy encoding
+/// the content looks like), or `None` when the bytes are binary data and not text.
+pub fn decode_text(bytes: &[u8]) -> Option<String> {
+    let (encoding, body) = match encoding_rs::Encoding::for_bom(bytes) {
+        Some((encoding, length)) => (encoding, &bytes[length..]),
+        None => {
+            let head = &bytes[..bytes.len().min(8192)];
+            if head.contains(&0) {
+                return None;
+            }
+            if std::str::from_utf8(bytes).is_ok() {
+                (encoding_rs::UTF_8, bytes)
+            } else {
+                let mut detector =
+                    chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
+                detector.feed(bytes, true);
+                (detector.guess(None, chardetng::Utf8Detection::Allow), bytes)
+            }
+        }
+    };
+    let (text, _, _) = encoding.decode(body);
+    // data that merely decodes is not text: it must not be full of control characters
+    let total = text.chars().count().max(1);
+    let controls = text
+        .chars()
+        .filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+        .count();
+    (controls * 50 <= total).then(|| text.into_owned())
+}
+
+/// The longest text of one file that goes to the model.
+pub const MAX_TEXT_CHARS: usize = 100_000;
+
+/// The text of an attached file for the model.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtractedText {
+    pub text: String,
+    /// The file was longer than the limit and was cut.
+    pub cut: bool,
+}
+
+/// Cuts a text at the limit and says so inside the text.
+pub fn limit_text(text: String) -> ExtractedText {
+    if text.chars().count() <= MAX_TEXT_CHARS {
+        return ExtractedText { text, cut: false };
+    }
+    let mut kept: String = text.chars().take(MAX_TEXT_CHARS).collect();
+    kept.push_str(&format!(
+        "\n[The file was cut here: only the first {MAX_TEXT_CHARS} characters are included.]"
+    ));
+    ExtractedText {
+        text: kept,
+        cut: true,
+    }
+}
+
+/// Reads the text of an attachment of a kind that has a reader.
+pub fn extract_text(root: &Path, attachment: &Attachment) -> Result<ExtractedText, String> {
+    let bytes = read_file(root, attachment)
+        .map_err(|error| format!("{} could not be read: {error}", attachment.name))?;
+    match attachment.kind.as_str() {
+        "text" => decode_text(&bytes)
+            .map(limit_text)
+            .ok_or_else(|| format!("{}: this kind of file is not supported", attachment.name)),
+        other => Err(format!(
+            "{}: a {other} file cannot be read yet",
+            attachment.name
+        )),
+    }
 }
 
 /// Where the copy of an attachment lives.
@@ -122,8 +193,7 @@ pub fn attach(
     Ok(attachment)
 }
 
-/// The bytes of an attached file (the readers of E13-T02 use it; until then only tests do).
-#[cfg(test)]
+/// The bytes of an attached file.
 pub fn read_file(root: &Path, attachment: &Attachment) -> std::io::Result<Vec<u8>> {
     std::fs::read(file_path(root, &attachment.chat_id, &attachment.id))
 }
@@ -173,6 +243,7 @@ mod tests {
         );
         assert!(detect_kind(b"PK\x03\x04 other.bin").is_err());
         assert!(detect_kind(&[0, 1, 2, 3, 0xff]).is_err());
+        assert!(detect_kind(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 0x80, 0x81, 0xfe]).is_err());
         assert!(detect_kind(b"").is_err());
         assert!(
             detect_kind(&[0xD0, 0xCF, 0x11, 0xE0, 1])
@@ -232,6 +303,65 @@ mod tests {
         // the next file still attaches
         attach(&store, &root, &chat.id, "ok.txt", b"ok").unwrap();
         assert_eq!(store.list_attachments(&chat.id).unwrap().len(), 1);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C5_text_in_common_encodings_is_read_as_text() {
+        assert_eq!(
+            decode_text("héllo wörld ✓\n".as_bytes()).unwrap(),
+            "héllo wörld ✓\n"
+        );
+        // UTF-8 with a byte order mark
+        assert_eq!(decode_text(b"\xEF\xBB\xBFabc").unwrap(), "abc");
+        // UTF-16 little endian with a mark
+        assert_eq!(decode_text(b"\xFF\xFEa\x00b\x00").unwrap(), "ab");
+        // a Turkish text in Windows-1254 (ş = 0xFE, ı = 0xFD)
+        let latin = b"Merhaba d\xFCnya, \xFEu \xFDs\xFD\xFDk g\xFCn\xFC.";
+        let text = decode_text(latin).unwrap();
+        assert!(text.contains("dünya") && text.contains("şu"));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C6_a_binary_file_with_a_text_name_is_refused() {
+        let store = Store::open_in_memory().unwrap();
+        let root = temp_root("binary");
+        let chat = store.create_chat("Chat", None, "").unwrap();
+        let reason = attach(
+            &store,
+            &root,
+            &chat.id,
+            "data.txt",
+            &[0, 159, 146, 150, 0, 1],
+        )
+        .unwrap_err();
+        assert!(reason.contains("not supported"));
+        assert!(store.list_attachments(&chat.id).unwrap().is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C7_a_long_file_is_cut_at_the_limit_and_says_so() {
+        let short = limit_text("abc".to_owned());
+        assert!(!short.cut && short.text == "abc");
+        let long = limit_text("é".repeat(MAX_TEXT_CHARS + 10));
+        assert!(long.cut);
+        assert!(long.text.starts_with(&"é".repeat(MAX_TEXT_CHARS)));
+        assert!(long.text.contains("The file was cut here"));
+        assert!(long.text.contains(&MAX_TEXT_CHARS.to_string()));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E13_C5_an_attached_text_file_is_read_back_from_its_copy() {
+        let store = Store::open_in_memory().unwrap();
+        let root = temp_root("extract");
+        let chat = store.create_chat("Chat", None, "").unwrap();
+        let attachment = attach(&store, &root, &chat.id, "a.csv", b"a,b\n1,2\n").unwrap();
+        assert_eq!(extract_text(&root, &attachment).unwrap().text, "a,b\n1,2\n");
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

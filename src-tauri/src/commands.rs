@@ -292,6 +292,18 @@ pub fn list_attachments(
     with_store(&state, |store| store.list_attachments(&chat_id))
 }
 
+/// The text of an attached file, read on this computer.
+#[tauri::command]
+pub fn read_attachment_text(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    id: String,
+) -> Result<attachments::ExtractedText, String> {
+    let attachment = with_store(&state, |store| store.get_attachment(&id))?
+        .ok_or_else(|| "the file is not attached any more".to_owned())?;
+    attachments::extract_text(&files.0, &attachment)
+}
+
 #[tauri::command]
 pub fn remove_attachment(
     state: State<'_, AppState>,
