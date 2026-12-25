@@ -12,52 +12,56 @@
     <div class="wrap">
       <a class="brand" href="#top"><span class="logo"></span> my-gpt-desktop</a>
       <nav class="menu">
-        <a href="#problem">Why</a>
-        <a href="#features">Features</a>
-        <a href="#screens">Screens</a>
+        <a href="#problem" data-tr="Neden">Why</a>
+        <a href="#features" data-tr="Özellikler">Features</a>
+        <a href="#screens" data-tr="Ekranlar">Screens</a>
         <a href="https://github.com/yildizib/my-gpt-desktop">GitHub</a>
-        <a class="btn-nav" href="#install">Install</a>
+        <span class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+        </span>
+        <a class="btn-nav" href="#install" data-tr="Kur">Install</a>
       </nav>
     </div>
   </header>
 
   <main id="top">
     <div class="hero wrap">
-      <span class="pill">Open source · Local-first · macOS, Linux, Windows</span>
-      <h1>Use AI models without handing over your private data.</h1>
-      <p class="lead">my-gpt-desktop is a desktop chat client that finds names, e-mails, addresses, keys and other private values on your computer and swaps them for placeholders before anything is sent.</p>
+      <span class="pill" data-tr="Açık kaynak · Yerel öncelikli · macOS, Linux, Windows">Open source · Local-first · macOS, Linux, Windows</span>
+      <h1 data-tr="Yapay zekâ modellerini özel verini vermeden kullan.">Use AI models without handing over your private data.</h1>
+      <p class="lead" data-tr="my-gpt-desktop, bilgisayarında isimleri, e-postaları, adresleri, anahtarları ve diğer özel değerleri bulan, hiçbir şey gönderilmeden önce yer tutucularla değiştiren bir masaüstü sohbet istemcisidir.">my-gpt-desktop is a desktop chat client that finds names, e-mails, addresses, keys and other private values on your computer and swaps them for placeholders before anything is sent.</p>
       <div class="cta">
-        <a class="btn primary" href="#install">Install</a>
-        <a class="btn" href="https://github.com/yildizib/my-gpt-desktop">View on GitHub</a>
+        <a class="btn primary" href="#install" data-tr="Kur">Install</a>
+        <a class="btn" href="https://github.com/yildizib/my-gpt-desktop" data-tr="GitHub'da gör">View on GitHub</a>
       </div>
-      <div class="shot"><img src="assets/chat.png" alt="The chat view with folders, tags and a table answer" width="1700" height="1075"></div>
+      <div class="shot"><img src="assets/chat.png" alt="The chat view with folders, tags and a table answer" data-tr-alt="Klasörler, etiketler ve tablo cevabı olan sohbet ekranı" width="1700" height="1075"></div>
     </div>
 
     <section class="problem" id="problem">
       <div class="wrap">
-        <span class="kicker">The problem</span>
-        <h2>Pasting real work into a chat box is a quiet leak.</h2>
-        <p class="sub">Invoices, server logs, customer mails and contracts are exactly what AI is good at helping with, and exactly what you should not upload as is. Most people choose between safety and usefulness.</p>
+        <span class="kicker" data-tr="Sorun">The problem</span>
+        <h2 data-tr="Gerçek işi sohbet kutusuna yapıştırmak sessiz bir sızıntıdır.">Pasting real work into a chat box is a quiet leak.</h2>
+        <p class="sub" data-tr="Faturalar, sunucu günlükleri, müşteri yazışmaları ve sözleşmeler yapay zekânın en çok işe yaradığı şeylerdir ve olduğu gibi yüklememen gereken şeylerdir. Çoğu kişi güvenlik ile verimlilik arasında seçim yapar.">Invoices, server logs, customer mails and contracts are exactly what AI is good at helping with, and exactly what you should not upload as is. Most people choose between safety and usefulness.</p>
         <div class="points">
-          <div class="point"><h3>Private values travel</h3><p>Names, mail addresses, IP addresses and keys end up on someone else's server and in someone else's logs.</p></div>
-          <div class="point"><h3>Manual redaction does not scale</h3><p>Editing every prompt by hand is slow, easy to forget and easy to get wrong.</p></div>
-          <div class="point"><h3>Chats become a mess</h3><p>Long histories without folders, tags or export are hard to find, keep and share.</p></div>
+          <div class="point"><h3 data-tr="Özel değerler yola çıkar">Private values travel</h3><p data-tr="İsimler, e-posta ve IP adresleri ile anahtarlar başkasının sunucusunda ve günlüklerinde kalır.">Names, mail addresses, IP addresses and keys end up on someone else's server and in someone else's logs.</p></div>
+          <div class="point"><h3 data-tr="Elle temizlik ölçeklenmez">Manual redaction does not scale</h3><p data-tr="Her mesajı elle düzenlemek yavaştır, unutması kolaydır ve hata yapmak kolaydır.">Editing every prompt by hand is slow, easy to forget and easy to get wrong.</p></div>
+          <div class="point"><h3 data-tr="Sohbetler dağınık kalır">Chats become a mess</h3><p data-tr="Klasörsüz, etiketsiz ve dışa aktarmasız uzun geçmişleri bulmak, saklamak ve paylaşmak zordur.">Long histories without folders, tags or export are hard to find, keep and share.</p></div>
         </div>
       </div>
     </section>
 
     <section id="features">
       <div class="wrap">
-        <span class="kicker">Why it exists</span>
-        <h2>Keep the answer. Keep the secrets.</h2>
-        <p class="sub">The model sees placeholders such as <code>&lt;PERSON_1&gt;</code>. The answer comes back and your real values are put back on your screen. The mapping never leaves your computer.</p>
+        <span class="kicker" data-tr="Neden var">Why it exists</span>
+        <h2 data-tr="Cevabı al. Sırları sakla.">Keep the answer. Keep the secrets.</h2>
+        <p class="sub" data-tr="Model <code>&lt;PERSON_1&gt;</code> gibi yer tutucuları görür. Cevap gelince gerçek değerlerin ekranında geri konur. Eşleştirme bilgisayarından hiç çıkmaz.">The model sees placeholders such as <code>&lt;PERSON_1&gt;</code>. The answer comes back and your real values are put back on your screen. The mapping never leaves your computer.</p>
         <div class="grid">
-          <div class="card"><div class="ico">🛡️</div><h3>Data masking</h3><p>Built-in and custom rules mask e-mails, numbers, hosts and anything you define.</p></div>
-          <div class="card"><div class="ico">🧠</div><h3>Local helper model</h3><p>An optional local model (Ollama) finds names and other values that rules cannot, without leaving your machine.</p></div>
-          <div class="card"><div class="ico">📄</div><h3>Documents, checked first</h3><p>Attach PDF, Word, Excel or text. Private values inside are listed before you send.</p></div>
-          <div class="card"><div class="ico">🗂️</div><h3>Folders and tags</h3><p>Classify chats into projects, folders and coloured tags, then find them again.</p></div>
-          <div class="card"><div class="ico">📤</div><h3>Export</h3><p>Save a chat, a folder or a project as Markdown, with values masked or restored, your choice.</p></div>
-          <div class="card"><div class="ico">🔧</div><h3>SSH and MCP tools</h3><p>Let the model run read-only commands and MCP tools. Output is masked on the way back.</p></div>
+          <div class="card"><div class="ico">🛡️</div><h3 data-tr="Veri maskeleme">Data masking</h3><p data-tr="Hazır ve kendi kurallarınla e-posta, numara, sunucu adı ve tanımladığın her şeyi maskele.">Built-in and custom rules mask e-mails, numbers, hosts and anything you define.</p></div>
+          <div class="card"><div class="ico">🧠</div><h3 data-tr="Yerel yardımcı model">Local helper model</h3><p data-tr="İsteğe bağlı yerel model (Ollama), kuralların bulamadığı isimleri ve değerleri makineni terk etmeden bulur.">An optional local model (Ollama) finds names and other values that rules cannot, without leaving your machine.</p></div>
+          <div class="card"><div class="ico">📄</div><h3 data-tr="Önce kontrol edilen belgeler">Documents, checked first</h3><p data-tr="PDF, Word, Excel ya da metin ekle. İçindeki özel değerler göndermeden önce listelenir.">Attach PDF, Word, Excel or text. Private values inside are listed before you send.</p></div>
+          <div class="card"><div class="ico">🗂️</div><h3 data-tr="Klasörler ve etiketler">Folders and tags</h3><p data-tr="Sohbetleri projelere, klasörlere ve renkli etiketlere ayır, sonra kolayca bul.">Classify chats into projects, folders and coloured tags, then find them again.</p></div>
+          <div class="card"><div class="ico">📤</div><h3 data-tr="Dışa aktarma">Export</h3><p data-tr="Bir sohbeti, klasörü ya da projeyi Markdown olarak kaydet. Değerler maskeli ya da geri konmuş, seçim senin.">Save a chat, a folder or a project as Markdown, with values masked or restored, your choice.</p></div>
+          <div class="card"><div class="ico">🔧</div><h3 data-tr="SSH ve MCP araçları">SSH and MCP tools</h3><p data-tr="Modelin salt okunur komutlar ve MCP araçları çalıştırmasına izin ver. Çıktı dönerken maskelenir.">Let the model run read-only commands and MCP tools. Output is masked on the way back.</p></div>
         </div>
       </div>
     </section>
@@ -66,51 +70,55 @@
       <div class="wrap">
         <div class="feature">
           <div class="text">
-            <span class="kicker">Security</span>
-            <h3>See what is private before it is sent.</h3>
-            <p>When a file contains private values, a dialog lists them first. You decide what goes out, or cancel.</p>
-            <ul><li>Values found by rules, by the local model and by what the chat already knows</li><li>Hidden by default, shown on request</li><li>If the local model could not check, you are told</li></ul>
+            <span class="kicker" data-tr="Güvenlik">Security</span>
+            <h3 data-tr="Gönderilmeden önce neyin özel olduğunu gör.">See what is private before it is sent.</h3>
+            <p data-tr="Bir dosya özel değer içeriyorsa önce bir pencere bunları listeler. Neyin gideceğine sen karar verirsin ya da vazgeçersin.">When a file contains private values, a dialog lists them first. You decide what goes out, or cancel.</p>
+            <ul>
+              <li data-tr="Kurallarla, yerel modelle ve sohbetin zaten bildikleriyle bulunan değerler">Values found by rules, by the local model and by what the chat already knows</li>
+              <li data-tr="Varsayılan olarak gizli, istenince gösterilir">Hidden by default, shown on request</li>
+              <li data-tr="Yerel model kontrol edemediyse bu sana söylenir">If the local model could not check, you are told</li>
+            </ul>
           </div>
-          <div class="shot"><img src="assets/check.png" alt="The private-data check dialog" loading="lazy" width="1700" height="1075"></div>
+          <div class="shot"><img src="assets/check.png" alt="The private-data check dialog" data-tr-alt="Özel veri kontrol penceresi" loading="lazy" width="1700" height="1075"></div>
         </div>
         <div class="feature flip">
           <div class="text">
-            <span class="kicker">Masking</span>
-            <h3>Rules you can read and change.</h3>
-            <p>Every rule has a name, a kind, a pattern and a switch. Add your own for project codes, customer ids or anything else.</p>
+            <span class="kicker" data-tr="Maskeleme">Masking</span>
+            <h3 data-tr="Okuyup değiştirebileceğin kurallar.">Rules you can read and change.</h3>
+            <p data-tr="Her kuralın bir adı, türü, deseni ve anahtarı vardır. Proje kodları, müşteri numaraları ya da başka her şey için kendi kuralını ekle.">Every rule has a name, a kind, a pattern and a switch. Add your own for project codes, customer ids or anything else.</p>
           </div>
-          <div class="shot"><img src="assets/masking.png" alt="The masking rules in settings" loading="lazy" width="1700" height="1075"></div>
+          <div class="shot"><img src="assets/masking.png" alt="The masking rules in settings" data-tr-alt="Ayarlardaki maskeleme kuralları" loading="lazy" width="1700" height="1075"></div>
         </div>
         <div class="feature">
           <div class="text">
-            <span class="kicker">Export</span>
-            <h3>Take your work with you.</h3>
-            <p>Export one chat or a whole folder tree to Markdown files. Choose masked for sharing, or raw for yourself.</p>
+            <span class="kicker" data-tr="Dışa aktarma">Export</span>
+            <h3 data-tr="İşini yanında götür.">Take your work with you.</h3>
+            <p data-tr="Bir sohbeti ya da klasör ağacının tamamını Markdown dosyalarına aktar. Paylaşmak için maskeli, kendin için ham seç.">Export one chat or a whole folder tree to Markdown files. Choose masked for sharing, or raw for yourself.</p>
           </div>
-          <div class="shot"><img src="assets/export.png" alt="The export dialog" loading="lazy" width="1700" height="1075"></div>
+          <div class="shot"><img src="assets/export.png" alt="The export dialog" data-tr-alt="Dışa aktarma penceresi" loading="lazy" width="1700" height="1075"></div>
         </div>
       </div>
     </section>
 
     <section class="install" id="install">
       <div class="wrap">
-        <span class="kicker">Install</span>
-        <h2>Up and running in a minute.</h2>
-        <p class="sub">Builds come from the latest GitHub release. They are not code-signed yet, so your system may ask you to confirm the first start.</p>
+        <span class="kicker" data-tr="Kurulum">Install</span>
+        <h2 data-tr="Bir dakikada hazır.">Up and running in a minute.</h2>
+        <p class="sub" data-tr="Sürümler GitHub'daki son release'ten gelir. Henüz imzalı değiller, bu yüzden sistemin ilk açılışta onay isteyebilir.">Builds come from the latest GitHub release. They are not code-signed yet, so your system may ask you to confirm the first start.</p>
         <div class="os">
           <div class="panel">
-            <h3>macOS and Linux</h3>
-            <p>One command downloads the right build for your machine and installs it.</p>
-            <div class="cmd"><code id="curl">curl -fsSL https://yildizib.github.io/my-gpt-desktop/install.sh | sh</code><button type="button" id="copy">Copy</button></div>
-            <p class="note">macOS installs to /Applications (Apple silicon and Intel). Linux (x86_64) installs an AppImage to ~/.local/bin. Prefer .deb or .rpm? They are on the release page.</p>
+            <h3>macOS &amp; Linux</h3>
+            <p data-tr="Tek komut makinene uygun sürümü indirir ve kurar.">One command downloads the right build for your machine and installs it.</p>
+            <div class="cmd"><code id="curl">curl -fsSL https://yildizib.github.io/my-gpt-desktop/install.sh | sh</code><button type="button" id="copy" data-tr="Kopyala">Copy</button></div>
+            <p class="note" data-tr="macOS'ta /Applications içine kurar (Apple silicon ve Intel). Linux'ta (x86_64) AppImage dosyasını ~/.local/bin içine koyar. .deb ya da .rpm mi istiyorsun? Release sayfasında var.">macOS installs to /Applications (Apple silicon and Intel). Linux (x86_64) installs an AppImage to ~/.local/bin. Prefer .deb or .rpm? They are on the release page.</p>
           </div>
           <div class="panel">
             <h3>Windows</h3>
-            <p>Download the installer and run it.</p>
+            <p data-tr="Kurulum dosyasını indir ve çalıştır.">Download the installer and run it.</p>
             <div class="dl">
-              <a class="btn primary" href="https://github.com/yildizib/my-gpt-desktop/releases/latest">Download from releases</a>
+              <a class="btn primary" href="https://github.com/yildizib/my-gpt-desktop/releases/latest" data-tr="Release sayfasından indir">Download from releases</a>
             </div>
-            <p class="note">Pick the file ending in <code>x64-setup.exe</code> (or the .msi).</p>
+            <p class="note" data-tr="<code>x64-setup.exe</code> ile biten dosyayı seç (ya da .msi).">Pick the file ending in <code>x64-setup.exe</code> (or the .msi).</p>
           </div>
         </div>
       </div>
@@ -119,11 +127,11 @@
     <section class="sponsor">
       <div class="wrap">
         <div class="box">
-          <span class="kicker">Sponsor</span>
+          <span class="kicker" data-tr="Sponsor">Sponsor</span>
           <h2>eHost</h2>
-          <p>A Turkish hosting provider since 2009. Web and WordPress hosting, VDS and dedicated servers, and domains on NVMe SSD with LiteSpeed, KVM virtualisation and an Istanbul data center. Free SSL, free site migration and 7/24 Turkish support.</p>
-          <div class="tags"><span>Web hosting</span><span>WordPress</span><span>VDS</span><span>Dedicated</span><span>Domains</span></div>
-          <a class="btn primary" href="https://www.ehost.com.tr" rel="sponsored noopener">Visit ehost.com.tr</a>
+          <p data-tr="2009'dan beri hizmet veren bir Türk hosting sağlayıcısı. Web ve WordPress hosting, VDS ve dedicated sunucular ile alan adları; NVMe SSD, LiteSpeed, KVM sanallaştırma ve İstanbul veri merkezi. Ücretsiz SSL, ücretsiz site taşıma ve 7/24 Türkçe destek.">A Turkish hosting provider since 2009. Web and WordPress hosting, VDS and dedicated servers, and domains on NVMe SSD with LiteSpeed, KVM virtualisation and an Istanbul data center. Free SSL, free site migration and 7/24 Turkish support.</p>
+          <div class="tags"><span>Web hosting</span><span>WordPress</span><span>VDS</span><span>Dedicated</span><span data-tr="Alan adı">Domains</span></div>
+          <a class="btn primary" href="https://www.ehost.com.tr" rel="sponsored noopener" data-tr="ehost.com.tr'yi ziyaret et">Visit ehost.com.tr</a>
         </div>
       </div>
     </section>
@@ -131,18 +139,61 @@
 
   <footer>
     <div class="wrap">
-      <span>my-gpt-desktop · open source</span>
+      <span data-tr="my-gpt-desktop · açık kaynak">my-gpt-desktop · open source</span>
       <a href="https://github.com/yildizib/my-gpt-desktop">github.com/yildizib/my-gpt-desktop</a>
     </div>
   </footer>
 
   <script>
-    document.getElementById("copy").addEventListener("click", function (e) {
-      var text = document.getElementById("curl").textContent;
-      var btn = e.currentTarget;
-      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done);
-    });
+    (function () {
+      var TITLE = {
+        en: "my-gpt-desktop — a private desktop chat client for AI models",
+        tr: "my-gpt-desktop — yapay zekâ modelleri için özel masaüstü sohbet istemcisi"
+      };
+      var DESC = {
+        en: "A desktop chat client that masks your private data on your own computer before it reaches an AI model. Folders, tags, documents and export included.",
+        tr: "Özel verini, bir yapay zekâ modeline ulaşmadan önce kendi bilgisayarında maskeleyen masaüstü sohbet istemcisi. Klasörler, etiketler, belgeler ve dışa aktarma dahil."
+      };
+      var COPIED = { en: "Copied", tr: "Kopyalandı" };
+      var current = "en";
+
+      function apply(lang) {
+        current = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-tr]").forEach(function (el) {
+          if (el.dataset.en === undefined) el.dataset.en = el.innerHTML;
+          el.innerHTML = lang === "tr" ? el.dataset.tr : el.dataset.en;
+        });
+        document.querySelectorAll("[data-tr-alt]").forEach(function (el) {
+          if (el.dataset.enAlt === undefined) el.dataset.enAlt = el.alt;
+          el.alt = lang === "tr" ? el.dataset.trAlt : el.dataset.enAlt;
+        });
+        document.title = TITLE[lang];
+        document.querySelector('meta[name="description"]').setAttribute("content", DESC[lang]);
+        document.querySelectorAll("[data-lang]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+        });
+        try { localStorage.setItem("lang", lang); } catch (e) {}
+      }
+
+      document.querySelectorAll("[data-lang]").forEach(function (b) {
+        b.addEventListener("click", function () { apply(b.dataset.lang); });
+      });
+
+      var wanted = new URLSearchParams(location.search).get("lang");
+      if (!wanted) { try { wanted = localStorage.getItem("lang"); } catch (e) {} }
+      if (wanted === "tr") apply("tr");
+
+      document.getElementById("copy").addEventListener("click", function (e) {
+        var btn = e.currentTarget;
+        var text = document.getElementById("curl").textContent;
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = COPIED[current];
+          setTimeout(function () { btn.textContent = current === "tr" ? btn.dataset.tr : btn.dataset.en; }, 1500);
+        });
+      });
+    })();
   </script>
 </body>
 </html>
