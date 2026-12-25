@@ -2,10 +2,10 @@
 id: T01
 epic: E16
 title: Version, notes and release
-status: created
+status: completed
 issue: 97
-branch:
-pr:
+branch: feature/97/release-0-2-0
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Prepare and publish v0.2.0.

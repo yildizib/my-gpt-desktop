@@ -6,10 +6,12 @@ A lightweight desktop chat client for ChatGPT, built with Tauri v2. Sign in with
 
 ## What it does
 
-- **Chat.** Projects and standalone chats, pinning and tags, streaming answers, model and project pickers, light and dark themes.
+- **Chat.** Projects, nested folders (drag and drop), standalone chats, pinning and coloured tags, streaming answers, model and project pickers, light and dark themes.
 - **Your account first.** Sign in with ChatGPT (OAuth) or use an API key. Tokens and keys live in the system keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service).
 - **Private data stays local.** A code filter and an editable list of masking rules replace values with placeholders such as `<EMAIL_1>` before the request; answers are unmasked on screen as they stream. "What the model received" shows exactly what was sent. Swear words can be blanked out with `***` and are never restored.
 - **A local helper.** With [Ollama](https://ollama.com) installed, a local model can find more private values (an editable instruction tells it what to look for) and can run chosen tasks so they never leave the machine.
+- **Documents.** Attach PDF, Word, Excel, text and image files. Before a send, the text of each file is checked on this computer (rules and the local model) and a dialog lists what was found: cancel, send as it is, or mask and send. Images are read by a local vision model when there is one. Scanned PDFs are reported as not checked (no OCR yet).
+- **Export.** Save a chat as Markdown or JSON, or a folder or project as a ZIP with its structure and a manifest. Exports are masked by default; a raw export is a deliberate choice with a warning.
 - **Rich answers.** Highlighted code with a copy button, tables, math (LaTeX), Mermaid diagrams and sandboxed HTML previews. Math, diagrams, HTML and markdown blocks have a Code / Preview switch. Everything is drawn locally; nothing is loaded from the network.
 - **Built-in tools.** SSH commands on hosts you list (agent, key or password login) and tools from MCP servers (stdio and HTTP). Every call needs your approval, and the model only sees masked values and host numbers.
 - **Local-first.** Chats are stored in a local SQLite database.
@@ -52,10 +54,12 @@ Tauri v2 ile yazılan, ChatGPT için hafif bir masaüstü sohbet istemcisi. Kend
 
 ### Neler yapar
 
-- **Sohbet.** Projeler ve bağımsız sohbetler, sabitleme ve etiket, akan cevaplar, model ve proje seçici, açık ve koyu tema.
+- **Sohbet.** Projeler, iç içe klasörler (sürükle bırak), bağımsız sohbetler, sabitleme ve renkli etiketler, akan cevaplar, model ve proje seçici, açık ve koyu tema.
 - **Önce kendi hesabın.** ChatGPT ile giriş (OAuth) ya da API anahtarı. Token ve anahtarlar sistemin anahtar deposunda durur (macOS Anahtar Zinciri, Windows Kimlik Bilgisi Yöneticisi, Linux Secret Service).
 - **Özel veri yerelde kalır.** Bir kod filtresi ve düzenlenebilir maskeleme kuralları, istekten önce değerleri `<EMAIL_1>` gibi yer tutuculara çevirir. Cevap akarken ekranda geri çevrilir. "Modelin aldığı" görünümü tam olarak neyin gönderildiğini gösterir. Küfürler `***` ile silinebilir ve asla geri gelmez.
 - **Yerel yardımcı.** [Ollama](https://ollama.com) kuruluysa yerel bir model daha fazla özel değer bulabilir (ne arayacağını düzenlenebilir bir yönerge söyler) ve seçilen işleri makineden çıkmadan yapabilir.
+- **Belgeler.** PDF, Word, Excel, metin ve resim dosyaları eklenir. Gönderimden önce her dosyanın metni bu bilgisayarda (kurallar ve yerel model) taranır ve bir pencere bulunanları listeler: iptal, olduğu gibi gönder ya da maskele ve gönder. Yerel görüntü modeli varsa resimler onunla okunur. Taranmış PDF'ler "kontrol edilemedi" olarak bildirilir (henüz OCR yok).
+- **Dışa aktarma.** Bir sohbet Markdown ya da JSON, bir klasör ya da proje yapısı ve manifestiyle ZIP olarak kaydedilir. Dışa aktarma varsayılan olarak maskelidir; ham dışa aktarma uyarılı, bilinçli bir seçimdir.
 - **Zengin cevaplar.** Renkli kod ve kopyala düğmesi, tablolar, matematik (LaTeX), Mermaid diyagramları ve korumalı HTML önizlemesi. Matematik, diyagram, HTML ve markdown bloklarında Kod / Önizleme anahtarı vardır. Her şey yerelde çizilir, ağdan bir şey yüklenmez.
 - **Yerleşik araçlar.** Listendeki sunucularda SSH komutları (agent, anahtar ya da parola ile giriş) ve MCP sunucularının araçları (stdio ve HTTP). Her çağrı onayına bağlıdır; model yalnızca maskeli değerleri ve sunucu numaralarını görür.
 - **Önce yerel.** Sohbetler yerel SQLite veritabanında tutulur.
