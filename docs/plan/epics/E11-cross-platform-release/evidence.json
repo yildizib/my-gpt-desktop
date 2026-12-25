@@ -1,0 +1,168 @@
+{
+  "epic": "E11",
+  "tag": "epic-E11-rc",
+  "commit": "f7fa0bd",
+  "date": "2026-12-25 05:21",
+  "criteria": {
+    "E11-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The keychain uses the system store of each OS (macOS Keychain, Windows Credential Manager, Linux Secret Service); the dependency is chosen per target.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/cross-platform.test.ts.E11_C1 the secret store of each system > chooses the keyring backend per target and has no backend for all systems"
+      ],
+      "test_file": [
+        "tests/quick/cross-platform.test.ts"
+      ]
+    },
+    "E11-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A web address opens through the system opener of each OS (`open`, `xdg-open`, `rundll32 url.dll,FileProtocolHandler`), and an address with `&` or a space is passed as one argument and never through a shell.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "my-gpt-desktop.open_url::tests::E11_C2_only_web_addresses_and_none_with_spaces_are_opened",
+        "my-gpt-desktop.open_url::tests::E11_C2_the_address_is_one_argument_and_not_given_to_a_shell"
+      ],
+      "test_file": [
+        "src-tauri/src/open_url.rs"
+      ]
+    },
+    "E11-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "On Windows the ssh password helper is a `.cmd` file that reads the secret from the environment of the ssh process without it appearing on any command line; on macOS and Linux it stays an executable `.sh`.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "my-gpt-desktop.ssh::tests::E11_C3_the_askpass_helper_reads_the_secret_from_the_environment_on_every_system"
+      ],
+      "test_file": [
+        "src-tauri/src/ssh.rs"
+      ]
+    },
+    "E11-C4": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The bundle targets are all three systems' installers and the Windows icon exists.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "my-gpt-desktop.tests::E01_C9_E11_C4_bundle_targets_are_desktop_installers_with_icons_for_every_system"
+      ],
+      "test_file": [
+        "src-tauri/src/lib.rs"
+      ]
+    },
+    "E11-C5": {
+      "kind": "manual",
+      "subtask": "T01",
+      "text": "The app starts and a chat works on Linux and on Windows (owner's check on a real machine).",
+      "result": "GREEN",
+      "date": "2026-12-25 05:22",
+      "note": "Owner confirmed in chat: the app runs on Linux and Windows"
+    },
+    "E11-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`.github/workflows/release.yml` runs when a release is published and can also be started by hand for a tag.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/release-workflow.test.ts.E11 release workflow > E11_C6 runs when a release is published and can be started by hand for a tag"
+      ],
+      "test_file": [
+        "tests/quick/release-workflow.test.ts"
+      ]
+    },
+    "E11-C7": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The build matrix covers macOS (Apple silicon and Intel), Ubuntu and Windows.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/release-workflow.test.ts.E11 release workflow > E11_C7 builds for macOS (Apple silicon and Intel), Linux and Windows"
+      ],
+      "test_file": [
+        "tests/quick/release-workflow.test.ts"
+      ]
+    },
+    "E11-C8": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Each job installs the system packages it needs, builds the frontend and the Tauri app, and uploads the installers to the release that triggered it.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/release-workflow.test.ts.E11 release workflow > E11_C8 installs the Linux packages, builds the app and attaches it to the release"
+      ],
+      "test_file": [
+        "tests/quick/release-workflow.test.ts"
+      ]
+    },
+    "E11-C9": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The workflow gets only the permission it needs (`contents: write`) and uses no secret other than the built-in `GITHUB_TOKEN`.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/release-workflow.test.ts.E11 release workflow > E11_C9 asks only for the permission it needs and uses no other secret"
+      ],
+      "test_file": [
+        "tests/quick/release-workflow.test.ts"
+      ]
+    },
+    "E11-C10": {
+      "kind": "manual",
+      "subtask": "T02",
+      "text": "A test release on GitHub produces installers for all three systems (owner publishes it).",
+      "result": "GREEN",
+      "date": "2026-12-25 05:22",
+      "note": "Owner confirmed in chat; v0.1.0 release has macOS dmg, Windows exe and msi, Linux deb rpm AppImage"
+    },
+    "E11-C11": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The README lists the current features, how to install and develop, the release workflow and the three systems, in English and Turkish, and no longer promises plugins or a planning-only status.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/cross-platform.test.ts.E11 documents > E11_C11 the README describes the current product in both languages"
+      ],
+      "test_file": [
+        "tests/quick/cross-platform.test.ts"
+      ]
+    },
+    "E11-C12": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The project profile names the real stack, the GitHub repository and the QA commands, and the lifecycle and coding notes no longer refer to a plugin SDK.",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/cross-platform.test.ts.E11 documents > E11_C12 the profile and lifecycle notes match the product"
+      ],
+      "test_file": [
+        "tests/quick/cross-platform.test.ts"
+      ]
+    },
+    "E11-C13": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "`DEPS_CMD` runs `pnpm audit` and `cargo audit`, and both report no known vulnerability at the moment (the old `katex` that `remark-math` pulled in is replaced by the one the app uses).",
+      "result": "GREEN",
+      "date": "2026-12-25 05:21",
+      "tests": [
+        "tests/quick/cross-platform.test.ts.E11_C13 dependency scan > is configured for npm and Rust and the old katex is overridden"
+      ],
+      "test_file": [
+        "tests/quick/cross-platform.test.ts"
+      ]
+    }
+  }
+}

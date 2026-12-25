@@ -1,7 +1,7 @@
 ---
 id: E11
 title: Cross-platform build and release (macOS, Linux, Windows)
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 69
 ---
 ## Goal
