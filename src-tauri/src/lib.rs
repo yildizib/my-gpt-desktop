@@ -1,6 +1,7 @@
 mod commands;
 pub mod db;
 mod google_oauth;
+mod mcp;
 mod oauth;
 mod ollama;
 mod provider;
@@ -28,7 +29,10 @@ pub fn run() {
                 Arc::clone(&hosts),
                 Box::new(ssh::SystemSsh),
             )))?;
+            let servers = Arc::new(mcp::McpManager::open(directory.join("mcp-servers.json")));
+            registry.add_set(servers.clone());
             app.manage(commands::Tools(Arc::new(registry)));
+            app.manage(commands::McpServers(servers));
             app.manage(commands::SshHosts(hosts));
             app.manage(commands::SignInCancel::default());
             Ok(())
@@ -72,6 +76,10 @@ pub fn run() {
             commands::list_ssh_hosts,
             commands::save_ssh_hosts,
             commands::accept_ssh_host_key,
+            commands::list_mcp_servers,
+            commands::save_mcp_servers,
+            commands::mcp_errors,
+            commands::test_mcp_server,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -14,10 +14,19 @@ pub trait Tool: Send + Sync {
     fn run(&self, arguments: &Value) -> Result<String, String>;
 }
 
+/// A group of tools that can change while the app runs (the tools of the MCP servers).
+pub trait ToolSet: Send + Sync {
+    fn definitions(&self) -> Vec<ToolDefinition>;
+
+    /// `None` when none of the tools in the set has that name.
+    fn call(&self, name: &str, arguments: &Value) -> Option<Result<String, String>>;
+}
+
 /// The tools of the app, by unique name.
 #[derive(Default)]
 pub struct Registry {
     tools: Vec<Box<dyn Tool>>,
+    sets: Vec<std::sync::Arc<dyn ToolSet>>,
 }
 
 impl Registry {
@@ -35,21 +44,40 @@ impl Registry {
         Ok(())
     }
 
-    /// What the model is told about the tools.
+    /// Adds a group of changing tools.
+    pub fn add_set(&mut self, set: std::sync::Arc<dyn ToolSet>) {
+        self.sets.push(set);
+    }
+
+    /// What the model is told about the tools. A name the sets offer twice, or that a built-in tool
+    /// already has, is offered once.
     pub fn definitions(&self) -> Vec<ToolDefinition> {
-        self.tools.iter().map(|tool| tool.definition()).collect()
+        let mut definitions: Vec<ToolDefinition> =
+            self.tools.iter().map(|tool| tool.definition()).collect();
+        for definition in self.sets.iter().flat_map(|set| set.definitions()) {
+            if !definitions
+                .iter()
+                .any(|known| known.name == definition.name)
+            {
+                definitions.push(definition);
+            }
+        }
+        definitions
     }
 
     /// Runs the call with the tool of that name. An unknown name is an error the model is told about.
     pub fn call(&self, name: &str, arguments: &Value) -> Result<String, String> {
-        match self
+        if let Some(tool) = self
             .tools
             .iter()
             .find(|tool| tool.definition().name == name)
         {
-            Some(tool) => tool.run(arguments),
-            None => Err(format!("There is no tool named \"{name}\".")),
+            return tool.run(arguments);
         }
+        self.sets
+            .iter()
+            .find_map(|set| set.call(name, arguments))
+            .unwrap_or_else(|| Err(format!("There is no tool named \"{name}\".")))
     }
 }
 
@@ -101,5 +129,38 @@ mod tests {
         let registry = Registry::default();
         let error = registry.call("rm", &json!({})).unwrap_err();
         assert!(error.contains("no tool named \"rm\""));
+    }
+
+    struct Dynamic;
+
+    impl ToolSet for Dynamic {
+        fn definitions(&self) -> Vec<ToolDefinition> {
+            Echo("mcp_one_echo").definition().into_iter_one()
+        }
+        fn call(&self, name: &str, arguments: &Value) -> Option<Result<String, String>> {
+            (name == "mcp_one_echo").then(|| Ok(format!("set:{}", arguments["text"])))
+        }
+    }
+
+    trait IntoOne {
+        fn into_iter_one(self) -> Vec<ToolDefinition>;
+    }
+    impl IntoOne for ToolDefinition {
+        fn into_iter_one(self) -> Vec<ToolDefinition> {
+            vec![self]
+        }
+    }
+
+    #[test]
+    fn E06_C21_tools_of_a_set_are_offered_and_called_through_the_same_registry() {
+        let mut registry = Registry::default();
+        registry.register(Box::new(Echo("echo"))).unwrap();
+        registry.add_set(std::sync::Arc::new(Dynamic));
+        let names: Vec<String> = registry.definitions().into_iter().map(|d| d.name).collect();
+        assert_eq!(names, vec!["echo".to_owned(), "mcp_one_echo".to_owned()]);
+        assert_eq!(
+            registry.call("mcp_one_echo", &json!({ "text": "x" })),
+            Ok("set:\"x\"".to_owned())
+        );
     }
 }

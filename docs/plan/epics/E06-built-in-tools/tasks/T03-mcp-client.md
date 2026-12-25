@@ -2,9 +2,9 @@
 id: T03
 epic: E06
 title: Built-in MCP client
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 58
-branch:                # feature/<issue-no>/<short-description>
+branch: feature/58/mcp-client
 pr:
 ---
 ## Goal
@@ -21,3 +21,6 @@ Connect MCP servers the user added and offer their tools to the model through th
 
 ## Out of scope
 - MCP resources and prompts; only tools.
+
+## Notes
+Servers are kept in `mcp-servers.json` in the app data folder and connect when the next request is built, never at start-up. A GUI app does not see the shell's PATH, so a stdio command should be an absolute path (for example the full path of `npx`). E06-C22 waits for a real server.

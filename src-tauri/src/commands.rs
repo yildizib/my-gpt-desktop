@@ -29,6 +29,9 @@ pub struct Tools(pub Arc<crate::tools::Registry>);
 /// The SSH hosts the user allows.
 pub struct SshHosts(pub Arc<crate::ssh::HostStore>);
 
+/// The MCP servers the user added.
+pub struct McpServers(pub Arc<crate::mcp::McpManager>);
+
 /// Cancel flags of the answers that are streaming right now, by stream id.
 #[derive(Default)]
 pub struct Streams(pub Mutex<HashMap<String, Arc<AtomicBool>>>);
@@ -493,6 +496,33 @@ pub fn save_ssh_hosts(
 pub async fn accept_ssh_host_key(hosts: State<'_, SshHosts>, name: String) -> Result<(), String> {
     let hosts = Arc::clone(&hosts.0);
     tauri::async_runtime::spawn_blocking(move || hosts.accept_host_key(&name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn list_mcp_servers(servers: State<'_, McpServers>) -> Vec<crate::mcp::McpServer> {
+    servers.0.list()
+}
+
+#[tauri::command]
+pub fn save_mcp_servers(
+    servers: State<'_, McpServers>,
+    list: Vec<crate::mcp::McpServer>,
+) -> Result<(), String> {
+    servers.0.save(list)
+}
+
+/// The last connection error of each server, by name.
+#[tauri::command]
+pub fn mcp_errors(servers: State<'_, McpServers>) -> HashMap<String, String> {
+    servers.0.errors()
+}
+
+/// Connects, lists the tool names and closes; never calls a tool.
+#[tauri::command]
+pub async fn test_mcp_server(server: crate::mcp::McpServer) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::mcp::probe(&server))
         .await
         .map_err(|error| error.to_string())?
 }
