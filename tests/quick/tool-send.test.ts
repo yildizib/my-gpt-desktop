@@ -115,6 +115,22 @@ describe("E06 tool calls in the send flow", () => {
     expect(last?.text).toBe("the host is 10.1.2.3");
   });
 
+  it("E06_C14 host names and addresses in a tool result reach the model as placeholders", async () => {
+    const { store, requests } = await setup(
+      [{ call: ssh({}) }, { text: "ok" }],
+      async () => "db1.corp is at 10.1.2.3",
+    );
+
+    const sending = store.getState().sendMessage("where is it");
+    await vi.waitFor(() => expect(store.getState().pendingApproval).not.toBeNull());
+    store.getState().answerApproval(true);
+    await sending;
+
+    const toolMessage = requests[1]?.outbound?.messages.find((message) => message.role === "tool");
+    expect(toolMessage?.content).not.toContain("db1.corp");
+    expect(toolMessage?.content).not.toContain("10.1.2.3");
+  });
+
   it("E06_C8 Stop while a call waits ends the loop and sends nothing more", async () => {
     const { store, requests, calls } = await setup([{ call: ssh({}) }, { text: "never" }]);
 

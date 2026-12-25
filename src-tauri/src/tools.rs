@@ -22,8 +22,6 @@ pub struct Registry {
 
 impl Registry {
     /// Adds a tool; a name that is already taken is refused.
-    // used by the tools the next sub-tasks add (ssh, MCP)
-    #[allow(dead_code)]
     pub fn register(&mut self, tool: Box<dyn Tool>) -> Result<(), String> {
         let name = tool.definition().name;
         if self

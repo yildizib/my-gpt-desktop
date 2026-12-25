@@ -2,9 +2,9 @@
 id: T02
 epic: E06
 title: Built-in ssh tool
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 57
-branch:                # feature/<issue-no>/<short-description>
+branch: feature/57/ssh-tool
 pr:
 ---
 ## Goal
@@ -24,3 +24,4 @@ Let the model run a command on a host over SSH, only for hosts the user listed a
 
 ## Notes
 Runs through the system `ssh` program started by the Rust core, with batch mode, strict host key checking and a connect timeout. Needs a test host from the owner for E06-C15.
+The host list is kept in `ssh-hosts.json` in the app data folder. The core has the command `accept_ssh_host_key`, which trusts a listed host's key only when the app calls it; the confirmation dialog for it is part of T04. E06-C15 waits for a test host.

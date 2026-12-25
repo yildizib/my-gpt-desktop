@@ -26,6 +26,9 @@ pub struct Secrets(pub Arc<dyn SecretStore>);
 /// The built-in tools the model can call.
 pub struct Tools(pub Arc<crate::tools::Registry>);
 
+/// The SSH hosts the user allows.
+pub struct SshHosts(pub Arc<crate::ssh::HostStore>);
+
 /// Cancel flags of the answers that are streaming right now, by stream id.
 #[derive(Default)]
 pub struct Streams(pub Mutex<HashMap<String, Arc<AtomicBool>>>);
@@ -470,6 +473,28 @@ pub async fn run_tool(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn list_ssh_hosts(hosts: State<'_, SshHosts>) -> Vec<crate::ssh::SshHost> {
+    hosts.0.list()
+}
+
+#[tauri::command]
+pub fn save_ssh_hosts(
+    hosts: State<'_, SshHosts>,
+    list: Vec<crate::ssh::SshHost>,
+) -> Result<(), String> {
+    hosts.0.save(list)
+}
+
+/// Trusts a listed host's key after the user confirmed it in the app.
+#[tauri::command]
+pub async fn accept_ssh_host_key(hosts: State<'_, SshHosts>, name: String) -> Result<(), String> {
+    let hosts = Arc::clone(&hosts.0);
+    tauri::async_runtime::spawn_blocking(move || hosts.accept_host_key(&name))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 fn chat_model(store: &Store, chat_id: &str) -> String {

@@ -6,6 +6,7 @@ mod ollama;
 mod provider;
 mod reply;
 mod secrets;
+mod ssh;
 mod tools;
 
 use std::sync::{Arc, Mutex};
@@ -21,7 +22,14 @@ pub fn run() {
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
             app.manage(commands::Streams::default());
-            app.manage(commands::Tools(Arc::new(tools::Registry::default())));
+            let hosts = Arc::new(ssh::HostStore::open(directory.join("ssh-hosts.json")));
+            let mut registry = tools::Registry::default();
+            registry.register(Box::new(ssh::SshTool::new(
+                Arc::clone(&hosts),
+                Box::new(ssh::SystemSsh),
+            )))?;
+            app.manage(commands::Tools(Arc::new(registry)));
+            app.manage(commands::SshHosts(hosts));
             app.manage(commands::SignInCancel::default());
             Ok(())
         })
@@ -61,6 +69,9 @@ pub fn run() {
             commands::stream_reply,
             commands::cancel_stream,
             commands::run_tool,
+            commands::list_ssh_hosts,
+            commands::save_ssh_hosts,
+            commands::accept_ssh_host_key,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
