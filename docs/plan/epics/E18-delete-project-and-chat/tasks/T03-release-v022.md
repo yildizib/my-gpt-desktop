@@ -2,10 +2,10 @@
 id: T03
 epic: E18
 title: Release v0.2.2
-status: created
+status: completed
 issue: 127
 branch: hotfix/125/delete-project-and-chat
-pr:
+pr: local (hotfix branch, merged into main and develop)
 ---
 ## Goal
 Publish the delete fix and web access as hotfix v0.2.2.

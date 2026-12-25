@@ -1,6 +1,6 @@
 [package]
 name = "my-gpt-desktop"
-version = "0.2.1"
+version = "0.2.2"
 description = "Lightweight desktop chat client for ChatGPT and Claude"
 edition = "2024"
 
