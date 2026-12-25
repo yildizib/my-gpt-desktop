@@ -446,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn E06_C9_C25_a_host_that_is_not_listed_or_is_off_is_refused_without_a_connection() {
+    fn E06_C9_a_host_that_is_not_listed_or_is_off_is_refused_without_a_connection() {
         let (tool, calls) = tool(vec![host("db1", true), host("off", false)], 0, "x", false);
         for name in ["other", "off"] {
             let error = tool
@@ -454,6 +454,16 @@ mod tests {
                 .unwrap_err();
             assert!(error.contains("not in the list of allowed hosts"));
         }
+        assert!(calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn E06_C25_the_tool_does_nothing_for_a_host_that_is_switched_off() {
+        let (tool, calls) = tool(vec![host("off", false)], 0, "x", false);
+        assert!(
+            tool.run(&json!({ "host": "off", "command": "uptime" }))
+                .is_err()
+        );
         assert!(calls.lock().unwrap().is_empty());
     }
 
