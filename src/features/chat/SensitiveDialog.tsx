@@ -68,9 +68,18 @@ export function SensitiveDialog() {
           <button type="button" className="btn" onClick={() => answer("cancel")}>
             Cancel
           </button>
-          <button type="button" className="btn primary" onClick={() => answer("send")}>
+          <button
+            type="button"
+            className={review.canMask ? "btn" : "btn primary"}
+            onClick={() => answer("send")}
+          >
             Send
           </button>
+          {review.canMask && (
+            <button type="button" className="btn primary" onClick={() => answer("mask")}>
+              Mask and send
+            </button>
+          )}
         </div>
       </div>
     </div>,

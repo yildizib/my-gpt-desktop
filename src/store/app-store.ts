@@ -793,7 +793,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         reviewScan = controller;
         const files: ReviewFile[] = [];
         try {
-          set({ pendingReview: { phase: "scanning", progress: null, files: [] } });
+          set({ pendingReview: { phase: "scanning", progress: null, files: [], canMask: false } });
           const decision = new Promise<ReviewDecision>((resolve) => {
             reviewDecision = resolve;
           });
@@ -816,7 +816,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 signal: controller.signal,
                 onProgress: (done, total) =>
                   set({
-                    pendingReview: { phase: "scanning", progress: { done, total }, files: [] },
+                    pendingReview: {
+                      phase: "scanning",
+                      progress: { done, total },
+                      files: [],
+                      canMask: false,
+                    },
                   }),
               });
               if (result.cancelled) return "cancel" as const;
@@ -838,7 +843,16 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             for (const file of waiting) fileMode.set(file.id, "masked");
             return "send";
           }
-          set({ pendingReview: { phase: "decide", progress: null, files } });
+          set({
+            pendingReview: {
+              phase: "decide",
+              progress: null,
+              files,
+              // an image cannot be masked, and without the local model the choice is only Cancel / Send
+              canMask:
+                lifecycle?.localModel?.() != null && files.every((item) => item.note === null),
+            },
+          });
           const chosen = await decision;
           for (const file of waiting) fileMode.set(file.id, chosen === "send" ? "raw" : "masked");
           return chosen;

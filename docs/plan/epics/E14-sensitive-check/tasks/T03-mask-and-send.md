@@ -2,10 +2,10 @@
 id: T03
 epic: E14
 title: Mask and send
-status: created
+status: completed
 issue: 90
-branch:
-pr:
+branch: feature/90/mask-and-send
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Replace the private values of a file with placeholders, send that, and restore them in the answer.

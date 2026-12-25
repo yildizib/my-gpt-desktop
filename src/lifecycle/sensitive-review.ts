@@ -14,6 +14,8 @@ export interface SensitiveReview {
   phase: "scanning" | "decide";
   progress: { done: number; total: number } | null;
   files: ReviewFile[];
+  /** "Mask and send" is offered only when the local model is there and every file is text. */
+  canMask: boolean;
 }
 
-export type ReviewDecision = "cancel" | "send";
+export type ReviewDecision = "cancel" | "send" | "mask";

@@ -6,12 +6,15 @@ import { createMemoryChatApi } from "../fakes/memory-chat-api";
 
 const noStorage: VaultStorage = { entries: async () => [], save: async () => undefined };
 
-function setup(options: { maskingEnabled?: boolean; model?: string } = {}) {
+function setup(
+  options: { maskingEnabled?: boolean; model?: string; withLocalModel?: boolean } = {},
+) {
   const requests: Parameters<ReplyStreamer["stream"]>[0][] = [];
+  let answer = "ok";
   const streamer: ReplyStreamer = {
     async stream(request, _signal, onDelta) {
       requests.push(request);
-      onDelta("ok");
+      onDelta(answer);
     },
   };
   const api = createMemoryChatApi({
@@ -30,9 +33,10 @@ function setup(options: { maskingEnabled?: boolean; model?: string } = {}) {
   const store = createAppStore(api, streamer, {
     registry: new VaultRegistry(noStorage),
     maskingEnabled: options.maskingEnabled ?? true,
+    localModel: options.withLocalModel ? () => ({ ask: async () => "[]", skill: "" }) : undefined,
   });
   const file = (name: string, text: string) => new File([text], name);
-  return { api, store, requests, file };
+  return { api, store, requests, file, replyWith: (text: string) => (answer = text) };
 }
 
 const until = async (check: () => boolean) => {
@@ -104,5 +108,75 @@ describe("E14_C6 with masking off nothing is scanned and no dialog appears", () 
     expect(store.getState().pendingReview?.files[0]?.byKind).toEqual([{ kind: "IP", count: 1 }]);
     store.getState().answerReview("cancel");
     await sending;
+  });
+});
+
+describe("E14_C6 Mask and send is offered only with the local model and only for text", () => {
+  it("is not offered without the local model", async () => {
+    const { store, file } = setup();
+    await store.getState().load();
+    await store.getState().addFiles([file("n.txt", "mail dana@acme.example")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    expect(store.getState().pendingReview?.canMask).toBe(false);
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+
+  it("is offered with the local model", async () => {
+    const { store, file } = setup({ withLocalModel: true });
+    await store.getState().load();
+    await store.getState().addFiles([file("n.txt", "mail dana@acme.example")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    expect(store.getState().pendingReview?.canMask).toBe(true);
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+});
+
+describe("E14_C9 Mask and send uses the chat's vault for the message and the file alike", () => {
+  it("gives the same value the same placeholder in both", async () => {
+    const { store, requests, file } = setup({ withLocalModel: true });
+    await store.getState().load();
+    await store.getState().addFiles([file("n.txt", "write to dana@acme.example please")]);
+    const sending = store.getState().sendWithReview("ask dana@acme.example");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    store.getState().answerReview("mask");
+    await sending;
+    const content = requests[0]?.outbound?.messages[0]?.content ?? "";
+    expect(content.match(/<EMAIL_1>/g)).toHaveLength(2);
+    expect(content).not.toContain("<EMAIL_2>");
+  });
+});
+
+describe("E14_C10 the model gets only the masked text of the file", () => {
+  it("never puts the original text of the file into the request", async () => {
+    const { store, requests, file } = setup({ withLocalModel: true });
+    await store.getState().load();
+    await store.getState().addFiles([file("n.txt", "host 10.0.0.7 and dana@acme.example")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    store.getState().answerReview("mask");
+    await sending;
+    const sent = JSON.stringify(requests[0]);
+    expect(sent).not.toContain("10.0.0.7");
+    expect(sent).not.toContain("dana@acme.example");
+    expect(sent).toContain("[File: n.txt]");
+  });
+});
+
+describe("E14_C11 the answer shows the real values again", () => {
+  it("restores the placeholders of the file in the answer", async () => {
+    const { store, file, replyWith } = setup({ withLocalModel: true });
+    await store.getState().load();
+    replyWith("Write to <EMAIL_1>.");
+    await store.getState().addFiles([file("n.txt", "contact dana@acme.example")]);
+    const sending = store.getState().sendWithReview("who?");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    store.getState().answerReview("mask");
+    await sending;
+    const answer = store.getState().messagesByChat.c1?.find((item) => item.role === "assistant");
+    expect(answer?.text).toBe("Write to dana@acme.example.");
   });
 });
