@@ -18,7 +18,7 @@ export interface LocalModelMasking {
   timeoutMs?: number;
 }
 
-const KINDS = new Set(["NAME", "SECRET", "ADDRESS", "PHONE", "ACCOUNT", "OTHER"]);
+const KINDS = new Set(["NAME", "SECRET", "ADDRESS", "PHONE", "ACCOUNT", "CENSOR", "OTHER"]);
 const PLACEHOLDER = /<[A-Z][A-Z0-9]*_\d+>/;
 const DEFAULT_TIMEOUT_MS = 30_000;
 

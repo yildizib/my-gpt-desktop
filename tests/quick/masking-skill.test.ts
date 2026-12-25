@@ -23,3 +23,11 @@ describe("E08_C24 an empty skill uses the default", () => {
     }
   });
 });
+
+describe("E09_C24 the default skill finds swear words", () => {
+  it("names them as a category marked censor", () => {
+    expect(DEFAULT_MASKING_SKILL).toContain("KÜFÜR VE HAKARET");
+    expect(DEFAULT_MASKING_SKILL).toContain('"censor"');
+    expect(buildMaskingPrompt("", "x")).toContain("CENSOR");
+  });
+});

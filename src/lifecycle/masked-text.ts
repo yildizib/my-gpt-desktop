@@ -34,10 +34,25 @@ export function splitMasked(text: string, entries: VaultEntries): TextPart[] {
   return parts;
 }
 
+/** What replaces a censored word: it is never restored, so it has no placeholder number. */
+export const CENSORED_TEXT = "***";
+
+/** The kind of a censored value: swear words are blanked out and never come back. */
+export const CENSOR_KIND = "CENSOR";
+
+export function isCensorToken(token: string): boolean {
+  return token.startsWith(`<${CENSOR_KIND}_`);
+}
+
+/** What the model receives in place of a vault token. */
+export function outgoingFor(token: string): string {
+  return isCensorToken(token) ? CENSORED_TEXT : token;
+}
+
 /** The text as the model sees it: every real value replaced by its placeholder. */
 export function maskText(text: string, entries: VaultEntries): string {
   return splitMasked(text, entries)
-    .map((part) => part.token ?? part.text)
+    .map((part) => (part.token ? outgoingFor(part.token) : part.text))
     .join("");
 }
 

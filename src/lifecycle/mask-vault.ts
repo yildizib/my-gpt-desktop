@@ -4,6 +4,8 @@ export interface VaultStorage {
   save(chatId: string, token: string, value: string): Promise<void>;
 }
 
+import { isCensorToken, outgoingFor } from "./masked-text";
+
 const TOKEN_PATTERN = /<([A-Z][A-Z0-9]*)_(\d+)>/g;
 
 /**
@@ -27,29 +29,35 @@ export class MaskVault {
     return vault;
   }
 
-  /** The placeholder of a value of the given kind (for example "EMAIL"); a new one if unseen. */
+  /**
+   * The text that replaces a value of the given kind (for example "EMAIL" gives `<EMAIL_1>`); a
+   * new one if unseen. A censored value (`CENSOR`) is replaced by `***` and is never restored.
+   */
   mask(kind: string, value: string): string {
     const known = this.tokenByValue.get(value);
-    if (known) return known;
+    if (known) return outgoingFor(known);
     const number = (this.counters.get(kind) ?? 0) + 1;
     const token = `<${kind}_${number}>`;
     this.remember(token, value);
     this.pending = this.pending.then(() => this.storage.save(this.chatId, token, value));
-    return token;
+    return outgoingFor(token);
   }
 
   /** Replaces every value the vault knows in a text with its placeholder, longest value first. */
   maskAll(text: string): string {
     const values = [...this.tokenByValue.keys()].sort((a, b) => b.length - a.length);
     return values.reduce(
-      (current, value) => current.split(value).join(this.tokenByValue.get(value) ?? value),
+      (current, value) =>
+        current.split(value).join(outgoingFor(this.tokenByValue.get(value) ?? value)),
       text,
     );
   }
 
   /** Restores the original text. A placeholder the vault does not know stays as it is. */
   unmask(text: string): string {
-    return text.replace(TOKEN_PATTERN, (token) => this.valueByToken.get(token) ?? token);
+    return text.replace(TOKEN_PATTERN, (token) =>
+      isCensorToken(token) ? token : (this.valueByToken.get(token) ?? token),
+    );
   }
 
   /** Unmasks every string inside nested objects and arrays, for tool arguments. */

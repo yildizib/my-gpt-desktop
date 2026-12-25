@@ -11,6 +11,7 @@ Mutlaka bul:
 7. GİZLİ PROJE VE SİSTEM ADLARI: proje kod adları (Mavi Kartal), iç sunucu, makine, veritabanı, depo, ağ adları.
 8. E-POSTA, IP VE ALAN ADLARI: iç ya da özel görünenlerin hepsi.
 9. DOĞUM TARİHİ, sağlık bilgisi ve başkasının kişisel durumunu anlatan ifadeler.
+10. KÜFÜR VE HAKARET: küfür, argo hakaret ve aşağılayıcı sözcükler (ek almış biçimleri dahil). Bunlar geri getirilmeyecek; uygulama bunları *** ile değiştirir. Kategoriyi "censor" olarak işaretle.
 
 Bırak (maskeleme):
 - Genel programlama ve teknik terimleri, komut ve dosya adlarını (ssh, SELECT, nginx.conf)
@@ -31,7 +32,7 @@ export function effectiveSkill(skill: string): string {
 export function buildMaskingPrompt(skill: string, message: string): string {
   return `${effectiveSkill(skill)}
 
-Answer with a JSON array only. Each item is {"text": "<exact piece of the message>", "kind": "<NAME|SECRET|ADDRESS|PHONE|ACCOUNT|OTHER>"}.
+Answer with a JSON array only. Each item is {"text": "<exact piece of the message>", "kind": "<NAME|SECRET|ADDRESS|PHONE|ACCOUNT|CENSOR|OTHER>"}.
 Copy "text" exactly as it appears in the message. If nothing must be masked, answer [].
 
 Message:

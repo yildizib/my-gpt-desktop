@@ -104,3 +104,29 @@ describe("E03_C12 forgetting a chat", () => {
     expect(fresh.unmask("<EMAIL_1>")).toBe("<EMAIL_1>");
   });
 });
+
+describe("E09_C20 E09_C21 E09_C22 censored words", () => {
+  it("E09_C20 sends a censored word as *** everywhere and the same word the same way", async () => {
+    const vault = await open();
+    expect(vault.mask("CENSOR", "badword")).toBe("***");
+    expect(vault.mask("CENSOR", "badword")).toBe("***");
+    expect(vault.maskAll("a badword and another badword")).toBe("a *** and another ***");
+  });
+
+  it("E09_C21 never restores a censored word", async () => {
+    const vault = await open();
+    vault.mask("CENSOR", "badword");
+    expect(vault.unmask("you said *** and <CENSOR_1>")).toBe("you said *** and <CENSOR_1>");
+  });
+
+  it("E09_C22 keeps a censored word censored after a reopen", async () => {
+    const storage = memoryStorage();
+    const vault = await open(storage);
+    vault.mask("CENSOR", "badword");
+    await vault.flush();
+
+    const reopened = await open(storage);
+    expect(reopened.maskAll("a badword")).toBe("a ***");
+    expect(reopened.unmask("<CENSOR_1>")).toBe("<CENSOR_1>");
+  });
+});

@@ -171,3 +171,14 @@ describe("E08_C16 masking off never calls the local model", () => {
     expect(messages[0]?.content).toBe(history[0]?.text);
   });
 });
+
+describe("E09_C23 the outbound view of a censored word", () => {
+  it("lets the local model report CENSOR and shows *** for it", async () => {
+    const { parseFindings } = await import("../../src/lifecycle/local-masker");
+    const { maskText } = await import("../../src/lifecycle/masked-text");
+    expect(parseFindings('[{"text":"badword","kind":"censor"}]', "a badword")).toEqual([
+      { text: "badword", kind: "CENSOR" },
+    ]);
+    expect(maskText("a badword", [["<CENSOR_1>", "badword"]])).toBe("a ***");
+  });
+});
