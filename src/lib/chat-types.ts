@@ -36,6 +36,8 @@ export interface Chat {
   /** The folder the chat is sorted into (it then has the folder's project), if any. */
   folderId: string | null;
   title: string;
+  /** Who made the title: still the starting one, the AI, or the user (whose title the AI never changes). */
+  titleSource: "default" | "auto" | "user";
   model: string;
   pinned: boolean;
 }
@@ -70,7 +72,13 @@ export interface ReplyStreamer {
       chatId: string;
       history: Message[];
       /** The messages to send (after masking) and the user message they belong to. */
-      outbound?: { messages: OutboundMessage[]; turnMessageId: number };
+      outbound?: {
+        messages: OutboundMessage[];
+        /** The user message the request belongs to; none for a request that is not a turn (a title). */
+        turnMessageId?: number;
+        /** The request offers no tools. */
+        withoutTools?: boolean;
+      };
     },
     signal: AbortSignal,
     onDelta: (text: string) => void,
@@ -117,6 +125,8 @@ export interface ChatApi {
   deleteFolder(id: string): Promise<void>;
   setChatFolder(id: string, folderId: string | null): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
+  /** Gives a chat the title the AI made; false when the title is not the starting one any more. */
+  setAutoTitle(id: string, title: string): Promise<boolean>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   searchChatIds(query: string): Promise<string[]>;

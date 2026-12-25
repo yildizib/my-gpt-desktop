@@ -12,6 +12,7 @@ import type {
 } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
+import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
 import type { MaskingRule } from "../lifecycle/masking-rules";
@@ -235,6 +236,49 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       if (chat?.folderId) return { kind: "folder", id: chat.folderId };
       if (chat?.projectId) return { kind: "project", id: chat.projectId };
       return null;
+    }
+
+    /**
+     * Asks the model for a title after the first answer. It goes the same way as a message (masked
+     * out, restored in; a local chat asks the local model) and never shows an error: when it fails the
+     * chat keeps its title and the next answer tries again.
+     */
+    async function makeTitle(chatId: string, firstUserText: string, answer: string) {
+      const chat = get().chats.find((item) => item.id === chatId);
+      if (!chat || chat.titleSource !== "default") return;
+      try {
+        const local = isLocalModel(chat.model);
+        const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+        const exchange = [
+          { role: "user" as const, text: firstUserText },
+          { role: "assistant" as const, text: answer },
+        ];
+        const messages: OutboundMessage[] = vault
+          ? await buildOutbound({
+              history: exchange,
+              vault,
+              maskingEnabled: get().maskingEnabled && !local,
+              localModel: local ? null : (lifecycle?.localModel?.() ?? null),
+              rules: lifecycle?.maskingRules?.(),
+            })
+          : exchange.map(({ role, text }) => ({ role, content: text }));
+        messages.push({ role: "user", content: TITLE_INSTRUCTION });
+        const unmasker = vault ? new StreamUnmasker(vault) : null;
+        let reply = "";
+        await streamer.stream(
+          { chatId, history: [], outbound: { messages, withoutTools: true } },
+          new AbortController().signal,
+          (delta) => {
+            reply += unmasker ? unmasker.push(delta) : delta;
+          },
+        );
+        if (unmasker) reply += unmasker.end();
+        const title = cleanTitle(reply);
+        if (title === "") return;
+        if (await api.setAutoTitle(chatId, title)) await refreshChats();
+      } catch {
+        // a missing title is not worth an error; the next answer tries again
+      }
     }
 
     async function refreshChats() {
@@ -740,6 +784,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
           } finally {
             finish();
+          }
+          // the first answer names the chat, as long as the title is still the starting one
+          if (!streamError && !controller.signal.aborted && received !== "") {
+            void makeTitle(chatId, trimmed, received);
           }
           if (streamError) throw streamError;
         });

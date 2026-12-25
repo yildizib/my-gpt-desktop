@@ -36,6 +36,7 @@ export const tauriChatApi: ChatApi = {
   setChatFolder: (id, folderId) => invoke<void>("set_chat_folder", { id, folderId }),
   outboundSnapshot: (messageId) => invoke<string | null>("outbound_snapshot", { messageId }),
   renameChat: (id, title) => invoke<void>("rename_chat", { id, title }),
+  setAutoTitle: (id, title) => invoke<boolean>("set_auto_title", { id, title }),
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),
   searchChatIds: (query) => invoke<string[]>("search_chat_ids", { query }),

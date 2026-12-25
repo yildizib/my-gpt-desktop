@@ -2,10 +2,10 @@
 id: T06
 epic: E12
 title: Automatic chat title that the user can take over
-status: created
+status: completed
 issue: 102
-branch:
-pr:
+branch: feature/102/automatic-chat-title
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A new chat gets a short, meaningful title from the AI after the first answer. Once the user renames the chat, the title belongs to the user for good.

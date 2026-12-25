@@ -23,6 +23,8 @@ pub struct Chat {
     pub project_id: Option<String>,
     pub folder_id: Option<String>,
     pub title: String,
+    /// `default`, `auto` or `user`: who made the title.
+    pub title_source: String,
     pub model: String,
     pub pinned: bool,
 }
@@ -35,6 +37,11 @@ pub struct Message {
     pub role: String,
     pub text: String,
 }
+
+/// The title of a chat that has not been named yet.
+pub const DEFAULT_TITLE: &str = "New chat";
+/// The longest title the AI may give a chat.
+const MAX_AUTO_TITLE_CHARS: usize = 60;
 
 pub struct Store {
     pub(super) connection: Connection,
@@ -57,6 +64,7 @@ fn chat_from_row(row: &Row<'_>) -> rusqlite::Result<Chat> {
         project_id: row.get("project_id")?,
         folder_id: row.get("folder_id")?,
         title: row.get("title")?,
+        title_source: row.get("title_source")?,
         model: row.get("model")?,
         pinned: row.get::<_, i64>("pinned")? != 0,
     })
@@ -169,14 +177,20 @@ impl Store {
             project_id: project_id.map(str::to_owned),
             folder_id: None,
             title: title.to_owned(),
+            title_source: if title == DEFAULT_TITLE {
+                "default"
+            } else {
+                "user"
+            }
+            .to_owned(),
             model: model.to_owned(),
             pinned: false,
         };
         let now = now_seconds();
         self.connection.execute(
-            "INSERT INTO chats (id, project_id, title, model, pinned, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5)",
-            params![chat.id, chat.project_id, chat.title, chat.model, now],
+            "INSERT INTO chats (id, project_id, title, title_source, model, pinned, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?6)",
+            params![chat.id, chat.project_id, chat.title, chat.title_source, chat.model, now],
         )?;
         Ok(chat)
     }
@@ -184,7 +198,7 @@ impl Store {
     pub fn get_chat(&self, id: &str) -> rusqlite::Result<Option<Chat>> {
         self.connection
             .query_row(
-                "SELECT id, project_id, folder_id, title, model, pinned FROM chats WHERE id = ?1",
+                "SELECT id, project_id, folder_id, title, title_source, model, pinned FROM chats WHERE id = ?1",
                 [id],
                 chat_from_row,
             )
@@ -194,7 +208,7 @@ impl Store {
     /// All chats, most recently updated first.
     pub fn list_chats(&self) -> rusqlite::Result<Vec<Chat>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, project_id, folder_id, title, model, pinned FROM chats ORDER BY updated_at DESC, rowid DESC",
+            "SELECT id, project_id, folder_id, title, title_source, model, pinned FROM chats ORDER BY updated_at DESC, rowid DESC",
         )?;
         statement
             .query_map([], chat_from_row)?
@@ -239,10 +253,25 @@ impl Store {
             ));
         }
         self.connection.execute(
-            "UPDATE chats SET title = ?1 WHERE id = ?2",
+            "UPDATE chats SET title = ?1, title_source = 'user' WHERE id = ?2",
             params![title, id],
         )?;
         Ok(())
+    }
+
+    /// Gives a chat the title the AI made, only while the title is still the starting one. A title
+    /// the user typed, or an earlier AI title, is never replaced. Returns whether it was applied.
+    pub fn set_auto_title(&self, id: &str, title: &str) -> rusqlite::Result<bool> {
+        let title: String = title.trim().chars().take(MAX_AUTO_TITLE_CHARS).collect();
+        let title = title.trim();
+        if title.is_empty() {
+            return Ok(false);
+        }
+        let changed = self.connection.execute(
+            "UPDATE chats SET title = ?1, title_source = 'auto' WHERE id = ?2 AND title_source = 'default'",
+            params![title, id],
+        )?;
+        Ok(changed > 0)
     }
 
     /// Saves the exact request sent for a user message, replacing an earlier one.
@@ -587,5 +616,80 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let chat = store.create_chat("Roles", None, "").unwrap();
         assert!(store.add_message(&chat.id, "robot", "beep").is_err());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E12_C19_a_chat_knows_where_its_title_came_from() {
+        let store = Store::open_in_memory().unwrap();
+        let fresh = store.create_chat("New chat", None, "").unwrap();
+        let named = store.create_chat("Release notes", None, "").unwrap();
+        assert_eq!(fresh.title_source, "default");
+        assert_eq!(named.title_source, "user");
+        store.rename_chat(&fresh.id, "Mine").unwrap();
+        assert_eq!(
+            store.get_chat(&fresh.id).unwrap().unwrap().title_source,
+            "user"
+        );
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E12_C19_a_database_of_the_previous_version_gets_the_right_source_for_every_chat() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", 1_i64)
+            .unwrap();
+        super::super::migrations::migrate_to(&mut connection, 5).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO chats (id, title, created_at, updated_at) VALUES ('a', 'New chat', 1, 1);
+                 INSERT INTO chats (id, title, created_at, updated_at) VALUES ('b', 'Trip plan', 1, 1);",
+            )
+            .unwrap();
+        let store = Store::from_connection(connection).unwrap();
+        assert_eq!(
+            store.get_chat("a").unwrap().unwrap().title_source,
+            "default"
+        );
+        assert_eq!(store.get_chat("b").unwrap().unwrap().title_source, "user");
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E12_C20_the_ai_title_is_set_once_trimmed_and_cut_to_60_characters() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("New chat", None, "").unwrap();
+        assert!(!store.set_auto_title(&chat.id, "   ").unwrap());
+        let long = "x".repeat(80);
+        assert!(
+            store
+                .set_auto_title(&chat.id, &format!("  {long}  "))
+                .unwrap()
+        );
+        let saved = store.get_chat(&chat.id).unwrap().unwrap();
+        assert_eq!(saved.title.chars().count(), 60);
+        assert_eq!(saved.title_source, "auto");
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E12_C21_a_title_of_the_user_or_an_earlier_ai_title_is_never_replaced() {
+        let store = Store::open_in_memory().unwrap();
+        let typed = store.create_chat("New chat", None, "").unwrap();
+        store.rename_chat(&typed.id, "New chat").unwrap();
+        assert!(!store.set_auto_title(&typed.id, "AI title").unwrap());
+        assert_eq!(
+            store.get_chat(&typed.id).unwrap().unwrap().title,
+            "New chat"
+        );
+
+        let chat = store.create_chat("New chat", None, "").unwrap();
+        assert!(store.set_auto_title(&chat.id, "First").unwrap());
+        assert!(!store.set_auto_title(&chat.id, "Second").unwrap());
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "First");
+        store.rename_chat(&chat.id, "Mine").unwrap();
+        assert!(!store.set_auto_title(&chat.id, "Third").unwrap());
+        assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "Mine");
     }
 }

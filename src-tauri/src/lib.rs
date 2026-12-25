@@ -47,6 +47,7 @@ pub fn run() {
             commands::create_chat,
             commands::move_chat,
             commands::rename_chat,
+            commands::set_auto_title,
             commands::list_tags,
             commands::create_tag,
             commands::update_tag,

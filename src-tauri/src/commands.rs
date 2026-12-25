@@ -188,6 +188,16 @@ pub fn remove_chat_tag(
     with_store(&state, |store| store.remove_chat_tag(&chat_id, &tag_id))
 }
 
+/// Gives the chat the title the AI made (only while the title is still the starting one).
+#[tauri::command]
+pub fn set_auto_title(
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+) -> Result<bool, String> {
+    with_store(&state, |store| store.set_auto_title(&id, &title))
+}
+
 #[tauri::command]
 pub fn rename_chat(state: State<'_, AppState>, id: String, title: String) -> Result<(), String> {
     with_store(&state, |store| store.rename_chat(&id, &title))
@@ -483,6 +493,9 @@ pub fn delete_api_key(secrets: State<'_, Secrets>, provider: String) -> Result<(
 pub struct Outbound {
     messages: Vec<RequestMessage>,
     turn_message_id: Option<i64>,
+    /// A request that must not offer tools (for example the one that asks for a title).
+    #[serde(default)]
+    without_tools: bool,
 }
 
 /// Streams the answer to the chat's saved messages. Events go to `on_event`; the key stays here.
@@ -508,7 +521,7 @@ pub async fn stream_reply(
                 outbound.messages,
                 outbound.turn_message_id,
                 // local chats get no tools: Ollama is not asked to call anything
-                if ollama::is_local_model(&chat_model(store, &chat_id)) {
+                if outbound.without_tools || ollama::is_local_model(&chat_model(store, &chat_id)) {
                     Vec::new()
                 } else {
                     tools.0.definitions()

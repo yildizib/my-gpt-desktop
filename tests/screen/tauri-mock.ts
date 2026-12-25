@@ -5,6 +5,7 @@ export interface MockChat {
   projectId: string | null;
   folderId: string | null;
   title: string;
+  titleSource: "default" | "auto" | "user";
   model: string;
   pinned: boolean;
 }
@@ -59,6 +60,8 @@ export interface MockOptions {
   hostTest?: { status: string; message: string };
   mcpTools?: string[] | { error: string };
   ollama?: { running: boolean; models: string[]; answer?: string };
+  /** What the model answers when it is asked for a chat title (none when not given). */
+  titleReply?: string;
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -66,6 +69,7 @@ export const chat = (id: string, title: string): MockChat => ({
   projectId: null,
   folderId: null,
   title,
+  titleSource: title === "New chat" ? "default" : "user",
   model: "gpt-5",
   pinned: false,
 });
@@ -92,6 +96,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
     const toolRuns: unknown[] = [];
+    const titleRequests: unknown[] = [];
+    (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
     (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
     const messages = [...(initial.messages ?? [])];
@@ -104,9 +110,19 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
 
     async function streamReply(args: {
       chatId: string;
-      outbound?: { messages: unknown[]; turnMessageId?: number };
+      outbound?: { messages: unknown[]; turnMessageId?: number; withoutTools?: boolean };
       onEvent: { id: number };
     }) {
+      if (args.outbound?.withoutTools) {
+        // the request for a title: answered with the scripted title, not counted as a message sent
+        const send = callbacks.get(args.onEvent.id);
+        titleRequests.push(args.outbound.messages);
+        if (initial.titleReply) {
+          send?.({ index: 0, message: { type: "text_delta", text: initial.titleReply } });
+        }
+        send?.({ index: 1, message: { type: "done" } });
+        return;
+      }
       if (args.outbound) {
         sentRequests.push(args.outbound.messages);
         if (args.outbound.turnMessageId !== undefined) {
@@ -276,6 +292,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
                 : ((args.projectId as string | null) ?? null),
               folderId: folders.find((f) => f.id === args.folderId) ? String(args.folderId) : null,
               title: String(args.title),
+              titleSource: (String(args.title) === "New chat" ? "default" : "user") as
+                | "default"
+                | "user",
               model: String(args.model),
               pinned: false,
             };
@@ -315,9 +334,23 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           case "rename_chat":
             chats = chats.map((item) =>
-              item.id === args.id ? { ...item, title: String(args.title) } : item,
+              item.id === args.id
+                ? { ...item, title: String(args.title), titleSource: "user" as const }
+                : item,
             );
             return null;
+          case "set_auto_title": {
+            const target = chats.find((item) => item.id === args.id);
+            if (!target || target.titleSource !== "default" || !String(args.title).trim()) {
+              return false;
+            }
+            chats = chats.map((item) =>
+              item.id === args.id
+                ? { ...item, title: String(args.title).trim(), titleSource: "auto" as const }
+                : item,
+            );
+            return true;
+          }
           case "set_pinned":
             chats = chats.map((item) =>
               item.id === args.id ? { ...item, pinned: Boolean(args.pinned) } : item,

@@ -81,6 +81,11 @@ const MIGRATIONS: &[&str] = &[
         FROM chat_tags GROUP BY lower(tag);
     INSERT OR IGNORE INTO chat_tag_links (chat_id, tag_id)
         SELECT c.chat_id, t.id FROM chat_tags c JOIN tags t ON t.name = c.tag COLLATE NOCASE;",
+    // 6: where the title of a chat came from: `default` (still the starting title), `auto` (made by
+    // the AI) or `user` (typed by the user). A chat that still has the starting title is `default`.
+    "ALTER TABLE chats ADD COLUMN title_source TEXT NOT NULL DEFAULT 'user'
+        CHECK (title_source IN ('default', 'auto', 'user'));
+    UPDATE chats SET title_source = 'default' WHERE title = 'New chat';",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

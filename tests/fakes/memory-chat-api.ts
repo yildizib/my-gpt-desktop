@@ -110,6 +110,7 @@ export function createMemoryChatApi(
         projectId: folder ? folder.projectId : projectId,
         folderId: folder ? folder.id : null,
         title,
+        titleSource: title === "New chat" ? "default" : "user",
         model,
         pinned: false,
       };
@@ -123,7 +124,19 @@ export function createMemoryChatApi(
       return null;
     },
     async renameChat(id, title) {
-      chats = chats.map((chat) => (chat.id === id ? { ...chat, title } : chat));
+      chats = chats.map((chat) =>
+        chat.id === id ? { ...chat, title, titleSource: "user" } : chat,
+      );
+    },
+    async setAutoTitle(id, title) {
+      const target = chats.find((chat) => chat.id === id);
+      if (!target || target.titleSource !== "default" || title.trim() === "") return false;
+      chats = chats.map((chat) =>
+        chat.id === id
+          ? { ...chat, title: Array.from(title.trim()).slice(0, 60).join(""), titleSource: "auto" }
+          : chat,
+      );
+      return true;
     },
     async setPinned(id, pinned) {
       chats = chats.map((chat) => (chat.id === id ? { ...chat, pinned } : chat));
@@ -231,6 +244,7 @@ export function chat(id: string, title: string, overrides: Partial<Chat> = {}): 
     projectId: null,
     folderId: null,
     title,
+    titleSource: title === "New chat" ? "default" : "user",
     model: "gpt-5",
     pinned: false,
     ...overrides,
