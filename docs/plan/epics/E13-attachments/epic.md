@@ -1,7 +1,7 @@
 ---
 id: E13
 title: Upload documents to a chat
-status: created        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 80
 ---
 ## Goal
