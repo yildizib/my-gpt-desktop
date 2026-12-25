@@ -19,6 +19,8 @@ Folders work inside projects and also for chats that belong to no project. Folde
 - T02 Sidebar folder tree (#77)
 - T03 Tags on chats (#78)
 - T04 Filter and search by folder and tag (#79)
+- T05 New chat opens in the selected project or folder (#101)
+- T06 Automatic chat title that the user can take over (#102)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 
