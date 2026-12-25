@@ -1,7 +1,7 @@
 ---
 id: E12
 title: Folders and tags to organise chats
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 75
 ---
 ## Goal
