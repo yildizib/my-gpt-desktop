@@ -30,7 +30,21 @@ export const folder = (
   projectId: string | null = null,
 ): MockFolder => ({ id, name, parentId, projectId });
 
+export interface MockTag {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export const tag = (id: string, name: string, color = "#3b82f6"): MockTag => ({
+  id,
+  name,
+  color,
+});
+
 export interface MockOptions {
+  tags?: MockTag[];
+  chatTags?: { chatId: string; tagId: string }[];
   projectNames?: string[];
   folders?: MockFolder[];
   chats?: MockChat[];
@@ -69,6 +83,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     let chats = [...(initial.chats ?? [])];
     let folders = [...(initial.folders ?? [])];
     let nextFolder = 1;
+    let tags = [...(initial.tags ?? [])];
+    let chatTags = [...(initial.chatTags ?? [])];
+    let nextTag = 1;
     const keys = new Set<string>();
     const ollama = initial.ollama ?? { running: false, models: [] };
     const vault: [string, string, string][] = []; // chatId, token, value
@@ -139,6 +156,40 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             }));
           case "list_chats":
             return chats;
+          case "list_tags":
+            return tags;
+          case "create_tag": {
+            const name = String(args.name).trim();
+            if (tags.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+              throw `There is already a tag named "${name}".`;
+            }
+            const created = { id: `nt-${nextTag++}`, name, color: String(args.color) };
+            tags = [...tags, created];
+            return created;
+          }
+          case "update_tag":
+            tags = tags.map((item) =>
+              item.id === args.id
+                ? { ...item, name: String(args.name).trim(), color: String(args.color) }
+                : item,
+            );
+            return null;
+          case "delete_tag":
+            tags = tags.filter((item) => item.id !== args.id);
+            chatTags = chatTags.filter((link) => link.tagId !== args.id);
+            return null;
+          case "list_chat_tags":
+            return chatTags;
+          case "add_chat_tag":
+            if (!chatTags.some((l) => l.chatId === args.chatId && l.tagId === args.tagId)) {
+              chatTags = [...chatTags, { chatId: String(args.chatId), tagId: String(args.tagId) }];
+            }
+            return null;
+          case "remove_chat_tag":
+            chatTags = chatTags.filter(
+              (l) => !(l.chatId === args.chatId && l.tagId === args.tagId),
+            );
+            return null;
           case "list_folders":
             return folders;
           case "create_folder": {

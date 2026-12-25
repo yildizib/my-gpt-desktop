@@ -61,6 +61,26 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX folders_project_id ON folders(project_id);
     ALTER TABLE chats ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE RESTRICT;
     CREATE INDEX chats_folder_id ON chats(folder_id);",
+    // 5: tags with a colour, and the tags of a chat. The plain tag names of `chat_tags` are copied
+    // over (names that differ only in case become one tag).
+    "CREATE TABLE tags (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        color TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX tags_name ON tags(name COLLATE NOCASE);
+    CREATE TABLE chat_tag_links (
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (chat_id, tag_id)
+    );
+    CREATE INDEX chat_tag_links_tag_id ON chat_tag_links(tag_id);
+    INSERT INTO tags (id, name, color, created_at)
+        SELECT lower(hex(randomblob(16))), MIN(tag), '#6b7280', CAST(strftime('%s', 'now') AS INTEGER)
+        FROM chat_tags GROUP BY lower(tag);
+    INSERT OR IGNORE INTO chat_tag_links (chat_id, tag_id)
+        SELECT c.chat_id, t.id FROM chat_tags c JOIN tags t ON t.name = c.tag COLLATE NOCASE;",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

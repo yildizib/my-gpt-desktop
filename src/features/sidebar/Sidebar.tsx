@@ -1,4 +1,5 @@
 import { forwardRef, useMemo, useState } from "react";
+import type { Tag } from "../../lib/chat-types";
 import { enabledProviders } from "../../lib/enabled-providers";
 import { appStore, useAppStore } from "../../store/use-app-store";
 import { ChatRow } from "./ChatRow";
@@ -37,6 +38,8 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const expandedFolderIds = useAppStore((state) => state.expandedFolderIds);
   const folders = useAppStore((state) => state.folders);
+  const tags = useAppStore((state) => state.tags);
+  const chatTags = useAppStore((state) => state.chatTags);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
   const {
@@ -65,6 +68,16 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
       buildSidebarTree(projects, chats, matchingChatIds ? new Set(matchingChatIds) : null, folders),
     [projects, chats, matchingChatIds, folders],
   );
+  const tagsByChat = useMemo(() => {
+    const byId = new Map(tags.map((tag) => [tag.id, tag]));
+    const result: Record<string, Tag[]> = {};
+    for (const link of chatTags) {
+      const tag = byId.get(link.tagId);
+      if (!tag) continue;
+      result[link.chatId] = [...(result[link.chatId] ?? []), tag];
+    }
+    return result;
+  }, [tags, chatTags]);
   const searching = searchQuery.trim() !== "";
 
   const moveItem = (item: Dragged, destination: Destination) => {
@@ -98,6 +111,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     folders,
     chats,
     activeChatId,
+    tagsByChat,
     expandedFolderIds,
     searching,
     renamingId,

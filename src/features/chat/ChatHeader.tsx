@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { isLocalModel } from "../../lib/local-models";
 import { useAppStore } from "../../store/use-app-store";
+import { ChatTags } from "../tags/ChatTags";
 
 /** Header of the open chat: the title (click to rename) and the delete button. */
 export function ChatHeader() {
@@ -55,6 +56,7 @@ export function ChatHeader() {
           }}
         />
       )}
+      <ChatTags chatId={chatId} />
       <button
         type="button"
         className="icon-btn"

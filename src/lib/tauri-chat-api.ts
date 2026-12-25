@@ -3,12 +3,14 @@ import type {
   AuthMethod,
   Chat,
   ChatApi,
+  ChatTag,
   Folder,
   GoogleStatus,
   Message,
   Model,
   OAuthStatus,
   Project,
+  Tag,
 } from "./chat-types";
 import { localModels } from "./local-models";
 
@@ -17,6 +19,13 @@ export const tauriChatApi: ChatApi = {
   listChats: () => invoke<Chat[]>("list_chats"),
   createChat: (title, projectId, model) => invoke<Chat>("create_chat", { title, projectId, model }),
   moveChat: (id, projectId) => invoke<void>("move_chat", { id, projectId }),
+  listTags: () => invoke<Tag[]>("list_tags"),
+  createTag: (name, color) => invoke<Tag>("create_tag", { name, color }),
+  updateTag: (id, name, color) => invoke<void>("update_tag", { id, name, color }),
+  deleteTag: (id) => invoke<void>("delete_tag", { id }),
+  listChatTags: () => invoke<ChatTag[]>("list_chat_tags"),
+  addChatTag: (chatId, tagId) => invoke<void>("add_chat_tag", { chatId, tagId }),
+  removeChatTag: (chatId, tagId) => invoke<void>("remove_chat_tag", { chatId, tagId }),
   listFolders: () => invoke<Folder[]>("list_folders"),
   createFolder: (name, parentId, projectId) =>
     invoke<Folder>("create_folder", { name, parentId, projectId }),

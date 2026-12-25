@@ -4,6 +4,8 @@
 mod folders;
 mod migrations;
 mod store;
+mod tags;
 
 pub use folders::Folder;
 pub use store::{Chat, Message, Project, Store};
+pub use tags::{ChatTag, Tag};

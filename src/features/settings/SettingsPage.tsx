@@ -11,6 +11,7 @@ import { LocalModelCard } from "./LocalModelCard";
 import { MaskingTab } from "./MaskingTab";
 import { OAuthCard } from "./OAuthCard";
 import { SettingsTabs } from "./SettingsTabs";
+import { TagsTab } from "./TagsTab";
 import { ToolsTab } from "./ToolsTab";
 
 const PROVIDERS: {
@@ -107,6 +108,7 @@ export function SettingsPage() {
           {tab === "connections" && <ConnectionsTab />}
           {tab === "masking" && <MaskingTab />}
           {tab === "tools" && <ToolsTab />}
+          {tab === "tags" && <TagsTab />}
           {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>

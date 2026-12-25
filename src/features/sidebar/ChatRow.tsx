@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Chat } from "../../lib/chat-types";
+import { TagDots } from "../tags/TagChip";
 import { dragSource } from "./drag";
 import { moveDestinations } from "./moves";
 import { type MenuItem, RowMenu } from "./RowMenu";
@@ -47,6 +48,7 @@ export function ChatRow({ chat, depth, ctx }: ChatRowProps) {
         onClick={() => ctx.openChat(chat.id)}
       >
         <span className="title">{chat.title}</span>
+        <TagDots tags={ctx.tagsByChat[chat.id] ?? []} />
       </button>
       <button
         type="button"

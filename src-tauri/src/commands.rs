@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use tauri::State;
 use tauri::ipc::Channel;
 
-use crate::db::{Chat, Folder, Message, Project, Store};
+use crate::db::{Chat, ChatTag, Folder, Message, Project, Store, Tag};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::ollama;
@@ -137,6 +137,54 @@ pub fn set_chat_folder(
     with_store(&state, |store| {
         store.set_chat_folder(&id, folder_id.as_deref())
     })
+}
+
+#[tauri::command]
+pub fn list_tags(state: State<'_, AppState>) -> Result<Vec<Tag>, String> {
+    with_store(&state, Store::list_tags)
+}
+
+#[tauri::command]
+pub fn create_tag(state: State<'_, AppState>, name: String, color: String) -> Result<Tag, String> {
+    with_store(&state, |store| store.create_tag(&name, &color))
+}
+
+#[tauri::command]
+pub fn update_tag(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    color: String,
+) -> Result<(), String> {
+    with_store(&state, |store| store.update_tag(&id, &name, &color))
+}
+
+#[tauri::command]
+pub fn delete_tag(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    with_store(&state, |store| store.delete_tag(&id))
+}
+
+#[tauri::command]
+pub fn list_chat_tags(state: State<'_, AppState>) -> Result<Vec<ChatTag>, String> {
+    with_store(&state, Store::list_chat_tags)
+}
+
+#[tauri::command]
+pub fn add_chat_tag(
+    state: State<'_, AppState>,
+    chat_id: String,
+    tag_id: String,
+) -> Result<(), String> {
+    with_store(&state, |store| store.add_chat_tag(&chat_id, &tag_id))
+}
+
+#[tauri::command]
+pub fn remove_chat_tag(
+    state: State<'_, AppState>,
+    chat_id: String,
+    tag_id: String,
+) -> Result<(), String> {
+    with_store(&state, |store| store.remove_chat_tag(&chat_id, &tag_id))
 }
 
 #[tauri::command]

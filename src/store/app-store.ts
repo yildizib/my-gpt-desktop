@@ -3,10 +3,12 @@ import type {
   Chat,
   ChatApi,
   ChatMessage,
+  ChatTag,
   Folder,
   Model,
   Project,
   ReplyStreamer,
+  Tag,
 } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
@@ -71,11 +73,13 @@ export interface ToolApproval {
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
-export type SettingsTab = "connections" | "masking" | "tools" | "appearance";
+export type SettingsTab = "connections" | "masking" | "tools" | "tags" | "appearance";
 
 export interface AppState {
   projects: Project[];
   folders: Folder[];
+  tags: Tag[];
+  chatTags: ChatTag[];
   chats: Chat[];
   models: Model[];
   connections: Connections;
@@ -114,6 +118,13 @@ export interface AppState {
   setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
   toggleFolder(id: string): void;
+  /** Makes a tag; when `chatId` is given the chat gets it too. */
+  createTag(name: string, color: string, chatId?: string): Promise<void>;
+  updateTag(id: string, name: string, color: string): Promise<void>;
+  /** Deletes a tag and takes it off every chat. */
+  deleteTag(id: string): Promise<void>;
+  addChatTag(chatId: string, tagId: string): Promise<void>;
+  removeChatTag(chatId: string, tagId: string): Promise<void>;
   /** Shows a message in the error bar. */
   showError(message: string): void;
   createFolder(name: string, parentId: string | null, projectId: string | null): Promise<void>;
@@ -252,6 +263,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
     return {
       projects: [],
       folders: [],
+      tags: [],
+      chatTags: [],
       chats: [],
       models: [],
       connections: { openai: false, gemini: false, claude: false },
@@ -274,17 +287,22 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       load: () => {
         loading ??= run(async () => {
-          const [projects, folders, chats, modelResult, connections] = await Promise.all([
-            api.listProjects(),
-            api.listFolders(),
-            api.listChats(),
-            settle(api.listModels(enabledProviders())),
-            loadConnections(),
-          ]);
+          const [projects, folders, tags, chatTags, chats, modelResult, connections] =
+            await Promise.all([
+              api.listProjects(),
+              api.listFolders(),
+              api.listTags(),
+              api.listChatTags(),
+              api.listChats(),
+              settle(api.listModels(enabledProviders())),
+              loadConnections(),
+            ]);
           const models = modelResult.ok ? modelResult.value.filter(onlyEnabled) : [];
           set({
             projects,
             folders,
+            tags,
+            chatTags,
             chats,
             models,
             connections,
@@ -381,6 +399,37 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         });
         saveOpenState();
       },
+
+      createTag: (name, color, chatId) =>
+        run(async () => {
+          const tag = await api.createTag(name, color);
+          if (chatId) await api.addChatTag(chatId, tag.id);
+          set({ tags: await api.listTags(), chatTags: await api.listChatTags() });
+        }),
+
+      updateTag: (id, name, color) =>
+        run(async () => {
+          await api.updateTag(id, name, color);
+          set({ tags: await api.listTags() });
+        }),
+
+      deleteTag: (id) =>
+        run(async () => {
+          await api.deleteTag(id);
+          set({ tags: await api.listTags(), chatTags: await api.listChatTags() });
+        }),
+
+      addChatTag: (chatId, tagId) =>
+        run(async () => {
+          await api.addChatTag(chatId, tagId);
+          set({ chatTags: await api.listChatTags() });
+        }),
+
+      removeChatTag: (chatId, tagId) =>
+        run(async () => {
+          await api.removeChatTag(chatId, tagId);
+          set({ chatTags: await api.listChatTags() });
+        }),
 
       showError: (message) => set({ error: message }),
 

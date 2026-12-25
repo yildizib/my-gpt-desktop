@@ -1,17 +1,27 @@
 import type {
   Chat,
   ChatApi,
+  ChatTag,
   Folder,
   Message,
   Project,
   ReplyStreamer,
+  Tag,
 } from "../../src/lib/chat-types";
 
 /** In-memory ChatApi for tests. Newest chat first, like the real list. */
 export function createMemoryChatApi(
-  seed: { projects?: Project[]; chats?: Chat[]; folders?: Folder[] } = {},
+  seed: {
+    projects?: Project[];
+    chats?: Chat[];
+    folders?: Folder[];
+    tags?: Tag[];
+    chatTags?: ChatTag[];
+  } = {},
 ) {
   let folders = [...(seed.folders ?? [])];
+  let tags: Tag[] = [...(seed.tags ?? [])];
+  let chatTags: ChatTag[] = [...(seed.chatTags ?? [])];
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
@@ -26,6 +36,35 @@ export function createMemoryChatApi(
     saved: messages,
     async listProjects() {
       return projects;
+    },
+    async listTags() {
+      return tags;
+    },
+    async createTag(name, color) {
+      if (tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`There is already a tag named "${name}".`);
+      }
+      const tag: Tag = { id: `t-${nextId++}`, name, color };
+      tags = [...tags, tag];
+      return tag;
+    },
+    async updateTag(id, name, color) {
+      tags = tags.map((tag) => (tag.id === id ? { ...tag, name, color } : tag));
+    },
+    async deleteTag(id) {
+      tags = tags.filter((tag) => tag.id !== id);
+      chatTags = chatTags.filter((link) => link.tagId !== id);
+    },
+    async listChatTags() {
+      return chatTags;
+    },
+    async addChatTag(chatId, tagId) {
+      if (!chatTags.some((link) => link.chatId === chatId && link.tagId === tagId)) {
+        chatTags = [...chatTags, { chatId, tagId }];
+      }
+    },
+    async removeChatTag(chatId, tagId) {
+      chatTags = chatTags.filter((link) => !(link.chatId === chatId && link.tagId === tagId));
     },
     async listFolders() {
       return folders;

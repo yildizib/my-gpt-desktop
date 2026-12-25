@@ -16,6 +16,20 @@ export interface Folder {
   projectId: string | null;
 }
 
+/** A coloured label a chat can carry. */
+export interface Tag {
+  id: string;
+  name: string;
+  /** `#rrggbb` */
+  color: string;
+}
+
+/** One tag on one chat. */
+export interface ChatTag {
+  chatId: string;
+  tagId: string;
+}
+
 export interface Chat {
   id: string;
   projectId: string | null;
@@ -84,6 +98,13 @@ export interface ChatApi {
   listChats(): Promise<Chat[]>;
   createChat(title: string, projectId: string | null, model: string): Promise<Chat>;
   moveChat(id: string, projectId: string | null): Promise<void>;
+  listTags(): Promise<Tag[]>;
+  createTag(name: string, color: string): Promise<Tag>;
+  updateTag(id: string, name: string, color: string): Promise<void>;
+  deleteTag(id: string): Promise<void>;
+  listChatTags(): Promise<ChatTag[]>;
+  addChatTag(chatId: string, tagId: string): Promise<void>;
+  removeChatTag(chatId: string, tagId: string): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string, parentId: string | null, projectId: string | null): Promise<Folder>;
   renameFolder(id: string, name: string): Promise<void>;

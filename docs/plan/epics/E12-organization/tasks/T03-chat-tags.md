@@ -2,10 +2,10 @@
 id: T03
 epic: E12
 title: Tags on chats
-status: created
+status: completed
 issue: 78
-branch:
-pr:
+branch: feature/78/tags
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Tag chats with coloured labels and see the tags in the list.

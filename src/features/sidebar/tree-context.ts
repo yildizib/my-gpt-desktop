@@ -1,4 +1,4 @@
-import type { Chat, Folder, Project } from "../../lib/chat-types";
+import type { Chat, Folder, Project, Tag } from "../../lib/chat-types";
 import type { Destination, Dragged } from "./moves";
 
 /** Where a new folder is being named. */
@@ -13,6 +13,8 @@ export interface TreeContext {
   folders: Folder[];
   chats: Chat[];
   activeChatId: string | null;
+  /** The tags of each chat, by chat id. */
+  tagsByChat: Record<string, Tag[]>;
   expandedFolderIds: string[];
   searching: boolean;
   renamingId: string | null;
