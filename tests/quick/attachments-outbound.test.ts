@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ReplyStreamer } from "../../src/lib/chat-types";
 import {
+  appendFiles,
   MAX_REQUEST_FILE_BYTES,
   requestFilesTooBig,
-  withFiles,
 } from "../../src/lifecycle/attachments-outbound";
 import { VaultRegistry, type VaultStorage } from "../../src/lifecycle/mask-vault";
 import { createAppStore } from "../../src/store/app-store";
@@ -13,20 +13,24 @@ const noStorage: VaultStorage = { entries: async () => [], save: async () => und
 
 describe("E13_C17 files are added to the message they belong to", () => {
   it("puts a document below its message as labelled text and gives an image its position", () => {
-    const result = withFiles(
+    const result = appendFiles(
       [
-        { id: 1, role: "user", text: "read this" },
-        { id: 2, role: "assistant", text: "ok" },
-        { id: 3, role: "user", text: "and this" },
+        { role: "user", content: "read this" },
+        { role: "assistant", content: "ok" },
+        { role: "user", content: "and this" },
       ],
+      [{ id: 1 }, { id: 2 }, { id: 3 }],
       new Map([
-        [1, [{ name: "a.txt", text: "hello" }]],
-        [3, [{ name: "p.png", image: { mime: "image/png", data: "QUJD" } }]],
+        [1, [{ id: "a", name: "a.txt", text: "hello" }]],
+        [3, [{ id: "b", name: "p.png", image: { mime: "image/png", data: "QUJD" } }]],
       ]),
+      (file) => file.text ?? "",
     );
-    expect(result.history[0]?.text).toBe("read this\n\n[File: a.txt]\nhello\n[End of file: a.txt]");
-    expect(result.history[1]?.text).toBe("ok");
-    expect(result.history[2]?.text).toBe("and this\n\n[Image: p.png]");
+    expect(result.messages[0]?.content).toBe(
+      "read this\n\n[File: a.txt]\nhello\n[End of file: a.txt]",
+    );
+    expect(result.messages[1]?.content).toBe("ok");
+    expect(result.messages[2]?.content).toBe("and this\n\n[Image: p.png]");
     expect(result.images).toEqual([{ index: 2, mime: "image/png", data: "QUJD" }]);
   });
 });

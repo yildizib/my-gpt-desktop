@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
+import { SensitiveDialog } from "./features/chat/SensitiveDialog";
 import { ToolApprovalDialog } from "./features/chat/ToolApprovalDialog";
 import { ProjectPage } from "./features/projects/ProjectPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -48,6 +49,7 @@ export default function App() {
         )}
       </main>
       <ToolApprovalDialog />
+      <SensitiveDialog />
     </div>
   );
 }

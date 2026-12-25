@@ -2,10 +2,10 @@
 id: T02
 epic: E14
 title: Warning dialog with the choices
-status: created
+status: completed
 issue: 89
-branch:
-pr:
+branch: feature/89/sensitive-dialog
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Tell the user what was found and let them choose.

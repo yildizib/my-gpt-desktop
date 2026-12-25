@@ -64,3 +64,27 @@ test("E13_C17 a sent file travels with the message and shows on it", async ({ pa
   expect(sent).toContain("[File: notes.txt]");
   expect(sent).toContain("quarterly numbers");
 });
+
+test("E14_C5 a private value in a file shows the dialog; values stay hidden until shown", async ({
+  page,
+}) => {
+  await installTauriMock(page, { chats: [chat("c1", "Chat")], streamChunks: ["Read it."] });
+  await page.goto("/");
+  await page.getByLabel("Choose files").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("mail dana@acme.example"),
+  });
+  await page.getByPlaceholder(/Message/).fill("summarise");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Private values found" });
+  await expect(dialog).toContainText("notes.txt");
+  await expect(dialog).toContainText("EMAIL: 1");
+  await expect(dialog.getByTestId("review-values")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Show values" }).click();
+  await expect(dialog.getByTestId("review-values")).toContainText("dana@acme.example");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  // Cancel keeps the text and the file in the box
+  await expect(page.getByPlaceholder(/Message/)).toHaveValue("summarise");
+  await expect(page.locator('[data-attachment="notes.txt"]')).toBeVisible();
+});

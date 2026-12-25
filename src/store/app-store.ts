@@ -13,12 +13,20 @@ import type {
 } from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
-import { type FileContent, requestFilesTooBig, withFiles } from "../lifecycle/attachments-outbound";
+import {
+  appendFiles,
+  type FileContent,
+  requestFilesTooBig,
+} from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
+import { maskFileText } from "../lifecycle/mask-file";
 import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
 import type { MaskingRule } from "../lifecycle/masking-rules";
+import { DEFAULT_RULES } from "../lifecycle/masking-rules";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
+import type { ReviewDecision, ReviewFile, SensitiveReview } from "../lifecycle/sensitive-review";
+import { type ScanFinding, scanText } from "../lifecycle/sensitive-scan";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 import {
   type LoopMessage,
@@ -116,6 +124,8 @@ export interface AppState {
   streamingChatId: string | null;
   /** The tool call waiting for the user's decision, if any. */
   pendingApproval: ToolApproval | null;
+  /** The check of the waiting files before a send; the dialog shows it. */
+  pendingReview: SensitiveReview | null;
   answerApproval(approved: boolean): void;
   load(): Promise<void>;
   /** Reloads the model list, e.g. after signing in or out. */
@@ -163,6 +173,11 @@ export interface AppState {
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
   clearAttachmentErrors(): void;
+  /** Checks the waiting files for private values; "cancel" when the user stops the send. */
+  reviewFiles(): Promise<ReviewDecision>;
+  answerReview(decision: ReviewDecision): void;
+  /** Checks the waiting files, then sends; false when the user cancelled (the message stays). */
+  sendWithReview(text: string): Promise<boolean>;
   sendMessage(text: string): Promise<void>;
   stopStreaming(): void;
 }
@@ -292,6 +307,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       }
     }
 
+    // what the user chose for a file that was checked: send it as it is, or (the default) masked
+    const fileMode = new Map<string, "raw" | "masked">();
+    const fileFindings = new Map<string, ScanFinding[]>();
+    let reviewDecision: ((decision: ReviewDecision) => void) | null = null;
+    let reviewScan: AbortController | null = null;
+
+    function settleReview(decision: ReviewDecision) {
+      reviewScan?.abort();
+      reviewScan = null;
+      reviewDecision?.(decision);
+      reviewDecision = null;
+      if (get().pendingReview) set({ pendingReview: null });
+    }
+
     // what was read from the attached files, so a later request does not read them again
     const fileContents = new Map<string, FileContent>();
 
@@ -300,8 +329,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       if (known) return known;
       const content: FileContent =
         file.kind === "image"
-          ? { name: file.name, image: await api.readAttachmentImage(file.id) }
-          : { name: file.name, text: (await api.readAttachmentText(file.id)).text };
+          ? { id: file.id, name: file.name, image: await api.readAttachmentImage(file.id) }
+          : { id: file.id, name: file.name, text: (await api.readAttachmentText(file.id)).text };
       fileContents.set(file.id, content);
       return content;
     }
@@ -393,6 +422,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       attachmentErrors: [],
       streamingChatId: null,
       pendingApproval: null,
+      pendingReview: null,
 
       answerApproval: (approved) => settleApproval(approved),
 
@@ -740,6 +770,94 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       clearAttachmentErrors: () => set({ attachmentErrors: [] }),
 
+      answerReview: (decision) => settleReview(decision),
+
+      reviewFiles: async () => {
+        const chatId = get().activeChatId;
+        const chat = get().chats.find((item) => item.id === chatId);
+        const waiting = (get().attachmentsByChat[chatId ?? ""] ?? []).filter(
+          (item) => item.messageId === null,
+        );
+        if (!chat || waiting.length === 0) return "send";
+        // with masking off, or for a chat that stays on this computer, nothing is scanned
+        if (!get().maskingEnabled || isLocalModel(chat.model)) {
+          for (const file of waiting) fileMode.set(file.id, "raw");
+          return "send";
+        }
+        const tooBig = requestFilesTooBig(get().attachmentsByChat[chat.id] ?? []);
+        if (tooBig) {
+          set({ attachmentErrors: [tooBig] });
+          return "cancel";
+        }
+        const controller = new AbortController();
+        reviewScan = controller;
+        const files: ReviewFile[] = [];
+        try {
+          set({ pendingReview: { phase: "scanning", progress: null, files: [] } });
+          const decision = new Promise<ReviewDecision>((resolve) => {
+            reviewDecision = resolve;
+          });
+          const scanning = (async () => {
+            for (const file of waiting) {
+              const content = await contentOf(file);
+              if (content.text === undefined) {
+                files.push({
+                  name: file.name,
+                  byKind: [],
+                  findings: [],
+                  note: "Text in an image cannot be masked, so it is sent as it is.",
+                });
+                continue;
+              }
+              const result = await scanText(content.text, {
+                maskingEnabled: true,
+                rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,
+                local: lifecycle?.localModel?.() ?? null,
+                signal: controller.signal,
+                onProgress: (done, total) =>
+                  set({
+                    pendingReview: { phase: "scanning", progress: { done, total }, files: [] },
+                  }),
+              });
+              if (result.cancelled) return "cancel" as const;
+              fileFindings.set(file.id, result.findings);
+              if (result.findings.length > 0) {
+                files.push({
+                  name: file.name,
+                  byKind: result.byKind,
+                  findings: result.findings,
+                  note: null,
+                });
+              }
+            }
+            return files.length === 0 ? ("none" as const) : ("ask" as const);
+          })();
+          const outcome = await Promise.race([scanning, decision]);
+          if (outcome === "cancel") return "cancel";
+          if (outcome === "none") {
+            for (const file of waiting) fileMode.set(file.id, "masked");
+            return "send";
+          }
+          set({ pendingReview: { phase: "decide", progress: null, files } });
+          const chosen = await decision;
+          for (const file of waiting) fileMode.set(file.id, chosen === "send" ? "raw" : "masked");
+          return chosen;
+        } catch (error) {
+          set({ attachmentErrors: [error instanceof Error ? error.message : String(error)] });
+          return "cancel";
+        } finally {
+          reviewScan = null;
+          reviewDecision = null;
+          set({ pendingReview: null });
+        }
+      },
+
+      sendWithReview: async (text) => {
+        if ((await get().reviewFiles()) === "cancel") return false;
+        await get().sendMessage(text);
+        return true;
+      },
+
       loadMessages: (chatId) =>
         run(async () => {
           if (get().streamingChatId === chatId) return;
@@ -831,9 +949,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           try {
             vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
             if (vault) {
-              const withDocuments = withFiles(history, await filesOfHistory(chatId, history));
+              const filesByMessage = await filesOfHistory(chatId, history);
               const building = buildOutbound({
-                history: withDocuments.history,
+                history,
                 vault,
                 maskingEnabled: get().maskingEnabled && !local,
                 localModel: local ? null : (lifecycle?.localModel?.() ?? null),
@@ -843,10 +961,22 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
               // Stop works while the request is still being prepared (the local model may be slow)
               const messages = await Promise.race([building, aborted.then(() => null)]);
               if (messages) {
+                const masking = get().maskingEnabled && !local;
+                const rules = lifecycle?.maskingRules?.() ?? DEFAULT_RULES;
+                const withFiles = appendFiles(messages, history, filesByMessage, (file) =>
+                  !masking || fileMode.get(file.id) === "raw" || file.text === undefined
+                    ? (file.text ?? "")
+                    : maskFileText(
+                        file.text,
+                        fileFindings.get(file.id) ?? [],
+                        rules,
+                        vault as MaskVault,
+                      ),
+                );
                 outbound = {
-                  messages,
+                  messages: withFiles.messages,
                   turnMessageId: userMessage.id,
-                  images: withDocuments.images,
+                  images: withFiles.images,
                 };
               }
             }

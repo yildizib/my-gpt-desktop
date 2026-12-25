@@ -19,12 +19,15 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
   const noModel = modelName === NO_MODEL;
   const chatId = useAppStore((state) => state.activeChatId);
   const addFiles = useAppStore((state) => state.addFiles);
+  const reviewFiles = useAppStore((state) => state.reviewFiles);
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
 
-  function send() {
+  async function send() {
     if (noModel || streaming || text.trim() === "") return;
+    // the waiting files are checked first; on Cancel the message and the files stay in the box
+    if ((await reviewFiles()) === "cancel") return;
     onSend(text);
     setText("");
   }
@@ -79,7 +82,7 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
               });
               if (action === "send") {
                 event.preventDefault();
-                send();
+                void send();
               }
             }}
           />
@@ -104,7 +107,7 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
               <button
                 type="button"
                 className="send"
-                onClick={send}
+                onClick={() => void send()}
                 disabled={noModel || text.trim() === ""}
               >
                 Send ➤

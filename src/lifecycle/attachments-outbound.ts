@@ -1,10 +1,12 @@
 import type { Attachment, Message } from "../lib/chat-types";
+import type { OutboundMessage } from "./outbound";
 
 /** The most the files of one request may weigh together (the core refuses a single file over 20 MB). */
 export const MAX_REQUEST_FILE_BYTES = 30 * 1024 * 1024;
 
 /** What was read from an attached file: its text, or an image to look at. */
 export interface FileContent {
+  id: string;
   name: string;
   text?: string;
   image?: { mime: string; data: string };
@@ -25,25 +27,28 @@ export function requestFilesTooBig(attachments: readonly Attachment[]): string |
 }
 
 /**
- * The history with the text of each message's files added below it (so masking covers the files
- * too), and the images with the position of their message.
+ * Adds the files of each message below the (already masked) message: a document as labelled text,
+ * as given by `textOf` (which masks it or leaves it as it is), an image as a note plus an entry in
+ * the images with the position of its message.
  */
-export function withFiles(
-  history: readonly Pick<Message, "id" | "role" | "text">[],
+export function appendFiles(
+  messages: readonly OutboundMessage[],
+  history: readonly Pick<Message, "id">[],
   filesByMessage: ReadonlyMap<number, readonly FileContent[]>,
-): { history: { role: Message["role"]; text: string }[]; images: OutboundImageInput[] } {
+  textOf: (file: FileContent) => string,
+): { messages: OutboundMessage[]; images: OutboundImageInput[] } {
   const images: OutboundImageInput[] = [];
-  const result = history.map((message, index) => {
-    let text = message.text;
-    for (const file of filesByMessage.get(message.id) ?? []) {
+  const result = messages.map((message, index) => {
+    let content = message.content;
+    for (const file of filesByMessage.get(history[index]?.id ?? -1) ?? []) {
       if (file.image) {
-        text += `\n\n[Image: ${file.name}]`;
+        content += `\n\n[Image: ${file.name}]`;
         images.push({ index, ...file.image });
       } else if (file.text !== undefined) {
-        text += `\n\n[File: ${file.name}]\n${file.text}\n[End of file: ${file.name}]`;
+        content += `\n\n[File: ${file.name}]\n${textOf(file)}\n[End of file: ${file.name}]`;
       }
     }
-    return { role: message.role, text };
+    return { ...message, content };
   });
-  return { history: result, images };
+  return { messages: result, images };
 }
