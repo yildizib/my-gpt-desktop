@@ -94,6 +94,8 @@ export interface AppState {
   expandedProjectIds: string[];
   expandedFolderIds: string[];
   searchQuery: string;
+  /** The tags a chat must all have to be listed. */
+  tagFilter: string[];
   /** Chats matching the current search, or null when no search is active. */
   matchingChatIds: string[] | null;
   error: string | null;
@@ -139,6 +141,9 @@ export interface AppState {
   renameChat(id: string, title: string): Promise<void>;
   deleteChat(id: string): Promise<void>;
   setSearch(query: string): Promise<void>;
+  toggleTagFilter(tagId: string): void;
+  /** Clears the search text and the tag filter. */
+  clearFilter(): Promise<void>;
   loadMessages(chatId: string): Promise<void>;
   sendMessage(text: string): Promise<void>;
   stopStreaming(): void;
@@ -277,6 +282,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       expandedProjectIds: [],
       expandedFolderIds: [],
       searchQuery: "",
+      tagFilter: [],
       matchingChatIds: null,
       error: null,
       messagesByChat: {},
@@ -416,6 +422,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       deleteTag: (id) =>
         run(async () => {
           await api.deleteTag(id);
+          set({ tagFilter: get().tagFilter.filter((chosen) => chosen !== id) });
           set({ tags: await api.listTags(), chatTags: await api.listChatTags() });
         }),
 
@@ -538,6 +545,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           // ignore a slow answer for a query the user has already replaced
           if (get().searchQuery === query) set({ matchingChatIds: ids });
         }),
+
+      toggleTagFilter: (tagId) => {
+        const chosen = get().tagFilter;
+        set({
+          tagFilter: chosen.includes(tagId)
+            ? chosen.filter((id) => id !== tagId)
+            : [...chosen, tagId],
+        });
+      },
+
+      clearFilter: () =>
+        get()
+          .setSearch("")
+          .then(() => set({ tagFilter: [] })),
 
       loadMessages: (chatId) =>
         run(async () => {

@@ -9,7 +9,7 @@ import { type Destination, type Dragged, destinationBlock } from "./moves";
 import { NameInput } from "./NameInput";
 import { ProjectBranch } from "./ProjectBranch";
 import { arrowTarget } from "./shortcuts";
-import { buildSidebarTree } from "./tree";
+import { buildSidebarTree, visibleChatIds } from "./tree";
 import type { CreateTarget, TreeContext } from "./tree-context";
 
 /** Arrow keys move focus between the sidebar's rows, so no Tab key (or macOS Full Keyboard Access) is needed. */
@@ -42,6 +42,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const chatTags = useAppStore((state) => state.chatTags);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
+  const tagFilter = useAppStore((state) => state.tagFilter);
   const {
     newChat,
     openChat,
@@ -52,6 +53,8 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     togglePinned,
     setSearch,
     toggleFolder,
+    toggleTagFilter,
+    clearFilter,
     createFolder,
     renameFolder,
     deleteFolder,
@@ -65,8 +68,13 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
 
   const tree = useMemo(
     () =>
-      buildSidebarTree(projects, chats, matchingChatIds ? new Set(matchingChatIds) : null, folders),
-    [projects, chats, matchingChatIds, folders],
+      buildSidebarTree(
+        projects,
+        chats,
+        visibleChatIds(chats, chatTags, matchingChatIds, tagFilter),
+        folders,
+      ),
+    [projects, chats, matchingChatIds, folders, chatTags, tagFilter],
   );
   const tagsByChat = useMemo(() => {
     const byId = new Map(tags.map((tag) => [tag.id, tag]));
@@ -78,7 +86,8 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     }
     return result;
   }, [tags, chatTags]);
-  const searching = searchQuery.trim() !== "";
+  const filtering = tagFilter.length > 0;
+  const searching = searchQuery.trim() !== "" || filtering;
 
   const moveItem = (item: Dragged, destination: Destination) => {
     const block = destinationBlock(folders, item, destination);
@@ -138,6 +147,10 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     deleteFolder: (id) => void deleteFolder(id),
     moveItem,
   };
+  const nothingFound =
+    tree.projects.length === 0 &&
+    tree.standaloneFolders.length === 0 &&
+    tree.standaloneChats.length === 0;
   const standaloneDrop = useDropTarget({ kind: "standalone" }, moveItem);
   const creatingStandalone = creating?.parentId === null && creating.projectId === null;
 
@@ -166,6 +179,24 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
             autoComplete="off"
           />
         </label>
+        {tags.length > 0 && (
+          <fieldset className="tag-filter">
+            <legend className="sr-only">Filter by tag</legend>
+            {tags.map((tag) => (
+              <button
+                type="button"
+                key={tag.id}
+                className={`tag-filter-btn ${tagFilter.includes(tag.id) ? "on" : ""}`}
+                aria-pressed={tagFilter.includes(tag.id)}
+                style={{ borderColor: tag.color }}
+                onClick={() => toggleTagFilter(tag.id)}
+              >
+                <i className="tag-dot" style={{ background: tag.color }} />
+                {tag.name}
+              </button>
+            ))}
+          </fieldset>
+        )}
       </div>
 
       <nav className="scroll" onKeyDown={moveFocus}>
@@ -182,6 +213,14 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
             ＋
           </button>
         </div>
+        {searching && nothingFound && (
+          <div className="no-match" role="status">
+            <p>No chats match.</p>
+            <button type="button" className="link-btn" onClick={() => void clearFilter()}>
+              Clear filter
+            </button>
+          </div>
+        )}
         {tree.projects.map((group) => (
           <ProjectBranch
             key={group.project.id}

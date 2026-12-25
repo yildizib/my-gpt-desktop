@@ -2,10 +2,10 @@
 id: T04
 epic: E12
 title: Filter and search by folder and tag
-status: created
+status: completed
 issue: 79
-branch:
-pr:
+branch: feature/79/search-and-filter
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Find chats by tag, folder or text.

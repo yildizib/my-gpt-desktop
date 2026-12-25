@@ -1,4 +1,4 @@
-import type { Chat, Folder, Project } from "../../lib/chat-types";
+import type { Chat, ChatTag, Folder, Project } from "../../lib/chat-types";
 
 /** How many levels of folders may be nested (the core enforces the same limit). */
 export const MAX_FOLDER_DEPTH = 3;
@@ -155,4 +155,28 @@ export function folderPath(folders: Folder[], id: string): string {
     current = current.parentId === null ? undefined : folderById(folders, current.parentId);
   }
   return names.join(" / ");
+}
+
+/**
+ * The chats the sidebar may show: those that match the search and carry every chosen tag, or null
+ * when neither a search nor a tag filter is active.
+ */
+export function visibleChatIds(
+  chats: Chat[],
+  chatTags: ChatTag[],
+  searchIds: readonly string[] | null,
+  tagFilter: readonly string[],
+): ReadonlySet<string> | null {
+  if (searchIds === null && tagFilter.length === 0) return null;
+  const searched = searchIds ? new Set(searchIds) : null;
+  return new Set(
+    chats
+      .filter((chat) => {
+        if (searched && !searched.has(chat.id)) return false;
+        return tagFilter.every((tagId) =>
+          chatTags.some((link) => link.chatId === chat.id && link.tagId === tagId),
+        );
+      })
+      .map((chat) => chat.id),
+  );
 }

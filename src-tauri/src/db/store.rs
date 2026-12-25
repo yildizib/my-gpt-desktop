@@ -209,8 +209,13 @@ impl Store {
             .replace('_', "\\_");
         let pattern = format!("%{escaped}%");
         let mut statement = self.connection.prepare(
-            "SELECT DISTINCT c.id FROM chats c LEFT JOIN messages m ON m.chat_id = c.id
-             WHERE c.title LIKE ?1 ESCAPE '\\' OR m.text LIKE ?1 ESCAPE '\\'",
+            "SELECT DISTINCT c.id FROM chats c
+               LEFT JOIN messages m ON m.chat_id = c.id
+               LEFT JOIN folders f ON f.id = c.folder_id
+               LEFT JOIN chat_tag_links l ON l.chat_id = c.id
+               LEFT JOIN tags t ON t.id = l.tag_id
+             WHERE c.title LIKE ?1 ESCAPE '\\' OR m.text LIKE ?1 ESCAPE '\\'
+                OR f.name LIKE ?1 ESCAPE '\\' OR t.name LIKE ?1 ESCAPE '\\'",
         )?;
         statement
             .query_map([pattern], |row| row.get(0))?

@@ -447,6 +447,47 @@ mod tests {
     }
 
     #[test]
+    fn E12_C13_search_matches_the_folder_name_and_the_tags_as_well_as_title_and_text() {
+        let store = Store::open_in_memory().unwrap();
+        let folder = store.create_folder("Quarterly", None, None).unwrap();
+        let tag = store.create_tag("Budget", "#112233").unwrap();
+        let by_folder = store.create_chat("A", None, "").unwrap();
+        let by_tag = store.create_chat("B", None, "").unwrap();
+        let by_title = store.create_chat("quarterly plan", None, "").unwrap();
+        let other = store.create_chat("C", None, "").unwrap();
+        store
+            .set_chat_folder(&by_folder.id, Some(&folder.id))
+            .unwrap();
+        store.add_chat_tag(&by_tag.id, &tag.id).unwrap();
+
+        let mut found = store.search_chat_ids("quarter").unwrap();
+        found.sort();
+        let mut expected = vec![by_folder.id.clone(), by_title.id.clone()];
+        expected.sort();
+        assert_eq!(found, expected);
+        assert_eq!(store.search_chat_ids("BUDG").unwrap(), [by_tag.id]);
+        assert!(
+            !store
+                .search_chat_ids("quarter")
+                .unwrap()
+                .contains(&other.id)
+        );
+        // each chat once, even with several matching tags
+        let second = store.create_tag("Budget 2", "#112233").unwrap();
+        store.add_chat_tag(&other.id, &tag.id).unwrap();
+        store.add_chat_tag(&other.id, &second.id).unwrap();
+        assert_eq!(
+            store
+                .search_chat_ids("budget")
+                .unwrap()
+                .iter()
+                .filter(|id| **id == other.id)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
     fn E12_C4_a_database_of_the_previous_version_opens_with_everything_intact() {
         let mut connection = Connection::open_in_memory().unwrap();
         connection

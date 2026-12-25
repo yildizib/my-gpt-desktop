@@ -156,6 +156,23 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             }));
           case "list_chats":
             return chats;
+          case "search_chat_ids": {
+            const needle = String(args.query).toLowerCase();
+            const has = (text: string) => text.toLowerCase().includes(needle);
+            return chats
+              .filter(
+                (item) =>
+                  has(item.title) ||
+                  has(folders.find((f) => f.id === item.folderId)?.name ?? "") ||
+                  messages.some((m) => m.chatId === item.id && has(m.text)) ||
+                  chatTags.some(
+                    (link) =>
+                      link.chatId === item.id &&
+                      has(tags.find((t) => t.id === link.tagId)?.name ?? ""),
+                  ),
+              )
+              .map((item) => item.id);
+          }
           case "list_tags":
             return tags;
           case "create_tag": {
