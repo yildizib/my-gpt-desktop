@@ -2,10 +2,10 @@
 id: T02
 epic: E12
 title: Sidebar folder tree
-status: created
+status: completed
 issue: 77
-branch:
-pr:
+branch: feature/77/sidebar-folder-tree
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Show folders as a tree in the sidebar and let the user manage them with the mouse.

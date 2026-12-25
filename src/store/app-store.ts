@@ -1,5 +1,13 @@
 import { createStore } from "zustand/vanilla";
-import type { Chat, ChatApi, ChatMessage, Model, Project, ReplyStreamer } from "../lib/chat-types";
+import type {
+  Chat,
+  ChatApi,
+  ChatMessage,
+  Folder,
+  Model,
+  Project,
+  ReplyStreamer,
+} from "../lib/chat-types";
 import { enabledProviders, isModelEnabled } from "../lib/enabled-providers";
 import { isLocalModel } from "../lib/local-models";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
@@ -25,6 +33,18 @@ export interface Connections {
   claude: boolean;
 }
 
+/** Which projects and folders are open in the sidebar; kept between runs. */
+export interface OpenState {
+  projectIds: string[];
+  folderIds: string[];
+}
+
+export interface OpenStateStorage {
+  /** What was saved, or null when nothing was (then every project starts open). */
+  load(): OpenState | null;
+  save(state: OpenState): void;
+}
+
 /** What the lifecycle needs from the outside: the vaults and the saved masking switch. */
 export interface Lifecycle {
   registry: VaultRegistry;
@@ -38,6 +58,8 @@ export interface Lifecycle {
   runTool?(name: string, argumentsJson: string): Promise<string>;
   /** How many model calls one answer may take before the tool loop stops. */
   maxToolRounds?: number;
+  /** Where the open and closed state of the sidebar tree is kept. */
+  openState?: OpenStateStorage;
 }
 
 /** A tool call that waits for the user: the form the model used and the real form. */
@@ -53,6 +75,7 @@ export type SettingsTab = "connections" | "masking" | "tools" | "appearance";
 
 export interface AppState {
   projects: Project[];
+  folders: Folder[];
   chats: Chat[];
   models: Model[];
   connections: Connections;
@@ -65,6 +88,7 @@ export interface AppState {
   settingsTab: SettingsTab;
   activeProjectId: string | null;
   expandedProjectIds: string[];
+  expandedFolderIds: string[];
   searchQuery: string;
   /** Chats matching the current search, or null when no search is active. */
   matchingChatIds: string[] | null;
@@ -89,6 +113,16 @@ export interface AppState {
   saveProject(project: Project): Promise<void>;
   setModel(chatId: string, model: string): Promise<void>;
   toggleProject(id: string): void;
+  toggleFolder(id: string): void;
+  /** Shows a message in the error bar. */
+  showError(message: string): void;
+  createFolder(name: string, parentId: string | null, projectId: string | null): Promise<void>;
+  renameFolder(id: string, name: string): Promise<void>;
+  /** Moves a folder into another folder, or to the top of a project (or of the standalone chats). */
+  moveFolder(id: string, parentId: string | null, projectId: string | null): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
+  /** Sorts a chat into a folder, or takes it out of its folder with null. */
+  setChatFolder(chatId: string, folderId: string | null): Promise<void>;
   togglePinned(id: string): Promise<void>;
   moveChat(id: string, projectId: string | null): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
@@ -178,8 +212,46 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       set({ chats: await api.listChats() });
     }
 
+    async function refreshFolders() {
+      // a folder move can change the project of chats, so both lists are read again
+      const [folders, chats] = await Promise.all([api.listFolders(), api.listChats()]);
+      set({ folders, chats });
+    }
+
+    /** The open projects and folders: what was saved (without what no longer exists) or all projects. */
+    function restoreOpenState(projects: Project[], folders: Folder[]) {
+      const saved = lifecycle?.openState?.load() ?? null;
+      if (!saved) {
+        return { expandedProjectIds: projects.map((project) => project.id), expandedFolderIds: [] };
+      }
+      return {
+        expandedProjectIds: saved.projectIds.filter((id) => projects.some((p) => p.id === id)),
+        expandedFolderIds: saved.folderIds.filter((id) => folders.some((f) => f.id === id)),
+      };
+    }
+
+    function saveOpenState() {
+      lifecycle?.openState?.save({
+        projectIds: get().expandedProjectIds,
+        folderIds: get().expandedFolderIds,
+      });
+    }
+
+    function openFolder(id: string | null) {
+      // a folder opens with the folders above it, so what was just moved or made can be seen
+      const folders = get().folders;
+      const open = new Set(get().expandedFolderIds);
+      let current = id === null ? undefined : folders.find((folder) => folder.id === id);
+      while (current) {
+        open.add(current.id);
+        current = folders.find((folder) => folder.id === current?.parentId);
+      }
+      set({ expandedFolderIds: [...open] });
+    }
+
     return {
       projects: [],
+      folders: [],
       chats: [],
       models: [],
       connections: { openai: false, gemini: false, claude: false },
@@ -190,6 +262,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       settingsTab: "connections",
       activeProjectId: null,
       expandedProjectIds: [],
+      expandedFolderIds: [],
       searchQuery: "",
       matchingChatIds: null,
       error: null,
@@ -201,8 +274,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       load: () => {
         loading ??= run(async () => {
-          const [projects, chats, modelResult, connections] = await Promise.all([
+          const [projects, folders, chats, modelResult, connections] = await Promise.all([
             api.listProjects(),
+            api.listFolders(),
             api.listChats(),
             settle(api.listModels(enabledProviders())),
             loadConnections(),
@@ -210,11 +284,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const models = modelResult.ok ? modelResult.value.filter(onlyEnabled) : [];
           set({
             projects,
+            folders,
             chats,
             models,
             connections,
             activeChatId: chats[0]?.id ?? null,
-            expandedProjectIds: projects.map((project) => project.id),
+            ...restoreOpenState(projects, folders),
           });
           if (chats.length === 0) await get().newChat();
           // shown after the load, so the rest of the app still opens when only the models fail
@@ -304,7 +379,67 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             ? expanded.filter((projectId) => projectId !== id)
             : [...expanded, id],
         });
+        saveOpenState();
       },
+
+      showError: (message) => set({ error: message }),
+
+      toggleFolder: (id) => {
+        const expanded = get().expandedFolderIds;
+        set({
+          expandedFolderIds: expanded.includes(id)
+            ? expanded.filter((folderId) => folderId !== id)
+            : [...expanded, id],
+        });
+        saveOpenState();
+      },
+
+      createFolder: (name, parentId, projectId) =>
+        run(async () => {
+          const folder = await api.createFolder(name, parentId, projectId);
+          await refreshFolders();
+          openFolder(folder.parentId);
+          const open = get().expandedProjectIds;
+          if (folder.projectId && !open.includes(folder.projectId)) {
+            set({ expandedProjectIds: [...open, folder.projectId] });
+          }
+          saveOpenState();
+        }),
+
+      renameFolder: (id, name) =>
+        run(async () => {
+          await api.renameFolder(id, name);
+          await refreshFolders();
+        }),
+
+      moveFolder: (id, parentId, projectId) =>
+        run(async () => {
+          await api.moveFolder(id, parentId, projectId);
+          await refreshFolders();
+          openFolder(parentId);
+          const open = get().expandedProjectIds;
+          const target = parentId
+            ? get().folders.find((folder) => folder.id === parentId)?.projectId
+            : projectId;
+          if (target && !open.includes(target)) set({ expandedProjectIds: [...open, target] });
+          saveOpenState();
+        }),
+
+      deleteFolder: (id) =>
+        run(async () => {
+          await api.deleteFolder(id);
+          await refreshFolders();
+          set({ expandedFolderIds: get().expandedFolderIds.filter((open) => open !== id) });
+          saveOpenState();
+        }),
+
+      setChatFolder: (chatId, folderId) =>
+        run(async () => {
+          await api.setChatFolder(chatId, folderId);
+          await refreshFolders();
+          openFolder(folderId);
+          saveOpenState();
+        }),
 
       togglePinned: (id) =>
         run(async () => {
@@ -320,6 +455,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           await refreshChats();
           if (projectId && !get().expandedProjectIds.includes(projectId)) {
             set({ expandedProjectIds: [...get().expandedProjectIds, projectId] });
+            saveOpenState();
           }
         }),
 

@@ -9,7 +9,7 @@ import { tauriVaultStorage } from "../lib/tauri-vault-storage";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { VaultRegistry } from "../lifecycle/mask-vault";
 import { loadRules } from "../lifecycle/masking-rules";
-import { type AppState, createAppStore } from "./app-store";
+import { type AppState, createAppStore, type OpenStateStorage } from "./app-store";
 
 const MASKING_KEY = "maskingEnabled";
 
@@ -43,12 +43,32 @@ export function savedLocalModel(storage?: SettingsStorage | null): LocalModelMas
   };
 }
 
+const OPEN_STATE_KEY = "sidebar-open";
+
+/** The open projects and folders of the sidebar, kept in the web view's storage. */
+export const sidebarOpenState: OpenStateStorage = {
+  load: () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OPEN_STATE_KEY) ?? "null");
+      const ids = (value: unknown) =>
+        Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+      return saved && typeof saved === "object"
+        ? { projectIds: ids(saved.projectIds), folderIds: ids(saved.folderIds) }
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  save: (state) => localStorage.setItem(OPEN_STATE_KEY, JSON.stringify(state)),
+};
+
 export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   registry: new VaultRegistry(tauriVaultStorage),
   maskingEnabled: savedMasking(),
   localModel: savedLocalModel,
   maskingRules: () => loadRules(),
   runTool: (name, argumentsJson) => invoke<string>("run_tool", { name, arguments: argumentsJson }),
+  openState: sidebarOpenState,
   saveMaskingEnabled: (enabled) => localStorage.setItem(MASKING_KEY, enabled ? "on" : "off"),
 });
 

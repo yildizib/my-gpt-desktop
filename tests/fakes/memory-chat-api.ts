@@ -1,7 +1,17 @@
-import type { Chat, ChatApi, Message, Project, ReplyStreamer } from "../../src/lib/chat-types";
+import type {
+  Chat,
+  ChatApi,
+  Folder,
+  Message,
+  Project,
+  ReplyStreamer,
+} from "../../src/lib/chat-types";
 
 /** In-memory ChatApi for tests. Newest chat first, like the real list. */
-export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[] } = {}) {
+export function createMemoryChatApi(
+  seed: { projects?: Project[]; chats?: Chat[]; folders?: Folder[] } = {},
+) {
+  let folders = [...(seed.folders ?? [])];
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
   let nextId = 1;
@@ -16,6 +26,40 @@ export function createMemoryChatApi(seed: { projects?: Project[]; chats?: Chat[]
     saved: messages,
     async listProjects() {
       return projects;
+    },
+    async listFolders() {
+      return folders;
+    },
+    async createFolder(name, parentId, projectId) {
+      const folder: Folder = {
+        id: `f-${nextId++}`,
+        name,
+        parentId,
+        projectId: parentId
+          ? (folders.find((f) => f.id === parentId)?.projectId ?? null)
+          : projectId,
+      };
+      folders = [...folders, folder];
+      return folder;
+    },
+    async renameFolder(id, name) {
+      folders = folders.map((folder) => (folder.id === id ? { ...folder, name } : folder));
+    },
+    async moveFolder(id, parentId, projectId) {
+      folders = folders.map((folder) =>
+        folder.id === id ? { ...folder, parentId, projectId } : folder,
+      );
+    },
+    async deleteFolder(id) {
+      folders = folders.filter((folder) => folder.id !== id);
+    },
+    async setChatFolder(id, folderId) {
+      const projectId = folders.find((folder) => folder.id === folderId)?.projectId;
+      chats = chats.map((chat) =>
+        chat.id === id
+          ? { ...chat, folderId, projectId: folderId ? (projectId ?? null) : chat.projectId }
+          : chat,
+      );
     },
     async listChats() {
       return chats;

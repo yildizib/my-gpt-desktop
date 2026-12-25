@@ -1,44 +1,15 @@
-import { forwardRef, useMemo } from "react";
-import type { Chat } from "../../lib/chat-types";
+import { forwardRef, useMemo, useState } from "react";
 import { enabledProviders } from "../../lib/enabled-providers";
-import { useAppStore } from "../../store/use-app-store";
+import { appStore, useAppStore } from "../../store/use-app-store";
+import { ChatRow } from "./ChatRow";
+import { useDropTarget } from "./drag";
+import { FolderBranch } from "./FolderBranch";
+import { type Destination, type Dragged, destinationBlock } from "./moves";
+import { NameInput } from "./NameInput";
+import { ProjectBranch } from "./ProjectBranch";
 import { arrowTarget } from "./shortcuts";
 import { buildSidebarTree } from "./tree";
-
-interface ChatRowProps {
-  chat: Chat;
-  nested: boolean;
-  active: boolean;
-  onOpen(id: string): void;
-  onTogglePinned(id: string): void;
-}
-
-function ChatRow({ chat, nested, active, onOpen, onTogglePinned }: ChatRowProps) {
-  const className = ["row", "chat-item", nested ? "nested" : "", active ? "active" : ""]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <div className={className}>
-      <button
-        type="button"
-        className="main-btn"
-        aria-current={active ? "true" : undefined}
-        onClick={() => onOpen(chat.id)}
-      >
-        <span className="title">{chat.title}</span>
-      </button>
-      <button
-        type="button"
-        className={`icon-only ${chat.pinned ? "on" : ""}`}
-        aria-label={chat.pinned ? "Unpin chat" : "Pin chat"}
-        aria-pressed={chat.pinned}
-        onClick={() => onTogglePinned(chat.id)}
-      >
-        {chat.pinned ? "📌" : "📍"}
-      </button>
-    </div>
-  );
-}
+import type { CreateTarget, TreeContext } from "./tree-context";
 
 /** Arrow keys move focus between the sidebar's rows, so no Tab key (or macOS Full Keyboard Access) is needed. */
 function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
@@ -64,6 +35,8 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const connections = useAppStore((state) => state.connections);
   const activeChatId = useAppStore((state) => state.activeChatId);
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
+  const expandedFolderIds = useAppStore((state) => state.expandedFolderIds);
+  const folders = useAppStore((state) => state.folders);
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
   const {
@@ -75,13 +48,84 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     toggleProject,
     togglePinned,
     setSearch,
+    toggleFolder,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveFolder,
+    setChatFolder,
+    moveChat,
+    showError,
   } = useAppStore((state) => state);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [creating, setCreating] = useState<CreateTarget | null>(null);
 
   const tree = useMemo(
-    () => buildSidebarTree(projects, chats, matchingChatIds ? new Set(matchingChatIds) : null),
-    [projects, chats, matchingChatIds],
+    () =>
+      buildSidebarTree(projects, chats, matchingChatIds ? new Set(matchingChatIds) : null, folders),
+    [projects, chats, matchingChatIds, folders],
   );
   const searching = searchQuery.trim() !== "";
+
+  const moveItem = (item: Dragged, destination: Destination) => {
+    const block = destinationBlock(folders, item, destination);
+    if (block) {
+      showError(block);
+      return;
+    }
+    const projectId = destination.kind === "project" ? destination.id : null;
+    if (item.kind === "chat") {
+      if (destination.kind === "folder") void setChatFolder(item.id, destination.id);
+      else void moveChat(item.id, projectId);
+    } else if (destination.kind === "folder") {
+      void moveFolder(item.id, destination.id, null);
+    } else {
+      void moveFolder(item.id, null, projectId);
+    }
+  };
+
+  /** Runs a store action and keeps the name field open when it failed, so the name can be fixed. */
+  const finishEdit = async (action: Promise<void>) => {
+    await action;
+    if (appStore.getState().error === null) {
+      setCreating(null);
+      setRenamingId(null);
+    }
+  };
+
+  const ctx: TreeContext = {
+    projects,
+    folders,
+    chats,
+    activeChatId,
+    expandedFolderIds,
+    searching,
+    renamingId,
+    creating,
+    openChat,
+    togglePinned: (id) => void togglePinned(id),
+    toggleFolder,
+    startCreate: (target) => {
+      setRenamingId(null);
+      setCreating(target);
+    },
+    startRename: (id) => {
+      setCreating(null);
+      setRenamingId(id);
+    },
+    cancelEdit: () => {
+      setCreating(null);
+      setRenamingId(null);
+    },
+    commitCreate: (name) => {
+      if (creating) void finishEdit(createFolder(name, creating.parentId, creating.projectId));
+    },
+    commitRename: (id, name) => void finishEdit(renameFolder(id, name)),
+    deleteFolder: (id) => void deleteFolder(id),
+    moveItem,
+  };
+  const standaloneDrop = useDropTarget({ kind: "standalone" }, moveItem);
+  const creatingStandalone = creating?.parentId === null && creating.projectId === null;
 
   return (
     <aside className="side" aria-label="Chats and projects">
@@ -124,59 +168,49 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
             ＋
           </button>
         </div>
-        {tree.projects.map(({ project, chats: projectChats }) => {
-          const open = searching || expandedProjectIds.includes(project.id);
-          return (
-            <div key={project.id}>
-              <div className={`row proj ${open ? "open" : ""}`}>
-                <button
-                  type="button"
-                  className="main-btn"
-                  aria-expanded={open}
-                  onClick={() => toggleProject(project.id)}
-                >
-                  <span className="caret">▶</span>
-                  <span>{project.name}</span>
-                  <span className="count">{projectChats.length}</span>
-                </button>
-                <button
-                  type="button"
-                  className="icon-only"
-                  aria-label={`Project settings: ${project.name}`}
-                  title="Project settings"
-                  onClick={() => openProject(project.id)}
-                >
-                  ⚙
-                </button>
-              </div>
-              {open &&
-                projectChats.map((chat) => (
-                  <ChatRow
-                    key={chat.id}
-                    chat={chat}
-                    nested
-                    active={chat.id === activeChatId}
-                    onOpen={openChat}
-                    onTogglePinned={(id) => void togglePinned(id)}
-                  />
-                ))}
-            </div>
-          );
-        })}
-
-        <div className="group-title">Chats</div>
-        {tree.standaloneChats.length === 0 ? (
+        {tree.projects.map((group) => (
+          <ProjectBranch
+            key={group.project.id}
+            group={group}
+            open={searching || expandedProjectIds.includes(group.project.id)}
+            ctx={ctx}
+            onToggle={() => toggleProject(group.project.id)}
+            onSettings={() => openProject(group.project.id)}
+          />
+        ))}
+        <div
+          className={`group-title ${standaloneDrop.over ? "drop" : ""}`}
+          {...standaloneDrop.handlers}
+        >
+          Chats
+          <span className="sp" />
+          <button
+            type="button"
+            className="plus-btn"
+            aria-label="New folder"
+            title="New folder"
+            onClick={() => ctx.startCreate({ parentId: null, projectId: null })}
+          >
+            ＋
+          </button>
+        </div>
+        {creatingStandalone && (
+          <div className="row folder" style={{ "--depth": 0 } as React.CSSProperties}>
+            <NameInput
+              label="New folder name"
+              onCommit={ctx.commitCreate}
+              onCancel={ctx.cancelEdit}
+            />
+          </div>
+        )}
+        {tree.standaloneFolders.map((node) => (
+          <FolderBranch key={node.folder.id} node={node} depth={0} ctx={ctx} />
+        ))}
+        {tree.standaloneChats.length === 0 && tree.standaloneFolders.length === 0 ? (
           <div className="group-title plain">No chats</div>
         ) : (
           tree.standaloneChats.map((chat) => (
-            <ChatRow
-              key={chat.id}
-              chat={chat}
-              nested={false}
-              active={chat.id === activeChatId}
-              onOpen={openChat}
-              onTogglePinned={(id) => void togglePinned(id)}
-            />
+            <ChatRow key={chat.id} chat={chat} depth={0} ctx={ctx} />
           ))
         )}
       </nav>

@@ -16,8 +16,23 @@ export interface MockMessage {
   text: string;
 }
 
+export interface MockFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  projectId: string | null;
+}
+
+export const folder = (
+  id: string,
+  name: string,
+  parentId: string | null = null,
+  projectId: string | null = null,
+): MockFolder => ({ id, name, parentId, projectId });
+
 export interface MockOptions {
   projectNames?: string[];
+  folders?: MockFolder[];
   chats?: MockChat[];
   messages?: MockMessage[];
   /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
@@ -52,6 +67,8 @@ export const message = (
 export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
+    let folders = [...(initial.folders ?? [])];
+    let nextFolder = 1;
     const keys = new Set<string>();
     const ollama = initial.ollama ?? { running: false, models: [] };
     const vault: [string, string, string][] = []; // chatId, token, value
@@ -123,7 +140,66 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "list_chats":
             return chats;
           case "list_folders":
-            return [];
+            return folders;
+          case "create_folder": {
+            const parent = folders.find((item) => item.id === args.parentId);
+            const created = {
+              id: `nf-${nextFolder++}`,
+              name: String(args.name).trim(),
+              parentId: (args.parentId as string | null) ?? null,
+              projectId: parent ? parent.projectId : ((args.projectId as string | null) ?? null),
+            };
+            folders = [...folders, created];
+            return created;
+          }
+          case "rename_folder":
+            folders = folders.map((item) =>
+              item.id === args.id ? { ...item, name: String(args.name).trim() } : item,
+            );
+            return null;
+          case "move_folder": {
+            const parent = folders.find((item) => item.id === args.parentId);
+            const projectId = parent
+              ? parent.projectId
+              : ((args.projectId as string | null) ?? null);
+            const inside = new Set([args.id as string]);
+            for (let again = true; again; ) {
+              again = false;
+              for (const item of folders) {
+                if (item.parentId && inside.has(item.parentId) && !inside.has(item.id)) {
+                  inside.add(item.id);
+                  again = true;
+                }
+              }
+            }
+            folders = folders.map((item) =>
+              item.id === args.id
+                ? { ...item, parentId: (args.parentId as string | null) ?? null, projectId }
+                : inside.has(item.id)
+                  ? { ...item, projectId }
+                  : item,
+            );
+            chats = chats.map((item) =>
+              item.folderId && inside.has(item.folderId) ? { ...item, projectId } : item,
+            );
+            return null;
+          }
+          case "delete_folder":
+            folders = folders.filter((item) => item.id !== args.id);
+            return null;
+          case "set_chat_folder": {
+            const target = folders.find((item) => item.id === args.folderId);
+            chats = chats.map((item) =>
+              item.id === args.id
+                ? {
+                    ...item,
+                    folderId: target ? target.id : null,
+                    projectId: target ? target.projectId : item.projectId,
+                  }
+                : item,
+            );
+            return null;
+          }
           case "create_chat": {
             const created = {
               id: `new-${nextId++}`,

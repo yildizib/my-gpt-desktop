@@ -8,6 +8,14 @@ export interface Project {
   defaultModel: string;
 }
 
+/** A folder that sorts chats, inside a project or standalone; folders nest up to 3 levels. */
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  projectId: string | null;
+}
+
 export interface Chat {
   id: string;
   projectId: string | null;
@@ -76,6 +84,12 @@ export interface ChatApi {
   listChats(): Promise<Chat[]>;
   createChat(title: string, projectId: string | null, model: string): Promise<Chat>;
   moveChat(id: string, projectId: string | null): Promise<void>;
+  listFolders(): Promise<Folder[]>;
+  createFolder(name: string, parentId: string | null, projectId: string | null): Promise<Folder>;
+  renameFolder(id: string, name: string): Promise<void>;
+  moveFolder(id: string, parentId: string | null, projectId: string | null): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
+  setChatFolder(id: string, folderId: string | null): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;

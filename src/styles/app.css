@@ -215,7 +215,79 @@ kbd {
 }
 
 .chat-item.nested {
-  margin-left: 18px;
+  margin-left: calc(4px + var(--depth, 1) * 14px);
+}
+
+.folder {
+  margin-left: calc(var(--depth, 0) * 14px);
+  position: relative;
+}
+
+.folder.open .caret {
+  transform: rotate(90deg);
+}
+
+.row.drop,
+.group-title.drop {
+  background: var(--accent-soft);
+  outline: 1px dashed var(--accent);
+}
+
+.name-input {
+  flex: 1;
+  min-width: 0;
+  margin: 2px 4px;
+  padding: 4px 6px;
+}
+
+.menu-host {
+  position: relative;
+}
+
+.menu-host .icon-only[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 30;
+  min-width: 190px;
+  max-width: 280px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  border-radius: 6px;
+}
+
+.menu-item:hover {
+  background: var(--bg3);
+}
+
+.menu-item[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.menu-reason {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .chat-item.active {
