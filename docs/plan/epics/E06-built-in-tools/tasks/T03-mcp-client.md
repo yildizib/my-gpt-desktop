@@ -5,7 +5,7 @@ title: Built-in MCP client
 status: completed
 issue: 58
 branch: feature/58/mcp-client
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Connect MCP servers the user added and offer their tools to the model through the registry.

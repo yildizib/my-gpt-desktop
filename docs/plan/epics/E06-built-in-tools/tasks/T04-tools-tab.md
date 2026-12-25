@@ -5,7 +5,7 @@ title: Tools tab in Settings
 status: completed
 issue: 59
 branch: feature/59/tools-tab
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 One place in Settings to set up the SSH hosts and the MCP servers: add, edit, delete, switch on or off, and test each. It replaces the empty Plugins tab.

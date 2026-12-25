@@ -5,7 +5,7 @@ title: Built-in ssh tool
 status: completed
 issue: 57
 branch: feature/57/ssh-tool
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Let the model run a command on a host over SSH, only for hosts the user listed and only after approval.

@@ -5,7 +5,7 @@ title: Tool registry, tool loop and approval dialog
 status: completed
 issue: 56
 branch: feature/56/tool-registry-and-loop
-pr:
+pr: local (fast-forward into develop)
 ---
 ## Goal
 One registry of built-in tools, offered to the model in the request, with the tool loop of E03-T05 connected to the real answer stream.
