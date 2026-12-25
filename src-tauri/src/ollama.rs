@@ -429,6 +429,7 @@ mod tests {
         vec![RequestMessage {
             role: "user".to_owned(),
             content: "hello".to_owned(),
+            ..Default::default()
         }]
     }
 

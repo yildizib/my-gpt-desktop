@@ -6,6 +6,7 @@ mod ollama;
 mod provider;
 mod reply;
 mod secrets;
+mod tools;
 
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +21,7 @@ pub fn run() {
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
             app.manage(commands::Streams::default());
+            app.manage(commands::Tools(Arc::new(tools::Registry::default())));
             app.manage(commands::SignInCancel::default());
             Ok(())
         })
@@ -58,6 +60,7 @@ pub fn run() {
             commands::delete_api_key,
             commands::stream_reply,
             commands::cancel_stream,
+            commands::run_tool,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

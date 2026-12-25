@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
+import { ToolApprovalDialog } from "./features/chat/ToolApprovalDialog";
 import { ProjectPage } from "./features/projects/ProjectPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { Sidebar } from "./features/sidebar/Sidebar";
@@ -46,6 +47,7 @@ export default function App() {
           </>
         )}
       </main>
+      <ToolApprovalDialog />
     </div>
   );
 }

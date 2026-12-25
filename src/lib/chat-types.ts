@@ -1,3 +1,4 @@
+import type { OutboundMessage, OutboundToolCall } from "../lifecycle/outbound";
 import type { ProviderKey } from "./enabled-providers";
 
 export interface Project {
@@ -45,10 +46,12 @@ export interface ReplyStreamer {
       chatId: string;
       history: Message[];
       /** The messages to send (after masking) and the user message they belong to. */
-      outbound?: { messages: { role: string; content: string }[]; turnMessageId: number };
+      outbound?: { messages: OutboundMessage[]; turnMessageId: number };
     },
     signal: AbortSignal,
     onDelta: (text: string) => void,
+    /** Called for each tool call the model made; the arguments are the JSON text it wrote. */
+    onToolCall?: (call: OutboundToolCall) => void,
   ): Promise<void>;
 }
 

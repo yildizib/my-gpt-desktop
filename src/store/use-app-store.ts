@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useStore } from "zustand";
 import { loadLocalModelSettings } from "../lib/local-model-settings";
 import { tauriChatApi } from "../lib/tauri-chat-api";
@@ -43,6 +44,7 @@ export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   maskingEnabled: savedMasking(),
   localModel: savedLocalModel,
   maskingRules: () => loadRules(),
+  runTool: (name, argumentsJson) => invoke<string>("run_tool", { name, arguments: argumentsJson }),
   saveMaskingEnabled: (enabled) => localStorage.setItem(MASKING_KEY, enabled ? "on" : "off"),
 });
 

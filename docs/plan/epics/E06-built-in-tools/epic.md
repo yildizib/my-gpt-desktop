@@ -1,7 +1,7 @@
 ---
 id: E06
 title: Built-in tools (SSH and MCP)
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue: 55
 ---
 ## Goal

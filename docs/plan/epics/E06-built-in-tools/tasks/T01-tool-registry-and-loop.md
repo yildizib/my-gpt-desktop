@@ -2,9 +2,9 @@
 id: T01
 epic: E06
 title: Tool registry, tool loop and approval dialog
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 56
-branch:                # feature/<issue-no>/<short-description>
+branch: feature/56/tool-registry-and-loop
 pr:
 ---
 ## Goal

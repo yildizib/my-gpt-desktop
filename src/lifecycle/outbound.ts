@@ -5,9 +5,20 @@ import { addLocalFindings, createKnownValueMasker, type LocalModelMasking } from
 import type { MaskVault } from "./mask-vault";
 import type { MaskingRule } from "./masking-rules";
 
+/** A tool call as it travels to the model: the arguments are JSON text. */
+export interface OutboundToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
 export interface OutboundMessage {
   role: string;
   content: string;
+  /** Set on an assistant message that asked for tools. */
+  toolCalls?: OutboundToolCall[];
+  /** Set on a tool message: the call it answers. */
+  toolCallId?: string;
 }
 
 /** A gate refused the request, so nothing was sent. */

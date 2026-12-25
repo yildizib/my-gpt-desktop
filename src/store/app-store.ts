@@ -7,6 +7,12 @@ import type { MaskVault, VaultRegistry } from "../lifecycle/mask-vault";
 import type { MaskingRule } from "../lifecycle/masking-rules";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
+import {
+  type LoopMessage,
+  type ModelTurn,
+  runToolLoop,
+  type ToolCall,
+} from "../lifecycle/tool-loop";
 
 export const DEFAULT_MODEL = "gpt-5";
 const NEW_CHAT_TITLE = "New chat";
@@ -28,7 +34,20 @@ export interface Lifecycle {
   localModel?(): LocalModelMasking | null;
   /** The rules of the built-in masker, read on every send. */
   maskingRules?(): readonly MaskingRule[];
+  /** Runs a built-in tool with the real arguments (JSON text). Only called after approval. */
+  runTool?(name: string, argumentsJson: string): Promise<string>;
+  /** How many model calls one answer may take before the tool loop stops. */
+  maxToolRounds?: number;
 }
+
+/** A tool call that waits for the user: the form the model used and the real form. */
+export interface ToolApproval {
+  name: string;
+  maskedArguments: unknown;
+  realArguments: unknown;
+}
+
+const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
 export type SettingsTab = "connections" | "masking" | "plugins" | "appearance";
 
@@ -53,6 +72,9 @@ export interface AppState {
   messagesByChat: Record<string, ChatMessage[]>;
   /** The chat whose answer is streaming right now, if any. */
   streamingChatId: string | null;
+  /** The tool call waiting for the user's decision, if any. */
+  pendingApproval: ToolApproval | null;
+  answerApproval(approved: boolean): void;
   load(): Promise<void>;
   /** Reloads the model list, e.g. after signing in or out. */
   refreshModels(): Promise<void>;
@@ -94,6 +116,21 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
     let loading: Promise<void> | null = null;
 
     let streamController: AbortController | null = null;
+    let resolveApproval: ((approved: boolean) => void) | null = null;
+
+    function askApproval(approval: ToolApproval): Promise<boolean> {
+      return new Promise((resolve) => {
+        resolveApproval = resolve;
+        set({ pendingApproval: approval });
+      });
+    }
+
+    function settleApproval(approved: boolean) {
+      const resolve = resolveApproval;
+      resolveApproval = null;
+      if (get().pendingApproval) set({ pendingApproval: null });
+      resolve?.(approved);
+    }
 
     function setMessages(chatId: string, messages: ChatMessage[]) {
       set({ messagesByChat: { ...get().messagesByChat, [chatId]: messages } });
@@ -158,6 +195,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       error: null,
       messagesByChat: {},
       streamingChatId: null,
+      pendingApproval: null,
+
+      answerApproval: (approved) => settleApproval(approved),
 
       load: () => {
         loading ??= run(async () => {
@@ -385,15 +425,48 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const unmasker = vault ? new StreamUnmasker(vault) : null;
 
           let received = "";
-          const streaming = streamer.stream(
-            { chatId, history, outbound },
-            controller.signal,
-            (delta) => {
-              if (controller.signal.aborted) return;
-              received += unmasker ? unmasker.push(delta) : delta;
-              replaceDraft(chatId, { ...draft, text: received });
-            },
-          );
+          const onDelta = (delta: string) => {
+            if (controller.signal.aborted) return;
+            received += unmasker ? unmasker.push(delta) : delta;
+            replaceDraft(chatId, { ...draft, text: received });
+          };
+          // one request to the model; the tool calls it makes come back with the turn
+          const callModel = async (messages: LoopMessage[]): Promise<ModelTurn> => {
+            if (controller.signal.aborted) throw new Error("Stopped.");
+            const toolCalls: ToolCall[] = [];
+            await streamer.stream(
+              {
+                chatId,
+                history,
+                outbound: outbound
+                  ? { messages: messages.map(toOutboundMessage), turnMessageId: userMessage.id }
+                  : undefined,
+              },
+              controller.signal,
+              onDelta,
+              (call) =>
+                toolCalls.push({ id: call.id, name: call.name, arguments: parseArguments(call) }),
+            );
+            return { text: "", toolCalls };
+          };
+          const streaming: Promise<unknown> =
+            outbound && vault
+              ? runToolLoop(outbound.messages.map(toLoopMessage), {
+                  callModel,
+                  runTool: (name, args) =>
+                    lifecycle?.runTool?.(name, JSON.stringify(args)) ??
+                    Promise.reject(new Error("Tools are not available.")),
+                  approve: (call) =>
+                    askApproval({
+                      name: call.name,
+                      maskedArguments: call.arguments,
+                      realArguments: vault.unmaskDeep(call.arguments),
+                    }),
+                  vault,
+                  maxIterations: lifecycle?.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS,
+                  rules: lifecycle?.maskingRules?.(),
+                })
+              : callModel([]);
           streaming.catch(() => undefined); // a failure after Stop must not become unhandled
 
           try {
@@ -401,6 +474,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           } catch (error) {
             streamError = error;
           }
+          settleApproval(false); // Stop (or a failure) while a call waits for the user ends the wait
 
           // a placeholder that never completed is shown as it came
           if (unmasker) received += unmasker.end();
@@ -419,6 +493,38 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       stopStreaming: () => streamController?.abort(),
     };
   });
+}
+
+function toLoopMessage(message: OutboundMessage): LoopMessage {
+  return {
+    role: message.role as LoopMessage["role"],
+    content: message.content,
+  };
+}
+
+function toOutboundMessage(message: LoopMessage): OutboundMessage {
+  return {
+    role: message.role,
+    content: message.content,
+    ...(message.toolCallId ? { toolCallId: message.toolCallId } : {}),
+    ...(message.toolCalls
+      ? {
+          toolCalls: message.toolCalls.map((call) => ({
+            id: call.id,
+            name: call.name,
+            arguments: JSON.stringify(call.arguments),
+          })),
+        }
+      : {}),
+  };
+}
+
+function parseArguments(call: { arguments: string }): unknown {
+  try {
+    return JSON.parse(call.arguments);
+  } catch {
+    return {};
+  }
 }
 
 export type AppStore = ReturnType<typeof createAppStore>;

@@ -247,10 +247,12 @@ mod tests {
         let message = |role: &str, content: &str| RequestMessage {
             role: role.into(),
             content: content.into(),
+            ..Default::default()
         };
         let request = NormalizedRequest {
             model: "claude-sonnet-5-5".into(),
             messages: vec![message("system", "Be brief."), message("user", "hi")],
+            ..Default::default()
         };
 
         let body = messages_body(&request);
@@ -268,6 +270,7 @@ mod tests {
         let request = NormalizedRequest {
             model: "m".into(),
             messages: vec![],
+            ..Default::default()
         };
 
         let result = Claude.stream(

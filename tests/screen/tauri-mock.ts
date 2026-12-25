@@ -23,6 +23,8 @@ export interface MockOptions {
   streamChunks?: string[];
   streamDelayMs?: number;
   /** The local Ollama server: running with these models, or missing. */
+  /** The first answer asks for this tool; later answers (after a tool message) are text. */
+  toolCall?: { name: string; arguments: string };
   ollama?: { running: boolean; models: string[]; answer?: string };
 }
 
@@ -50,6 +52,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const vault: [string, string, string][] = []; // chatId, token, value
     const snapshots = new Map<number, string>();
     const sentRequests: unknown[] = [];
+    const toolRuns: unknown[] = [];
+    (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
     (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
@@ -75,6 +79,17 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       }
       const send = callbacks.get(args.onEvent.id);
       let index = 0;
+      const answered = (args.outbound?.messages as { role: string }[] | undefined)?.some(
+        (item) => item.role === "tool",
+      );
+      if (initial.toolCall && !answered) {
+        send?.({
+          index: index++,
+          message: { type: "tool_call", id: "call_1", ...initial.toolCall },
+        });
+        send?.({ index: index++, message: { type: "done" } });
+        return;
+      }
       for (const text of initial.streamChunks ?? []) {
         await wait(initial.streamDelayMs ?? 20);
         send?.({ index: index++, message: { type: "text_delta", text } });
@@ -178,6 +193,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           case "list_auth_methods":
             return args.provider === "anthropic" ? ["apiKey"] : ["oauth", "apiKey"];
+          case "run_tool":
+            toolRuns.push(args);
+            return "ran";
           case "stream_reply":
             return streamReply(args as never);
           default:

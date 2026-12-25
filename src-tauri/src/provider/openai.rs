@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::{
     AuthMethod, Credential, Model, NormalizedEvent, NormalizedRequest, Provider, ProviderError,
+    RequestMessage,
 };
 
 const CHAT_COMPLETIONS_URL: &str = "https://api.openai.com/v1/chat/completions";
@@ -86,30 +87,99 @@ impl Provider for OpenAi {
 }
 
 fn chat_completions_body(request: &NormalizedRequest) -> Value {
-    json!({
+    let mut body = json!({
         "model": request.model,
         "stream": true,
         "stream_options": { "include_usage": true },
-        "messages": request
-            .messages
+        "messages": request.messages.iter().map(chat_completions_message).collect::<Vec<_>>(),
+    });
+    if !request.tools.is_empty() {
+        body["tools"] = request
+            .tools
             .iter()
-            .map(|message| json!({ "role": message.role, "content": message.content }))
-            .collect::<Vec<_>>(),
-    })
+            .map(|tool| {
+                json!({
+                    "type": "function",
+                    "function": {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.parameters,
+                    },
+                })
+            })
+            .collect();
+    }
+    body
+}
+
+/// One message in the Chat Completions form: tool calls ride on the assistant message and a tool
+/// result answers one call by its id.
+fn chat_completions_message(message: &RequestMessage) -> Value {
+    let mut wire = json!({ "role": message.role, "content": message.content });
+    if let Some(calls) = &message.tool_calls {
+        wire["tool_calls"] = calls
+            .iter()
+            .map(|call| {
+                json!({
+                    "id": call.id,
+                    "type": "function",
+                    "function": { "name": call.name, "arguments": call.arguments },
+                })
+            })
+            .collect();
+    }
+    if let Some(id) = &message.tool_call_id {
+        wire["tool_call_id"] = json!(id);
+    }
+    wire
 }
 
 /// The Responses API body used with a ChatGPT sign-in: nothing is stored and the answer streams.
 fn responses_body(request: &NormalizedRequest) -> Value {
-    json!({
+    let mut body = json!({
         "model": request.model,
         "store": false,
         "stream": true,
-        "input": request
-            .messages
+        "input": request.messages.iter().flat_map(responses_items).collect::<Vec<_>>(),
+    });
+    if !request.tools.is_empty() {
+        body["tools"] = request
+            .tools
             .iter()
-            .map(|message| json!({ "role": message.role, "content": message.content }))
-            .collect::<Vec<_>>(),
-    })
+            .map(|tool| {
+                json!({
+                    "type": "function",
+                    "name": tool.name,
+                    "description": tool.description,
+                    "parameters": tool.parameters,
+                })
+            })
+            .collect();
+    }
+    body
+}
+
+/// The Responses API has no tool fields on a message: a tool call is its own item, and so is the
+/// result of a call.
+fn responses_items(message: &RequestMessage) -> Vec<Value> {
+    if let Some(id) = &message.tool_call_id {
+        return vec![
+            json!({ "type": "function_call_output", "call_id": id, "output": message.content }),
+        ];
+    }
+    let mut items = Vec::new();
+    if !message.content.is_empty() || message.tool_calls.is_none() {
+        items.push(json!({ "role": message.role, "content": message.content }));
+    }
+    for call in message.tool_calls.iter().flatten() {
+        items.push(json!({
+            "type": "function_call",
+            "call_id": call.id,
+            "name": call.name,
+            "arguments": call.arguments,
+        }));
+    }
+    items
 }
 
 /// The models of a signed-in account: the entries meant for display, in the server's order.
@@ -524,7 +594,9 @@ mod tests {
             messages: vec![super::super::RequestMessage {
                 role: "user".into(),
                 content: "hi".into(),
+                ..Default::default()
             }],
+            ..Default::default()
         };
 
         let body = responses_body(&request);
@@ -596,5 +668,44 @@ mod tests {
             "No such model"
         );
         assert_eq!(error_detail("<html>"), "no details");
+    }
+}
+
+#[cfg(test)]
+#[allow(non_snake_case)]
+mod tool_tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::provider::ToolDefinition;
+
+    fn request_with_tool() -> NormalizedRequest {
+        NormalizedRequest {
+            model: "gpt-5".into(),
+            tools: vec![ToolDefinition {
+                name: "ssh".into(),
+                description: "Run a command".into(),
+                parameters: json!({ "type": "object" }),
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn E06_C1_a_registered_tool_is_in_both_request_bodies() {
+        let chat = chat_completions_body(&request_with_tool());
+        assert_eq!(chat["tools"][0]["function"]["name"], json!("ssh"));
+        assert_eq!(
+            chat["tools"][0]["function"]["parameters"],
+            json!({ "type": "object" })
+        );
+        let responses = responses_body(&request_with_tool());
+        assert_eq!(responses["tools"][0]["name"], json!("ssh"));
+    }
+
+    #[test]
+    fn E06_C1_without_tools_the_body_has_no_tools_field() {
+        let body = chat_completions_body(&NormalizedRequest::default());
+        assert!(body.get("tools").is_none());
     }
 }

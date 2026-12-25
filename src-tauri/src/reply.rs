@@ -7,7 +7,7 @@ use crate::google_oauth;
 use crate::oauth::{self, HttpClient};
 use crate::provider::{
     AuthMethod, Credential, NormalizedEvent, NormalizedRequest, Provider, ProviderError,
-    RequestMessage,
+    RequestMessage, ToolDefinition,
 };
 use crate::secrets::{SecretStore, api_key_account};
 
@@ -24,11 +24,13 @@ pub fn request_for_chat(store: &Store, chat_id: &str) -> Result<NormalizedReques
         .map(|message| RequestMessage {
             role: message.role,
             content: message.text,
+            ..Default::default()
         })
         .collect();
     Ok(NormalizedRequest {
         model: chat.model,
         messages,
+        ..Default::default()
     })
 }
 
@@ -40,6 +42,7 @@ pub fn request_with_outbound(
     chat_id: &str,
     outbound: Vec<RequestMessage>,
     turn_message_id: Option<i64>,
+    tools: Vec<ToolDefinition>,
 ) -> Result<NormalizedRequest, String> {
     let chat = store
         .get_chat(chat_id)
@@ -48,6 +51,7 @@ pub fn request_with_outbound(
     let request = NormalizedRequest {
         model: chat.model,
         messages: outbound,
+        tools,
     };
     if let Some(message_id) = turn_message_id {
         let payload = serde_json::to_string(&request).map_err(|error| error.to_string())?;
@@ -166,9 +170,12 @@ mod tests {
         let outbound = vec![RequestMessage {
             role: "user".to_owned(),
             content: "mail <EMAIL_1>".to_owned(),
+            ..Default::default()
         }];
 
-        let request = request_with_outbound(&store, &chat.id, outbound, Some(message.id)).unwrap();
+        let request =
+            request_with_outbound(&store, &chat.id, outbound, Some(message.id), Vec::new())
+                .unwrap();
 
         let saved = store.outbound_snapshot(message.id).unwrap().unwrap();
         assert_eq!(saved, serde_json::to_string(&request).unwrap());
@@ -182,10 +189,10 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let chat = store.create_chat("Masked", None, "gpt-5").unwrap();
         let message = store.add_message(&chat.id, "user", "hi").unwrap();
-        request_with_outbound(&store, &chat.id, Vec::new(), None).unwrap();
+        request_with_outbound(&store, &chat.id, Vec::new(), None, Vec::new()).unwrap();
         assert_eq!(store.outbound_snapshot(message.id).unwrap(), None);
 
-        request_with_outbound(&store, &chat.id, Vec::new(), Some(message.id)).unwrap();
+        request_with_outbound(&store, &chat.id, Vec::new(), Some(message.id), Vec::new()).unwrap();
         store.delete_chat(&chat.id).unwrap();
         assert_eq!(store.outbound_snapshot(message.id).unwrap(), None);
     }
@@ -195,6 +202,7 @@ mod tests {
         let request = NormalizedRequest {
             model: "ollama:llama3.2:3b".to_owned(),
             messages: Vec::new(),
+            ..Default::default()
         };
         let target = LocalTarget {
             address: "http://127.0.0.1:9".to_owned(),
@@ -216,6 +224,7 @@ mod tests {
         let request = NormalizedRequest {
             model: "ollama:m".to_owned(),
             messages: Vec::new(),
+            ..Default::default()
         };
         let result = stream_local(None, &request, &AtomicBool::new(false), &mut |_| {});
         assert!(matches!(result, Err(ProviderError::Network(_))));
@@ -280,6 +289,7 @@ mod tests {
         NormalizedRequest {
             model: "gpt-5".into(),
             messages: Vec::new(),
+            ..Default::default()
         }
     }
 
@@ -297,7 +307,8 @@ mod tests {
             request.messages,
             [RequestMessage {
                 role: "user".into(),
-                content: "Hi".into()
+                content: "Hi".into(),
+                ..Default::default()
             }]
         );
     }

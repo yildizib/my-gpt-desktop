@@ -23,6 +23,9 @@ pub struct AppState(pub Mutex<Store>);
 /// The API keys, held by the OS keychain.
 pub struct Secrets(pub Arc<dyn SecretStore>);
 
+/// The built-in tools the model can call.
+pub struct Tools(pub Arc<crate::tools::Registry>);
+
 /// Cancel flags of the answers that are streaming right now, by stream id.
 #[derive(Default)]
 pub struct Streams(pub Mutex<HashMap<String, Arc<AtomicBool>>>);
@@ -390,6 +393,7 @@ pub async fn stream_reply(
     state: State<'_, AppState>,
     secrets: State<'_, Secrets>,
     streams: State<'_, Streams>,
+    tools: State<'_, Tools>,
     chat_id: String,
     stream_id: String,
     outbound: Option<Outbound>,
@@ -403,6 +407,12 @@ pub async fn stream_reply(
                 &chat_id,
                 outbound.messages,
                 outbound.turn_message_id,
+                // local chats get no tools: Ollama is not asked to call anything
+                if ollama::is_local_model(&chat_model(store, &chat_id)) {
+                    Vec::new()
+                } else {
+                    tools.0.definitions()
+                },
             ),
             None => reply::request_for_chat(store, &chat_id),
         })
@@ -442,6 +452,33 @@ pub async fn stream_reply(
         Ok(result) => result.map_err(|error| error.to_string()),
         Err(_) => Err("the request stopped unexpectedly".to_owned()),
     }
+}
+
+/// Runs one tool call after the user approved it. The arguments are the real ones as JSON text.
+/// An unknown tool or a failing tool is an error text the model is told about, not a crash.
+#[tauri::command]
+pub async fn run_tool(
+    tools: State<'_, Tools>,
+    name: String,
+    arguments: String,
+) -> Result<String, String> {
+    let tools = Arc::clone(&tools.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        let arguments: serde_json::Value = serde_json::from_str(&arguments)
+            .map_err(|_| "The tool arguments are not valid JSON.".to_owned())?;
+        tools.call(&name, &arguments)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn chat_model(store: &Store, chat_id: &str) -> String {
+    store
+        .get_chat(chat_id)
+        .ok()
+        .flatten()
+        .map(|chat| chat.model)
+        .unwrap_or_default()
 }
 
 #[tauri::command]
