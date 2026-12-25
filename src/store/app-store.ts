@@ -27,7 +27,13 @@ import type { MaskingRule } from "../lifecycle/masking-rules";
 import { DEFAULT_RULES } from "../lifecycle/masking-rules";
 import { buildOutbound, type OutboundMessage } from "../lifecycle/outbound";
 import type { ReviewDecision, ReviewFile, SensitiveReview } from "../lifecycle/sensitive-review";
-import { type ScanFinding, scanText } from "../lifecycle/sensitive-scan";
+import {
+  countByKind,
+  findKnownValues,
+  mergeFindings,
+  type ScanFinding,
+  scanText,
+} from "../lifecycle/sensitive-scan";
 import { StreamUnmasker } from "../lifecycle/stream-unmasker";
 import {
   type LoopMessage,
@@ -858,12 +864,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                   }),
               });
               if (result.cancelled) return "cancel" as const;
-              fileFindings.set(file.id, result.findings);
-              if (result.findings.length > 0) {
+              // values the chat's vault knows would be masked silently: list them as well
+              const known = lifecycle
+                ? findKnownValues(
+                    content.text,
+                    (await lifecycle.registry.vaultFor(chat.id)).entries(),
+                  )
+                : [];
+              const findings = mergeFindings(result.findings, known);
+              fileFindings.set(file.id, findings);
+              if (findings.length > 0) {
                 files.push({
                   name: file.name,
-                  byKind: result.byKind,
-                  findings: result.findings,
+                  byKind: countByKind(findings),
+                  findings,
                   note: null,
                 });
               }

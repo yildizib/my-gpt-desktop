@@ -100,3 +100,36 @@ export async function scanText(text: string, options: ScanOptions): Promise<Scan
     });
   return { findings, byKind: summarise(findings), skippedParts, cancelled };
 }
+
+/**
+ * Where a text holds a value the chat's vault already knows (from earlier messages). Such a value
+ * would be masked silently, so the check must list it too. `entries` are `[token, value]` pairs.
+ */
+export function findKnownValues(
+  text: string,
+  entries: readonly (readonly [token: string, value: string])[],
+): ScanFinding[] {
+  const found: ScanFinding[] = [];
+  for (const [token, value] of entries) {
+    if (value === "") continue;
+    const kind = /^<([A-Z][A-Z0-9]*)_\d+>$/.exec(token)?.[1] ?? "OTHER";
+    for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + value.length)) {
+      found.push({ kind, text: value, start: at, end: at + value.length });
+    }
+  }
+  return found;
+}
+
+/** Adds findings that the scan did not report yet (same place = same finding), in text order. */
+export function mergeFindings(
+  scanned: readonly ScanFinding[],
+  extra: readonly ScanFinding[],
+): ScanFinding[] {
+  const seen = new Set(scanned.map((item) => `${item.start}:${item.end}`));
+  const added = extra.filter((item) => !seen.has(`${item.start}:${item.end}`));
+  return [...scanned, ...added].sort((a, b) => a.start - b.start);
+}
+
+export function countByKind(findings: readonly ScanFinding[]): { kind: string; count: number }[] {
+  return summarise(findings);
+}

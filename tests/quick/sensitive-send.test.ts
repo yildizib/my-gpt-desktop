@@ -244,3 +244,19 @@ describe("E14_C15 a scanned PDF is reported as not checked", () => {
     await sending;
   });
 });
+
+describe("E14_C5 a value the chat already knows is listed, not masked silently", () => {
+  it("opens the dialog for a file that holds a value from an earlier message", async () => {
+    const { store, requests, file } = setup();
+    await store.getState().load();
+    await store.getState().sendMessage("my mail is dana@acme.example");
+    const before = requests.length;
+    await store.getState().addFiles([file("bill.txt", "Customer dana@acme.example owes 5")]);
+    const sending = store.getState().sendWithReview("invoice");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    expect(store.getState().pendingReview?.files[0]?.byKind).toEqual([{ kind: "EMAIL", count: 1 }]);
+    expect(requests).toHaveLength(before);
+    store.getState().answerReview("cancel");
+    await sending;
+  });
+});
