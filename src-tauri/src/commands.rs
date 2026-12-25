@@ -853,6 +853,11 @@ pub fn create_project(
 }
 
 #[tauri::command]
+pub fn delete_project(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    with_store(&state, |store| store.delete_project(&id))
+}
+
+#[tauri::command]
 pub fn update_project(
     state: State<'_, AppState>,
     id: String,

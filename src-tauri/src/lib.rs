@@ -83,6 +83,7 @@ pub fn run() {
             commands::add_message,
             commands::create_project,
             commands::update_project,
+            commands::delete_project,
             commands::list_auth_methods,
             commands::list_models,
             commands::google_status,

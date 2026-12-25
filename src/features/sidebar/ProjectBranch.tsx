@@ -4,7 +4,7 @@ import { useDropTarget } from "./drag";
 import { FolderBranch } from "./FolderBranch";
 import { NameInput } from "./NameInput";
 import { RowMenu } from "./RowMenu";
-import type { ProjectGroup } from "./tree";
+import { type ProjectGroup, projectDeleteBlock } from "./tree";
 import type { TreeContext } from "./tree-context";
 
 interface ProjectBranchProps {
@@ -57,6 +57,11 @@ export function ProjectBranch({ group, open, ctx, onToggle, onSettings }: Projec
             {
               label: "Export…",
               onSelect: () => ctx.exportItem({ kind: "project", id: project.id }),
+            },
+            {
+              label: "Delete",
+              disabledReason: projectDeleteBlock(ctx.folders, ctx.chats, project.id),
+              onSelect: () => ctx.deleteProject(project.id),
             },
           ]}
           open={menuOpen}

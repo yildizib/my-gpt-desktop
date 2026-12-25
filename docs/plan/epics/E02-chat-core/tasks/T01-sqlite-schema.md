@@ -13,7 +13,7 @@ Store projects, chats and messages locally, with a nullable project on each chat
 ## Acceptance criteria
 - E02-C1: A chat can be created without a project and with a project; both are read back unchanged.
 - E02-C2: Messages of a chat are returned in the order they were added.
-- E02-C3: Deleting a project does not delete its chats; the chats become standalone.
+- E02-C3: Deleting a project does not delete its chats; the chats become standalone. (Superseded by E18-C1, ADR 0007: a project with chats is not deleted.)
 - E02-C4: Deleting a chat deletes its messages.
 - E02-C5: Pin and tag changes on a chat are saved and read back.
 - E02-C6: Migrations run on an empty database and are safe to run a second time.

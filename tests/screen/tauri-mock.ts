@@ -88,6 +88,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
     let folders = [...(initial.folders ?? [])];
+    let projects = (initial.projectNames ?? []).map((name, index) => ({
+      id: `p${index}`,
+      name,
+      instructions: "",
+      defaultModel: "",
+    }));
     let nextFolder = 1;
     let tags = [...(initial.tags ?? [])];
     let chatTags = [...(initial.chatTags ?? [])];
@@ -221,12 +227,20 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return null;
           }
           case "list_projects":
-            return (initial.projectNames ?? []).map((name, index) => ({
-              id: `p${index}`,
-              name,
-              instructions: "",
-              defaultModel: "",
-            }));
+            return projects;
+          case "delete_chat":
+            chats = chats.filter((item) => item.id !== args.id);
+            chatTags = chatTags.filter((item) => item.chatId !== args.id);
+            return null;
+          case "delete_project": {
+            // the same rule as the database (ADR 0007)
+            const used =
+              folders.some((item) => item.projectId === args.id) ||
+              chats.some((item) => item.projectId === args.id);
+            if (used) throw "The project still has folders or chats in it. Move them first.";
+            projects = projects.filter((item) => item.id !== args.id);
+            return null;
+          }
           case "list_chats":
             return chats;
           case "search_chat_ids": {

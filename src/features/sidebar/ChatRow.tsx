@@ -30,6 +30,7 @@ export function ChatRow({ chat, depth, ctx }: ChatRowProps) {
         onSelect: () => ctx.moveItem(dragged, option.destination),
       })),
     },
+    { label: "Delete", onSelect: () => ctx.deleteChat(chat.id) },
   ];
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the row is only a drag handle, its buttons do the work

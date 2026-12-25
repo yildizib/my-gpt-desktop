@@ -164,6 +164,8 @@ export interface ChatApi {
   listMessages(chatId: string): Promise<Message[]>;
   addMessage(chatId: string, role: MessageRole, text: string): Promise<Message>;
   createProject(name: string, instructions: string, defaultModel: string): Promise<Project>;
+  /** Deletes an empty project; one with folders or chats is refused. */
+  deleteProject(id: string): Promise<void>;
   updateProject(project: Project): Promise<void>;
   listAuthMethods(provider: ProviderId): Promise<AuthMethod[]>;
   /** The models of the offered providers; the others are not looked up (and not asked of the keychain). */
