@@ -19,6 +19,7 @@ import {
   requestFilesTooBig,
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
+import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
 import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
 import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { maskFileText } from "../lifecycle/mask-file";
@@ -79,6 +80,8 @@ export interface Lifecycle {
   runTool?(name: string, argumentsJson: string): Promise<string>;
   /** How many model calls one answer may take before the tool loop stops. */
   maxToolRounds?: number;
+  /** Asks where to save an export (the system save window); null when the user cancels. */
+  choosePath?(suggestedName: string): Promise<string | null>;
   /** Where the open and closed state of the sidebar tree is kept. */
   openState?: OpenStateStorage;
 }
@@ -122,6 +125,8 @@ export interface AppState {
   /** Chats matching the current search, or null when no search is active. */
   matchingChatIds: string[] | null;
   error: string | null;
+  /** Where the last export was saved; shown until dismissed. */
+  exportNotice: string | null;
   messagesByChat: Record<string, ChatMessage[]>;
   /** The files waiting to be sent with the next message, per chat. */
   attachmentsByChat: Record<string, Attachment[]>;
@@ -180,6 +185,9 @@ export interface AppState {
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
   clearAttachmentErrors(): void;
+  /** Saves a chat where the user chooses; "cancelled" when the save window is closed. */
+  exportChat(chatId: string, options: ExportOptions): Promise<"saved" | "cancelled">;
+  clearExportNotice(): void;
   /** Checks the waiting files for private values; "cancel" when the user stops the send. */
   reviewFiles(): Promise<ReviewDecision>;
   answerReview(decision: ReviewDecision): void;
@@ -429,6 +437,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       tagFilter: [],
       matchingChatIds: null,
       error: null,
+      exportNotice: null,
       messagesByChat: {},
       attachmentsByChat: {},
       attachmentErrors: [],
@@ -781,6 +790,44 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }),
 
       clearAttachmentErrors: () => set({ attachmentErrors: [] }),
+
+      clearExportNotice: () => set({ exportNotice: null }),
+
+      exportChat: async (chatId, options) => {
+        const chat = get().chats.find((item) => item.id === chatId);
+        if (!chat) return "cancelled";
+        try {
+          const [messages, attachments] = await Promise.all([
+            api.listMessages(chatId),
+            api.listAttachments(chatId),
+          ]);
+          const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+          if (options.masked && !vault) throw new Error("the chat has no vault to mask with");
+          const built = await buildChatExport(
+            {
+              chat,
+              messages,
+              attachments,
+              textOf: async (file) => (await api.readAttachmentText(file.id)).text,
+              masking: {
+                vault: vault as MaskVault,
+                rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,
+              },
+              exportedAt: new Date(),
+            },
+            options,
+          );
+          const target = await lifecycle?.choosePath?.(built.fileName);
+          if (!target) return "cancelled";
+          await api.writeExport(target, built.entries, built.asZip);
+          if (vault) await vault.flush();
+          set({ exportNotice: `Saved to ${target}`, error: null });
+          return "saved";
+        } catch (error) {
+          set({ error: error instanceof Error ? error.message : String(error) });
+          return "cancelled";
+        }
+      },
 
       answerReview: (decision) => settleReview(decision),
 

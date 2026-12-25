@@ -901,6 +901,26 @@ pub async fn ollama_ask(
     .map_err(|error| error.to_string())
 }
 
+/// Writes an export (one file, or a ZIP of many) to the path the user chose in the save window.
+#[tauri::command]
+pub async fn export_write(
+    state: State<'_, AppState>,
+    files: State<'_, AttachmentRoot>,
+    target: String,
+    entries: Vec<crate::export::ExportEntry>,
+    as_zip: bool,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        Ok(crate::export::write_export(
+            store,
+            &files.0,
+            std::path::Path::new(&target),
+            &entries,
+            as_zip,
+        ))
+    })?
+}
+
 #[cfg(test)]
 mod image_tests {
     use super::images_unsupported;

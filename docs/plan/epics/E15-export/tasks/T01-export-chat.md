@@ -2,10 +2,10 @@
 id: T01
 epic: E15
 title: Export one chat
-status: created
+status: completed
 issue: 93
-branch:
-pr:
+branch: feature/93/export-chat
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Save a chat as Markdown or JSON.

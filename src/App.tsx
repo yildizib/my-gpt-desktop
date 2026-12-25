@@ -12,6 +12,8 @@ import { appStore, useAppStore } from "./store/use-app-store";
 export default function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   const error = useAppStore((state) => state.error);
+  const exportNotice = useAppStore((state) => state.exportNotice);
+  const clearExportNotice = useAppStore((state) => state.clearExportNotice);
   const view = useAppStore((state) => state.view);
 
   useEffect(() => {
@@ -35,6 +37,14 @@ export default function App() {
         {error && (
           <div className="error-bar" role="alert">
             {error}
+          </div>
+        )}
+        {exportNotice && (
+          <div className="error-bar" role="status">
+            {exportNotice}{" "}
+            <button type="button" className="link-btn" onClick={clearExportNotice}>
+              Dismiss
+            </button>
           </div>
         )}
         {view === "settings" ? (

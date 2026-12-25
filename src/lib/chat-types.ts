@@ -149,6 +149,12 @@ export interface ChatApi {
   readAttachmentText(id: string): Promise<{ text: string; cut: boolean; note: string | null }>;
   /** An attached image as base64 with its type. */
   readAttachmentImage(id: string): Promise<{ mime: string; data: string }>;
+  /** Writes an export to the chosen path: one file, or all entries as a ZIP. */
+  writeExport(
+    target: string,
+    entries: { path: string; text?: string; attachmentId?: string }[],
+    asZip: boolean,
+  ): Promise<void>;
   /** Marks the waiting files as sent with a message. */
   linkAttachments(ids: string[], messageId: number): Promise<void>;
   removeAttachment(id: string): Promise<void>;

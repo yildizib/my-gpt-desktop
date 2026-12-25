@@ -31,6 +31,11 @@ export function createMemoryChatApi(
   let attachments: Attachment[] = [];
   let nextAttachment = 1;
   const fileTexts = new Map<string, string>();
+  const written: {
+    target: string;
+    entries: { path: string; text?: string; attachmentId?: string }[];
+    asZip: boolean;
+  }[] = [];
   let signedIn = false;
   let googleClient = false;
   let googleSignedIn = false;
@@ -38,8 +43,13 @@ export function createMemoryChatApi(
   const searchable = new Map<string, string>();
   const messages: Message[] = [];
 
-  const api: ChatApi & { setSearchText(chatId: string, text: string): void; saved: Message[] } = {
+  const api: ChatApi & {
+    setSearchText(chatId: string, text: string): void;
+    saved: Message[];
+    written: typeof written;
+  } = {
     saved: messages,
+    written,
     async listProjects() {
       return projects;
     },
@@ -205,6 +215,10 @@ export function createMemoryChatApi(
         cut: false,
         note: scanned ? "This PDF has no text, so it could not be checked." : null,
       };
+    },
+    async writeExport(target, entries, asZip) {
+      if (target.startsWith("/unwritable")) throw new Error(`could not write ${target}: denied`);
+      written.push({ target, entries, asZip });
     },
     async readAttachmentImage() {
       return { mime: "image/png", data: "QUJD" };

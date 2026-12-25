@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
 import { useStore } from "zustand";
 import { loadLocalModelSettings, type SettingsStorage } from "../lib/local-model-settings";
 import { isCloudModelName } from "../lib/local-models";
@@ -10,6 +11,11 @@ import type { LocalModelMasking } from "../lifecycle/local-masker";
 import { VaultRegistry } from "../lifecycle/mask-vault";
 import { loadRules } from "../lifecycle/masking-rules";
 import { type AppState, createAppStore, type OpenStateStorage } from "./app-store";
+
+/** The extension of a file name without the dot ("chat.md" gives "md"). */
+function extensionOf(name: string): string {
+  return name.slice(name.lastIndexOf(".") + 1);
+}
 
 const MASKING_KEY = "maskingEnabled";
 
@@ -83,6 +89,11 @@ export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   maskingEnabled: savedMasking(),
   localModel: savedLocalModel,
   maskingRules: () => loadRules(),
+  choosePath: async (suggestedName) =>
+    save({
+      defaultPath: suggestedName,
+      filters: [{ name: "Export", extensions: [extensionOf(suggestedName)] }],
+    }),
   runTool: (name, argumentsJson) => invoke<string>("run_tool", { name, arguments: argumentsJson }),
   openState: sidebarOpenState,
   saveMaskingEnabled: (enabled) => localStorage.setItem(MASKING_KEY, enabled ? "on" : "off"),

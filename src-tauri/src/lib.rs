@@ -1,6 +1,7 @@
 mod attachments;
 mod commands;
 pub mod db;
+mod export;
 mod google_oauth;
 mod mcp;
 mod oauth;
@@ -19,6 +20,7 @@ use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&directory)?;
@@ -46,6 +48,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_projects,
+            commands::export_write,
             commands::list_chats,
             commands::create_chat,
             commands::move_chat,
