@@ -2,10 +2,10 @@
 id: T04
 epic: E10
 title: HTML and markdown preview of code blocks
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 65
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/65/rich-answers
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A code block in `html` or `markdown` can be seen as the page or the formatted text it describes, next to its source, without any risk to the app.

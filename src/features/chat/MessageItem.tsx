@@ -41,7 +41,7 @@ export function MessageItem({ message, modelName }: MessageItemProps) {
             </div>
           ) : (
             <div className="txt answer">
-              <Markdown text={message.text} />
+              <Markdown text={message.text} streaming={message.streaming} />
               {message.streaming && <span className="cursor" />}
             </div>
           )}

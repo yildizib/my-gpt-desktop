@@ -17,10 +17,14 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
+    "katex": "^0.19.1",
+    "mermaid": "^13.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "virtua": "^0.56.1",
     "zustand": "^5.1.1"
   },

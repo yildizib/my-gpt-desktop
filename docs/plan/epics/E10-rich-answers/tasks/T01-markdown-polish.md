@@ -2,10 +2,10 @@
 id: T01
 epic: E10
 title: Markdown polish
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 62
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/62/rich-answers
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Make the ordinary markdown of an answer look right and make code easy to use.

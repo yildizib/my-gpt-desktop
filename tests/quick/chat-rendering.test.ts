@@ -14,8 +14,9 @@ describe("Rendering messages", () => {
     );
 
     expect(html).toContain("<strong>the fix</strong>");
-    expect(html).toContain("<pre>");
-    expect(html).toContain("const answer = 4");
+    expect(html).toContain('<pre class="block-code">');
+    // the code is highlighted, so its text is spread over spans
+    expect(html.replace(/<[^>]+>/g, "")).toContain("const answer = 4");
   });
 
   it("E02_C13 other unfinished markdown does not throw", () => {

@@ -2,10 +2,10 @@
 id: T03
 epic: E10
 title: Diagrams from mermaid blocks
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 64
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/64/rich-answers
+pr: local (fast-forward into develop)
 ---
 ## Goal
 A code block marked `mermaid` is drawn as a diagram (flowchart, sequence, class, state, Gantt and others) instead of shown as text.

@@ -76,6 +76,7 @@ pub fn run() {
             commands::stream_reply,
             commands::cancel_stream,
             commands::run_tool,
+            commands::open_external,
             commands::list_ssh_hosts,
             commands::save_ssh_hosts,
             commands::ssh_groups,

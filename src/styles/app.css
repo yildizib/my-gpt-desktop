@@ -412,13 +412,109 @@ kbd {
 }
 
 .md pre {
+  margin: 0;
+  padding: 10px 12px;
+  font: 12.5px var(--mono);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.block {
   border: 1px solid var(--line);
   background: var(--bg2);
   border-radius: 10px;
+  margin: 10px 0;
+  overflow: hidden;
+}
+
+.block-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.block-label {
+  font-family: var(--mono);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.seg button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.block-preview {
   padding: 10px 12px;
-  font: 12.5px var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  background: var(--bg);
+  overflow-x: auto;
+}
+
+.diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.math-error code {
+  color: var(--danger);
+}
+
+/* syntax colours follow the theme through the same variables as the rest of the app */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-doctag {
+  color: var(--accent);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--ok);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--warn);
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-name,
+.hljs-type,
+.hljs-tag {
+  color: var(--mask);
+}
+
+.hljs-deletion {
+  color: var(--danger);
 }
 
 .md code {

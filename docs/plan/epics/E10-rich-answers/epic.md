@@ -1,7 +1,7 @@
 ---
 id: E10
 title: Rich answers (markdown, code, math, diagrams, HTML preview)
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue: 61
 ---
 ## Goal

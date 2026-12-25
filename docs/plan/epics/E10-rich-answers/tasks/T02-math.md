@@ -2,10 +2,10 @@
 id: T02
 epic: E10
 title: Math formulas
-status: created        # created | in_progress | blocked | completed
+status: completed
 issue: 63
-branch:                # feature/<issue-no>/<short-description>
-pr:
+branch: feature/63/rich-answers
+pr: local (fast-forward into develop)
 ---
 ## Goal
 Show formulas written in LaTeX syntax (`$x^2$` inline and `$$ ... $$` as a block) as typeset math.
@@ -18,8 +18,8 @@ Show formulas written in LaTeX syntax (`$x^2$` inline and `$$ ... $$` as a block
 - E10-C12: Formulas in an answer still being streamed never leave a half-drawn formula or an error on screen.
 - E10-C13: Nothing is fetched from the network (fonts and styles are part of the app).
 - E10-C14 [manual]: The formulas of a real answer (fractions, sums, matrices) look right in both themes.
-- E10-C14a: A block formula has a "Code" and a "Preview" switch like the other previews: Preview shows the typeset formula, Code shows the LaTeX source, and Preview is the first view.
-- E10-C14b: A `latex` or `math` code block is shown as a typeset formula with the same switch.
+- E10-C30: A block formula has a "Code" and a "Preview" switch like the other previews: Preview shows the typeset formula, Code shows the LaTeX source, and Preview is the first view.
+- E10-C31: A `latex` or `math` code block is shown as a typeset formula with the same switch.
 
 ## Out of scope
 - Editing formulas.
