@@ -133,34 +133,65 @@ test("E06_C38 deleting a host removes its saved secret", async ({ page }) => {
   expect(JSON.parse(secrets ?? "{}")).toEqual({});
 });
 
-test("E06_C39 hosts are listed under their group and the rest under Ungrouped", async ({
+async function addGroup(page: import("@playwright/test").Page, name: string) {
+  const groups = page.getByTestId("ssh-groups");
+  await groups.getByLabel("New group name").fill(name);
+  await groups.getByRole("button", { name: "Add group" }).click();
+  await expect(groups.getByTestId("ssh-group-row").filter({ hasText: name })).toBeVisible();
+}
+
+test("E06_C42_C43 a group is added to the list and chosen from a combo box when adding a host", async ({
   page,
 }) => {
   await open(page);
+  await addGroup(page, "Production");
+
+  await page.getByRole("button", { name: "Add host" }).click();
+  const card = page.getByTestId("ssh-host");
+  const options = await card.getByLabel("Group").locator("option").allTextContents();
+  expect(options).toEqual(["Ungrouped", "Production"]);
+  await expect(card.getByLabel("Group")).toHaveJSProperty("tagName", "SELECT");
+});
+
+test("E06_C39_C44 hosts are listed under their group and a group with hosts cannot be deleted", async ({
+  page,
+}) => {
+  await open(page);
+  await addGroup(page, "Production");
+  await addGroup(page, "Spare");
   for (const [name, group] of [
     ["a", "Production"],
     ["b", ""],
-    ["c", "Production"],
   ] as const) {
     await page.getByRole("button", { name: "Add host" }).click();
     const card = page.getByTestId("ssh-host").last();
     await card.getByLabel("Name").fill(name);
-    await card.getByLabel("Group").fill(group);
+    await card.getByLabel("Group").selectOption(group);
     await card.getByLabel("Host", { exact: true }).fill(`${name}.example`);
     await card.getByLabel("User").fill("ops");
     await card.getByRole("button", { name: "Save" }).click();
-    await expect(
-      page
-        .getByTestId("ssh-host")
-        .filter({ hasText: `${name}` })
-        .first(),
-    ).toBeVisible();
+    await expect(page.getByTestId("ssh-host").filter({ hasText: `#` }).last()).toBeVisible();
   }
 
   const production = page.locator('[data-testid="ssh-group"][data-group="Production"]');
-  await expect(production.getByTestId("ssh-host")).toHaveCount(2);
+  await expect(production.getByTestId("ssh-host")).toHaveCount(1);
   const ungrouped = page.locator('[data-testid="ssh-group"][data-group="Ungrouped"]');
   await expect(ungrouped.getByTestId("ssh-host")).toHaveCount(1);
+
+  const groups = page.getByTestId("ssh-groups");
+  await expect(groups.getByRole("button", { name: "Delete group Production" })).toBeDisabled();
+  await groups.getByRole("button", { name: "Delete group Spare" }).click();
+  await expect(groups.getByTestId("ssh-group-row").filter({ hasText: "Spare" })).toHaveCount(0);
+});
+
+test("E06_C45 a group name that already exists is refused with the reason", async ({ page }) => {
+  await open(page);
+  await addGroup(page, "Production");
+
+  const groups = page.getByTestId("ssh-groups");
+  await groups.getByLabel("New group name").fill("Production");
+  await groups.getByRole("button", { name: "Add group" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "already a group" })).toBeVisible();
 });
 
 test("E06_C40 the port field is narrow and starts at 22", async ({ page }) => {

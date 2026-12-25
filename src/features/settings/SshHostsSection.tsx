@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { HostTest, SshAuth, SshHost, ToolsApi } from "../../lib/tools-api";
 import { validateHost } from "./tools-validation";
 
+const UNGROUPED = "Ungrouped";
+
 const NEW_HOST: SshHost = {
   id: 0,
   name: "",
@@ -121,18 +123,19 @@ function HostCard({
           {problem("name")}
         </label>
         <label className="field stack" style={{ flex: "0 0 150px" }}>
-          <span>Group (optional)</span>
-          <input
+          <span>Group</span>
+          <select
             aria-label="Group"
-            list="ssh-groups"
             value={draft.group}
             onChange={(event) => edit({ group: event.target.value })}
-          />
-          <datalist id="ssh-groups">
+          >
+            <option value="">{UNGROUPED}</option>
             {groups.map((group) => (
-              <option key={group} value={group} />
+              <option key={group} value={group}>
+                {group}
+              </option>
             ))}
-          </datalist>
+          </select>
         </label>
       </div>
       <div className="field">
@@ -268,18 +271,19 @@ function HostCard({
   );
 }
 
-const UNGROUPED = "Ungrouped";
-
 /** The SSH hosts the model may use: add, edit, switch, test and delete, sorted into groups. */
 export function SshHostsSection({ api }: { api: ToolsApi }) {
   const [hosts, setHosts] = useState<SshHost[]>([]);
   const [withSecret, setWithSecret] = useState<number[]>([]);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [newGroup, setNewGroup] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.listSshHosts().then(setHosts, (reason) => setError(String(reason)));
     api.sshHostsWithSecret().then(setWithSecret, () => setWithSecret([]));
+    api.sshGroups().then(setGroups, () => setGroups([]));
   }, [api]);
 
   async function persist(
@@ -300,13 +304,21 @@ export function SshHostsSection({ api }: { api: ToolsApi }) {
     }
   }
 
-  const groups = [...new Set(hosts.map((host) => host.group).filter(Boolean))].sort();
   const sections = [...groups, UNGROUPED]
     .map((group) => ({
       group,
       hosts: hosts.filter((host) => (host.group || UNGROUPED) === group),
     }))
     .filter((section) => section.hosts.length > 0);
+
+  async function changeGroups(change: Promise<string[]>) {
+    try {
+      setGroups(await change);
+      setError(null);
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
 
   return (
     <>
@@ -321,6 +333,51 @@ export function SshHostsSection({ api }: { api: ToolsApi }) {
           {error}
         </p>
       )}
+      <div className="card" data-testid="ssh-groups">
+        <div className="card-h">
+          <h3>Groups</h3>
+        </div>
+        <p className="sub">Groups only sort the list. A group with hosts cannot be deleted.</p>
+        {groups.map((group) => {
+          const count = hosts.filter((host) => host.group === group).length;
+          return (
+            <div className="field" key={group} data-testid="ssh-group-row">
+              <span style={{ flex: "0 0 160px" }}>{group}</span>
+              <span className="sub">{count === 1 ? "1 host" : `${count} hosts`}</span>
+              <span className="sp" />
+              <button
+                type="button"
+                className="btn danger"
+                disabled={count > 0}
+                title={count > 0 ? "Move or delete its hosts first" : undefined}
+                aria-label={`Delete group ${group}`}
+                onClick={() => void changeGroups(api.deleteSshGroup(group))}
+              >
+                Delete
+              </button>
+            </div>
+          );
+        })}
+        <div className="field">
+          <input
+            aria-label="New group name"
+            placeholder="New group"
+            style={{ flex: "0 0 160px" }}
+            value={newGroup}
+            onChange={(event) => setNewGroup(event.target.value)}
+          />
+          <button
+            type="button"
+            className="btn"
+            disabled={newGroup.trim() === ""}
+            onClick={() => {
+              void changeGroups(api.addSshGroup(newGroup)).then(() => setNewGroup(""));
+            }}
+          >
+            Add group
+          </button>
+        </div>
+      </div>
       {sections.map((section) => (
         <div key={section.group} data-testid="ssh-group" data-group={section.group}>
           <div className="group-title">{section.group}</div>

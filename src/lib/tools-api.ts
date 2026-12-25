@@ -35,6 +35,9 @@ export interface HostTest {
 export interface ToolsApi {
   listSshHosts(): Promise<SshHost[]>;
   /** Returns the list as saved, with the numbers of new hosts filled in. */
+  sshGroups(): Promise<string[]>;
+  addSshGroup(name: string): Promise<string[]>;
+  deleteSshGroup(name: string): Promise<string[]>;
   saveSshHosts(hosts: SshHost[]): Promise<SshHost[]>;
   /** The numbers of the hosts that have a saved password or passphrase; never the secret. */
   sshHostsWithSecret(): Promise<number[]>;
@@ -52,6 +55,9 @@ export interface ToolsApi {
 
 export const tauriToolsApi: ToolsApi = {
   listSshHosts: () => invoke("list_ssh_hosts"),
+  sshGroups: () => invoke("ssh_groups"),
+  addSshGroup: (name) => invoke("add_ssh_group", { name }),
+  deleteSshGroup: (name) => invoke("delete_ssh_group", { name }),
   saveSshHosts: (list) => invoke("save_ssh_hosts", { list }),
   sshHostsWithSecret: () => invoke("ssh_hosts_with_secret"),
   setSshSecret: (id, secret) => invoke("set_ssh_secret", { id, secret }),

@@ -198,6 +198,27 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return args.provider === "anthropic" ? ["apiKey"] : ["oauth", "apiKey"];
           case "list_ssh_hosts":
             return JSON.parse(localStorage.getItem("mock.sshHosts") ?? "[]");
+          case "ssh_groups":
+            return JSON.parse(localStorage.getItem("mock.sshGroups") ?? "[]");
+          case "add_ssh_group": {
+            const groups: string[] = JSON.parse(localStorage.getItem("mock.sshGroups") ?? "[]");
+            const name = String(args.name).trim();
+            if (groups.includes(name)) throw `There is already a group named "${name}".`;
+            groups.push(name);
+            localStorage.setItem("mock.sshGroups", JSON.stringify(groups));
+            return groups;
+          }
+          case "delete_ssh_group": {
+            const hosts: { group: string }[] = JSON.parse(
+              localStorage.getItem("mock.sshHosts") ?? "[]",
+            );
+            if (hosts.some((host) => host.group === args.name)) throw "The group still has hosts.";
+            const groups = (
+              JSON.parse(localStorage.getItem("mock.sshGroups") ?? "[]") as string[]
+            ).filter((group) => group !== args.name);
+            localStorage.setItem("mock.sshGroups", JSON.stringify(groups));
+            return groups;
+          }
           case "save_ssh_hosts": {
             let next = Number(localStorage.getItem("mock.sshNext") ?? "1");
             const list = (args.list as { id: number }[]).map((host) =>

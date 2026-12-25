@@ -492,6 +492,21 @@ pub fn save_ssh_hosts(
     hosts.0.save(list)
 }
 
+#[tauri::command]
+pub fn ssh_groups(hosts: State<'_, SshHosts>) -> Vec<String> {
+    hosts.0.groups()
+}
+
+#[tauri::command]
+pub fn add_ssh_group(hosts: State<'_, SshHosts>, name: String) -> Result<Vec<String>, String> {
+    hosts.0.add_group(&name)
+}
+
+#[tauri::command]
+pub fn delete_ssh_group(hosts: State<'_, SshHosts>, name: String) -> Result<Vec<String>, String> {
+    hosts.0.delete_group(&name)
+}
+
 /// The numbers of the hosts that have a saved password or passphrase (never the secret itself).
 #[tauri::command]
 pub fn ssh_hosts_with_secret(hosts: State<'_, SshHosts>) -> Vec<u32> {

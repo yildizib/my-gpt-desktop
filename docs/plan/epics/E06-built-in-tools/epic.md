@@ -18,6 +18,7 @@ The model can call tools that are built into the app: running a command over SSH
 - T03 Built-in MCP client for stdio and http servers (#58)
 - T04 Settings tab "Tools": SSH hosts and MCP servers with add, edit, delete, switch and test (#59)
 - T05 SSH hosts with numbers, key and password logins, and groups (#66)
+- T06 SSH groups as a managed list (#67)
 
 Sub-task files with acceptance criteria are in `tasks/`.
 

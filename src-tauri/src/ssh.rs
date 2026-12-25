@@ -76,6 +76,8 @@ impl SshHost {
 #[serde(rename_all = "camelCase")]
 struct HostFile {
     next_id: u32,
+    #[serde(default)]
+    groups: Vec<String>,
     hosts: Vec<SshHost>,
 }
 
@@ -102,6 +104,12 @@ impl HostStore {
             .unwrap_or_default();
         let highest = file.hosts.iter().map(|host| host.id).max().unwrap_or(0);
         file.next_id = file.next_id.max(highest + 1).max(1);
+        // a group that only the hosts knew (saved before groups were a list) joins the list
+        for group in file.hosts.iter().map(|host| host.group.clone()) {
+            if !group.is_empty() && !file.groups.contains(&group) {
+                file.groups.push(group);
+            }
+        }
         let askpass = path.with_file_name("ssh-askpass.sh");
         Self {
             path: Some(path),
@@ -118,7 +126,11 @@ impl HostStore {
             path: None,
             askpass: std::env::temp_dir().join(format!("askpass-{}.sh", uuid::Uuid::new_v4())),
             secrets,
-            state: Mutex::new(HostFile { next_id, hosts }),
+            state: Mutex::new(HostFile {
+                next_id,
+                groups: Vec::new(),
+                hosts,
+            }),
         }
     }
 
@@ -127,6 +139,56 @@ impl HostStore {
             .lock()
             .map(|state| state.hosts.clone())
             .unwrap_or_default()
+    }
+
+    pub fn groups(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .map(|state| state.groups.clone())
+            .unwrap_or_default()
+    }
+
+    fn write(&self, file: &HostFile) -> Result<(), String> {
+        if let Some(path) = &self.path {
+            let text = serde_json::to_string_pretty(file).map_err(|error| error.to_string())?;
+            std::fs::write(path, text).map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Adds a group to the list; an empty or known name is refused.
+    pub fn add_group(&self, name: &str) -> Result<Vec<String>, String> {
+        let name = name.trim();
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "the host list is unavailable".to_owned())?;
+        if name.is_empty() {
+            return Err("The group name is empty.".to_owned());
+        }
+        if state.groups.iter().any(|group| group == name) {
+            return Err(format!("There is already a group named \"{name}\"."));
+        }
+        state.groups.push(name.to_owned());
+        self.write(&state)?;
+        Ok(state.groups.clone())
+    }
+
+    /// Removes a group from the list, but only when no host is in it.
+    pub fn delete_group(&self, name: &str) -> Result<Vec<String>, String> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "the host list is unavailable".to_owned())?;
+        let users = state.hosts.iter().filter(|host| host.group == name).count();
+        if users > 0 {
+            return Err(format!(
+                "The group \"{name}\" still has {users} host(s). Move or delete them first."
+            ));
+        }
+        state.groups.retain(|group| group != name);
+        self.write(&state)?;
+        Ok(state.groups.clone())
     }
 
     /// The numbers of the hosts that have a saved secret.
@@ -177,6 +239,15 @@ impl HostStore {
                 ));
             }
         }
+        if let Some(host) = hosts
+            .iter()
+            .find(|host| !host.group.is_empty() && !state.groups.contains(&host.group))
+        {
+            return Err(format!(
+                "{}: the group \"{}\" is not in the list.",
+                host.name, host.group
+            ));
+        }
         let mut next_id = state.next_id;
         for host in &mut hosts {
             if host.id == 0 {
@@ -188,6 +259,7 @@ impl HostStore {
         }
         let file = HostFile {
             next_id,
+            groups: state.groups.clone(),
             hosts: hosts.clone(),
         };
         if let Some(path) = &self.path {
@@ -1030,10 +1102,85 @@ mod tests {
     #[test]
     fn E06_C39_the_group_is_kept_and_changes_nothing_else() {
         let hosts = store(Vec::new());
+        hosts.add_group("Production").unwrap();
         let mut entry = host(0, "a", true);
         entry.group = "Production".to_owned();
         let saved = hosts.save(vec![entry]).unwrap();
         assert_eq!(hosts.list()[0].group, "Production");
         assert_eq!(saved[0].id, 1);
+    }
+
+    #[test]
+    fn E06_C42_C45_groups_are_added_once_and_need_a_name() {
+        let hosts = store(Vec::new());
+        assert_eq!(
+            hosts.add_group(" Production ").unwrap(),
+            vec!["Production".to_owned()]
+        );
+        assert!(
+            hosts
+                .add_group("Production")
+                .unwrap_err()
+                .contains("already a group")
+        );
+        assert!(hosts.add_group("  ").unwrap_err().contains("empty"));
+    }
+
+    #[test]
+    fn E06_C43_a_host_can_only_use_a_group_from_the_list() {
+        let hosts = store(Vec::new());
+        let mut entry = host(0, "a", true);
+        entry.group = "Nope".to_owned();
+        assert!(
+            hosts
+                .save(vec![entry.clone()])
+                .unwrap_err()
+                .contains("not in the list")
+        );
+        hosts.add_group("Nope").unwrap();
+        hosts.save(vec![entry]).unwrap();
+    }
+
+    #[test]
+    fn E06_C44_a_group_with_hosts_cannot_be_deleted() {
+        let hosts = store(Vec::new());
+        hosts.add_group("Production").unwrap();
+        let mut entry = host(0, "a", true);
+        entry.group = "Production".to_owned();
+        let saved = hosts.save(vec![entry]).unwrap();
+        assert!(
+            hosts
+                .delete_group("Production")
+                .unwrap_err()
+                .contains("still has 1")
+        );
+        let mut moved = saved[0].clone();
+        moved.group = String::new();
+        hosts.save(vec![moved]).unwrap();
+        assert!(hosts.delete_group("Production").unwrap().is_empty());
+    }
+
+    #[test]
+    fn E06_C46_groups_survive_a_restart_and_old_host_groups_join_the_list() {
+        let path = std::env::temp_dir().join(format!("hosts-{}.json", uuid::Uuid::new_v4()));
+        let secrets: Arc<dyn SecretStore> = Arc::new(MemorySecrets::default());
+        let first = HostStore::open(path.clone(), Arc::clone(&secrets));
+        first.add_group("Staging").unwrap();
+        assert_eq!(
+            HostStore::open(path.clone(), Arc::clone(&secrets)).groups(),
+            vec!["Staging".to_owned()]
+        );
+
+        // a file from before groups were a list: only the hosts know their group
+        std::fs::write(
+            &path,
+            r#"{"nextId":2,"hosts":[{"id":1,"name":"a","group":"Old","host":"h","user":"u","port":22,"enabled":true}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            HostStore::open(path.clone(), secrets).groups(),
+            vec!["Old".to_owned()]
+        );
+        let _ = std::fs::remove_file(path);
     }
 }
