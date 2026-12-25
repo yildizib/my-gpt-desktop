@@ -90,8 +90,8 @@ describe("E14_C7 Cancel keeps the message and its files in the box", () => {
 });
 
 describe("E14_C8 nothing found means no dialog", () => {
-  it("sends the message at once", async () => {
-    const { store, requests, file } = setup();
+  it("sends the message at once when the local model checked the file", async () => {
+    const { store, requests, file } = setup({ withLocalModel: true });
     await store.getState().load();
     await store.getState().addFiles([file("notes.txt", "just plain words")]);
     expect(await store.getState().sendWithReview("summarise")).toBe(true);
@@ -258,5 +258,22 @@ describe("E14_C5 a value the chat already knows is listed, not masked silently",
     expect(requests).toHaveLength(before);
     store.getState().answerReview("cancel");
     await sending;
+  });
+});
+
+describe("E14_C6 without the local model the dialog says only the rules checked", () => {
+  it("opens with a note and offers only Cancel and Send, even when the rules found nothing", async () => {
+    const { store, requests, file } = setup();
+    await store.getState().load();
+    await store.getState().addFiles([file("bill.txt", "Invoice for Dana, total 5")]);
+    const sending = store.getState().sendWithReview("go");
+    await until(() => store.getState().pendingReview?.phase === "decide");
+    const review = store.getState().pendingReview;
+    expect(review?.files[0]?.note).toContain("local model did not check");
+    expect(review?.canMask).toBe(false);
+    expect(requests).toHaveLength(0);
+    store.getState().answerReview("send");
+    expect(await sending).toBe(true);
+    expect(requests).toHaveLength(1);
   });
 });

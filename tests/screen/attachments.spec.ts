@@ -55,6 +55,11 @@ test("E13_C17 a sent file travels with the message and shows on it", async ({ pa
   });
   await page.getByPlaceholder(/Message/).fill("summarise");
   await page.keyboard.press("Enter");
+  // no local model: the dialog says only the rules checked the file; the user sends anyway
+  const dialog = page.getByRole("dialog", { name: "Private values found" });
+  await expect(dialog).toContainText("local model did not check");
+  await expect(dialog.getByRole("button", { name: "Mask and send" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Send" }).click();
   await expect(page.locator('.msg.user [data-sent-file="notes.txt"]')).toBeVisible();
   // the waiting chip is gone and the request carried the text of the file
   await expect(page.locator(".composer [data-attachment]")).toHaveCount(0);

@@ -848,10 +848,11 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 continue;
               }
               if (content.text === undefined) continue;
+              const local = lifecycle?.localModel?.() ?? null;
               const result = await scanText(content.text, {
                 maskingEnabled: true,
                 rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,
-                local: lifecycle?.localModel?.() ?? null,
+                local,
                 signal: controller.signal,
                 onProgress: (done, total) =>
                   set({
@@ -873,12 +874,16 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 : [];
               const findings = mergeFindings(result.findings, known);
               fileFindings.set(file.id, findings);
-              if (findings.length > 0) {
+              // without the local model (off, missing, too slow) only the rules looked: say so
+              const modelDidNotCheck = !local || result.skippedParts > 0;
+              if (findings.length > 0 || modelDidNotCheck) {
                 files.push({
                   name: file.name,
                   byKind: countByKind(findings),
                   findings,
-                  note: null,
+                  note: modelDidNotCheck
+                    ? "The local model did not check this file, so only the masking rules did. Names, addresses and similar values may be in it."
+                    : null,
                 });
               }
             }
