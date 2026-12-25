@@ -1,3 +1,0 @@
-overrides:
-  # remark-math pulls an old katex that is never used to render; keep the one the app uses
-  katex: ^0.19.1
