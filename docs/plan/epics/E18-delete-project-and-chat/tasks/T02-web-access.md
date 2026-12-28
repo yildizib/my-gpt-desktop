@@ -4,7 +4,7 @@ epic: E18
 title: Web access tools (web_fetch and web_search)
 status: completed
 issue: 126
-branch: hotfix/125/delete-project-and-chat
+branch:
 pr: local (hotfix branch, merged into main and develop)
 ---
 ## Goal
@@ -20,3 +20,6 @@ The model can read a web page and search the web through two built-in tools that
 ## Out of scope
 - JavaScript-rendered pages, logins, cookies, downloads of files other than text and HTML.
 - Paid search APIs.
+
+## Notes
+This work was done on the shared hotfix branch of #125, `hotfix/125/delete-project-and-chat`. The `branch` field is empty because the audit accepts only a branch that carries this sub-task's own issue number (owner decision, 2026-12-29).

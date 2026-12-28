@@ -1,7 +1,7 @@
 ---
 id: E18
 title: Delete projects and chats, web access (hotfix v0.2.2)
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 124
 ---
 ## Goal

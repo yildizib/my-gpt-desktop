@@ -1,0 +1,160 @@
+{
+  "epic": "E18",
+  "tag": "epic-E18-rc",
+  "commit": "7215927",
+  "date": "2026-12-25 08:24",
+  "criteria": {
+    "E18-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The database deletes an empty project and refuses a project that still has folders or chats, with a message that says to move them first; the folders and chats stay in the project.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "my-gpt-desktop.db::folders::tests::E18_C1_a_project_with_a_folder_is_not_deleted_and_keeps_it",
+        "my-gpt-desktop.db::store::tests::E18_C1_an_empty_project_is_deleted",
+        "my-gpt-desktop.db::store::tests::E18_C1_a_project_with_chats_is_not_deleted_and_keeps_them"
+      ],
+      "test_file": [
+        "src-tauri/src/db/store.rs",
+        "src-tauri/src/db/folders.rs"
+      ]
+    },
+    "E18-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The project row menu and the project page offer Delete; for a project with folders or chats the action is disabled and shows the reason; after a delete the project is gone from the sidebar and an open project page closes.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "delete-project-chat.spec.ts.E18_C2 an empty project is deleted from its row menu",
+        "delete-project-chat.spec.ts.E18_C2 delete is off with a reason while the project has folders or chats",
+        "delete-project-chat.spec.ts.E18_C2 the project page deletes an empty project and closes, and explains a refusal"
+      ],
+      "test_file": [
+        "tests/screen/delete-project-chat.spec.ts"
+      ]
+    },
+    "E18-C3": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "The chat row menu offers Delete; the chat and its messages are deleted, and when it was the open chat another chat opens.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "delete-project-chat.spec.ts.E18_C3 a chat is deleted from its row menu and another chat opens"
+      ],
+      "test_file": [
+        "tests/screen/delete-project-chat.spec.ts"
+      ]
+    },
+    "E18-C4": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`web_fetch` downloads an http or https page, turns HTML into readable text and cuts it to a size limit; other schemes are refused.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "my-gpt-desktop.web::tests::E18_C4_a_page_is_read_as_title_and_text",
+        "my-gpt-desktop.web::tests::E18_C4_a_redirect_is_followed",
+        "my-gpt-desktop.web::tests::E18_C4_other_schemes_binary_files_and_errors_are_refused",
+        "my-gpt-desktop.web::tests::E18_C4_plain_text_is_kept_and_a_long_page_is_cut",
+        "my-gpt-desktop.web_html::tests::E18_C4_a_lone_less_than_sign_stays_text",
+        "my-gpt-desktop.web_html::tests::E18_C4_the_text_of_a_page_has_no_script_style_or_tags"
+      ],
+      "test_file": [
+        "src-tauri/src/web_html.rs",
+        "src-tauri/src/web.rs"
+      ]
+    },
+    "E18-C5": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`web_fetch` and `web_search` refuse addresses on this computer or the local network (localhost, private, link-local and loopback ranges), also when a host name resolves to one.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "my-gpt-desktop.web::tests::E18_C5_a_redirect_to_a_local_address_is_refused",
+        "my-gpt-desktop.web::tests::E18_C5_local_and_private_addresses_are_refused_before_any_request",
+        "my-gpt-desktop.web::tests::E18_C5_public_addresses_pass_the_check"
+      ],
+      "test_file": [
+        "src-tauri/src/web.rs"
+      ]
+    },
+    "E18-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "`web_search` returns titles, links and snippets from DuckDuckGo's HTML page by default, and from a SearXNG address when the user set one.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "my-gpt-desktop.web::tests::E18_C6_a_refused_search_tries_the_lite_page_then_says_why",
+        "my-gpt-desktop.web::tests::E18_C6_a_search_goes_to_duckduckgo_and_lists_the_results",
+        "my-gpt-desktop.web::tests::E18_C6_a_searxng_address_is_used_when_set_even_on_this_computer",
+        "my-gpt-desktop.web_html::tests::E18_C6_the_results_of_the_duckduckgo_lite_page_are_read",
+        "my-gpt-desktop.web_html::tests::E18_C6_the_results_of_the_duckduckgo_html_page_are_read"
+      ],
+      "test_file": [
+        "src-tauri/src/web_html.rs",
+        "src-tauri/src/web.rs"
+      ]
+    },
+    "E18-C7": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Web access is off by default; the Tools tab turns it on and sets the optional SearXNG address; when it is off the model is not offered the tools.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "my-gpt-desktop.web::tests::E18_C7_a_call_without_its_argument_is_explained",
+        "my-gpt-desktop.web::tests::E18_C7_web_access_is_off_by_default_and_then_offers_no_tools",
+        "my-gpt-desktop.web::tests::E18_C7_turned_on_it_offers_both_tools_and_keeps_the_setting_in_a_file",
+        "tools-settings.spec.ts.E18_C7 web access is off by default and the Tools tab turns it on and sets SearXNG"
+      ],
+      "test_file": [
+        "tests/screen/tools-settings.spec.ts",
+        "src-tauri/src/web.rs"
+      ]
+    },
+    "E18-C8": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Each call waits for the user's approval like the SSH tool, sends the arguments as the model wrote them (placeholders are not replaced by real values), and the text that comes back is masked before it reaches the model.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "web-tools.spec.ts.E18_C8 a web search is approved first and goes out with placeholders, not real values",
+        "tests/quick/tool-loop.test.ts.E18_C8 web tools get the arguments as the model wrote them > web_fetch runs with placeholders and its result is masked",
+        "tests/quick/tool-loop.test.ts.E18_C8 web tools get the arguments as the model wrote them > web_search runs with placeholders and its result is masked",
+        "tests/quick/tool-loop.test.ts.E18_C8 web tools get the arguments as the model wrote them > other tools still run with the real values"
+      ],
+      "test_file": [
+        "tests/quick/tool-loop.test.ts",
+        "tests/screen/web-tools.spec.ts"
+      ]
+    },
+    "E18-C9": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The version is 0.2.2 in package.json, tauri.conf.json and Cargo.toml and the release notes list what is fixed.",
+      "result": "GREEN",
+      "date": "2026-12-25 08:24",
+      "tests": [
+        "tests/gate/e18-release.test.ts.E18_C9 the version is 0.2.2 everywhere and the release notes list what is fixed > has version 0.2.2 in package.json, tauri.conf.json and Cargo.toml",
+        "tests/gate/e18-release.test.ts.E18_C9 the version is 0.2.2 everywhere and the release notes list what is fixed > lists the delete fix, the web tools and what to check in the release notes"
+      ],
+      "test_file": [
+        "tests/gate/e18-release.test.ts"
+      ]
+    },
+    "E18-C10": {
+      "kind": "manual",
+      "subtask": "T03",
+      "text": "In the installed v0.2.2, the owner deletes an empty project, sees a project with chats refused, deletes a chat from the sidebar menu, and gets a useful answer from a chat that fetches a web page and runs a web search.",
+      "result": "GREEN",
+      "date": "2026-12-29 01:32",
+      "note": "Owner checked all four points on 2026-12-29 with the released v0.2.2 aarch64 build (dmg from the GitHub release, SHA-256 verified), run from a temporary folder; the copy in /Applications was still 0.2.1."
+    }
+  }
+}
