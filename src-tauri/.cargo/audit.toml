@@ -1,0 +1,9 @@
+# Read by `cargo audit` (DEPS_CMD in .devflow/qa.conf). Every entry needs a reason and an owner decision.
+[advisories]
+ignore = [
+    # zbus 4.4.0, denial of service on D-Bus. It is in Cargo.lock only as an optional part of keyring
+    # (async-secret-service), which this app does not use, so it is not compiled on any platform:
+    # `cargo tree --target all -i zbus@4.4.0` prints nothing. Remove this entry when keyring moves to a
+    # patched zbus, or if that command starts to print a tree. Owner decision, 2026-12-29.
+    "RUSTSEC-2026-0724",
+]

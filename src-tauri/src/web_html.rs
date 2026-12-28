@@ -139,7 +139,8 @@ pub fn decode_entities(text: &str) -> String {
     while let Some(amp) = rest.find('&') {
         out.push_str(&rest[..amp]);
         rest = &rest[amp..];
-        let end = rest[..rest.len().min(12)].find(';');
+        // search bytes, not a slice of the text: byte 12 can be inside a letter such as "ş"
+        let end = rest.bytes().take(12).position(|byte| byte == b';');
         let decoded = end.and_then(|end| entity(&rest[1..end]).map(|c| (c, end)));
         match decoded {
             Some((c, end)) => {
@@ -376,6 +377,40 @@ mod tests {
     fn E18_C4_a_lone_less_than_sign_stays_text() {
         let (_, text) = to_text("<p>a < b and c<d</p>");
         assert_eq!(text, "a < b and c<d");
+    }
+
+    #[test]
+    fn E19_C1_an_ampersand_before_non_ascii_text_does_not_panic() {
+        // the 12th byte after the "&" falls inside a letter of more than one byte
+        for text in [
+            "R&D şğışğışğı",
+            "&şğışğışğı",
+            "a&ééééééé",
+            "x&日本語日本語",
+            "&👍👍👍👍",
+        ] {
+            assert_eq!(decode_entities(text), text);
+        }
+        assert_eq!(
+            decode_entities("Ağaç &amp; çiçek &ouml; şiir"),
+            "Ağaç & çiçek &ouml; şiir"
+        );
+    }
+
+    #[test]
+    fn E19_C1_turkish_pages_and_search_results_are_read() {
+        let html = r#"<a class="result__a" href="https://example.com/">R&D şğışğışğı</a>
+            <a class="result__snippet" href="x">Ar-Ge &amp; R&D çalışmaları</a>"#;
+        assert_eq!(
+            duckduckgo_hits(html),
+            vec![Hit {
+                title: "R&D şğışğışğı".into(),
+                url: "https://example.com/".into(),
+                snippet: "Ar-Ge & R&D çalışmaları".into()
+            }]
+        );
+        let (_, text) = to_text("<p>R&D şğışğışğı</p>");
+        assert_eq!(text, "R&D şğışğışğı");
     }
 
     #[test]
