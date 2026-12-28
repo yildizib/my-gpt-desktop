@@ -2,9 +2,9 @@
 id: T02
 epic: E19
 title: Release v0.2.3
-status: created
+status: in_progress
 issue: 130
-branch:
+branch: hotfix/130/release-0-2-3
 pr:
 ---
 ## Goal

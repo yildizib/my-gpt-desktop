@@ -2,7 +2,7 @@
 id: T01
 epic: E19
 title: Read web text with non-ASCII letters after "&"
-status: in_progress
+status: completed
 issue: 129
 branch: hotfix/129/bug-web-search-crash
 pr:
