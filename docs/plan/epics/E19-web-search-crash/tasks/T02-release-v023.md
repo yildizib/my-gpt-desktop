@@ -2,10 +2,10 @@
 id: T02
 epic: E19
 title: Release v0.2.3
-status: in_progress
+status: completed
 issue: 130
 branch: hotfix/130/release-0-2-3
-pr:
+pr: 4
 ---
 ## Goal
 Publish the web search crash fix as hotfix v0.2.3.

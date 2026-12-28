@@ -5,7 +5,7 @@ title: Read web text with non-ASCII letters after "&"
 status: completed
 issue: 129
 branch: hotfix/129/bug-web-search-crash
-pr:
+pr: 4
 ---
 ## Goal
 `web_search` and `web_fetch` read pages in any language without a panic.
