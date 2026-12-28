@@ -1,0 +1,44 @@
+{
+  "epic": "E19",
+  "tag": "epic-E19-rc3",
+  "commit": "8c3a0fe",
+  "date": "2026-12-29 02:26",
+  "criteria": {
+    "E19-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Text where a letter of more than one byte follows an \"&\" (Turkish, Japanese, emoji) is read unchanged in search results and pages, without a panic; known entities are still decoded.",
+      "result": "GREEN",
+      "date": "2026-12-29 02:26",
+      "tests": [
+        "my-gpt-desktop.web_html::tests::E19_C1_an_ampersand_before_non_ascii_text_does_not_panic",
+        "my-gpt-desktop.web_html::tests::E19_C1_turkish_pages_and_search_results_are_read"
+      ],
+      "test_file": [
+        "src-tauri/src/web_html.rs"
+      ]
+    },
+    "E19-C2": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The version is 0.2.3 in package.json, tauri.conf.json and Cargo.toml and the release notes describe the crash fix.",
+      "result": "GREEN",
+      "date": "2026-12-29 02:26",
+      "tests": [
+        "tests/gate/e19-release.test.ts.E19_C2 the version is 0.2.3 everywhere and the release notes describe the crash fix > has version 0.2.3 in package.json, tauri.conf.json and Cargo.toml",
+        "tests/gate/e19-release.test.ts.E19_C2 the version is 0.2.3 everywhere and the release notes describe the crash fix > describes the crash and what to check in the release notes"
+      ],
+      "test_file": [
+        "tests/gate/e19-release.test.ts"
+      ]
+    },
+    "E19-C3": {
+      "kind": "manual",
+      "subtask": "T02",
+      "text": "In the installed v0.2.3, the owner turns on web access and gets an answer from a chat that searches the web in Turkish, and the app stays open.",
+      "result": "GREEN",
+      "date": "2026-12-29 02:56",
+      "note": "Owner, 2026-12-29: installed v0.2.3 and reported that the crash is fixed ('crash ok'). /Applications has 0.2.3 and there is no crash report after the update."
+    }
+  }
+}
