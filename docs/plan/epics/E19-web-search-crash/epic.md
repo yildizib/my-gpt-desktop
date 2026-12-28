@@ -10,6 +10,8 @@ A web search or a web page never closes the app, whatever language it is in, shi
 ## Notes
 Reported by the owner on 2026-12-29 with v0.2.2: the app closed when the model used `web_search`. Root cause: `decode_entities` cut the text 12 bytes after every `&`; when byte 12 was inside a letter of more than one byte (such as "ş"), Rust panicked, and the release build ends the app on a panic (`panic = "abort"`).
 
+Owner decision, 2026-12-29: the dependency scan ignores RUSTSEC-2026-0724 (`zbus` 4.4.0), because the crate is only in `Cargo.lock` and is not compiled; the reason is in `src-tauri/.cargo/audit.toml`.
+
 ## Out of scope
 - Changing `panic = "abort"` in the release profile. It also makes the `catch_unwind` around the PDF reader in `attachments.rs` ineffective in the release build; this needs its own issue and an owner decision.
 
