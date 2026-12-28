@@ -1,7 +1,7 @@
 ---
 id: E19
 title: Web search crash (hotfix v0.2.3)
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 128
 ---
 ## Goal
