@@ -2,9 +2,9 @@
 id: T04
 epic: E27
 title: The "+" menu and the "/" command list
-status: created
+status: completed
 issue: 182
-branch:
+branch: feature/182/plus-menu-and-commands
 pr:
 ---
 ## Goal
