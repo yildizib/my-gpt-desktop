@@ -2,10 +2,10 @@
 id: T02
 epic: E20
 title: Build the MCP screen as a list with a separate form
-status: in_progress
+status: completed
 issue: 133
 branch: feature/133/mcp-settings-screen
-pr:
+pr: 8
 ---
 ## Goal
 MCP servers use the same list and form as SSH hosts.
