@@ -2,7 +2,7 @@
 id: T03
 epic: E24
 title: Searchable, styled project picker
-status: created
+status: in_progress
 issue: 163
 branch: feature/163/searchable-project-picker
 pr:
