@@ -2,7 +2,7 @@
 id: T07
 epic: E27
 title: A finished block can be previewed while the answer still streams (bug)
-status: in_progress
+status: completed
 issue: 184
 branch: feature/184/preview-while-streaming
 pr:
