@@ -2,10 +2,10 @@
 id: T02
 epic: E20
 title: Build the MCP screen as a list with a separate form
-status: created
+status: completed
 issue: 133
 branch: feature/133/mcp-settings-screen
-pr:
+pr: 8
 ---
 ## Goal
 MCP servers use the same list and form as SSH hosts.
@@ -22,7 +22,7 @@ MCP servers use the same list and form as SSH hosts.
 ## Notes
 Files:
 - Create `src/features/settings/McpServerList.tsx` and `McpServerForm.tsx`; `McpServersSection.tsx` keeps loading, saving and which of them is shown.
-- Uses `FormShell`, `FormField`, `ConfirmDialog` and `leaveForm` from T01, and `validateServer` unchanged.
+- Uses `FormShell`, `FormField`, `ConfirmDialog` and `leaveForm` from T01, and `validateServer`. Found while building: a name with spaces around it passed the check for a name that is already used, for servers and for hosts; both checks now ignore those spaces.
 - Tests: `tests/screen/mcp-settings.spec.ts` (new, C11 to C14), `tests/screen/tools-settings.spec.ts` (new steps for E06_C27 to C30).
 
 Steps: tests red, list and form, tests green, old tests adapted, `quick.sh`, commit.

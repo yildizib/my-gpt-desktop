@@ -232,23 +232,28 @@ test("E06_C40 the port field is narrow and starts at 22", async ({ page }) => {
 
 test("E06_C27 an MCP server can be added, edited, switched and deleted", async ({ page }) => {
   await open(page);
-
   await openPart(page, "MCP servers");
+
   await page.getByRole("button", { name: "Add server" }).click();
+  const form = page.getByTestId("mcp-server-form");
   const server = page.getByTestId("mcp-server");
-  await server.getByLabel("Name").fill("files");
-  await server.getByLabel("Command").fill("/usr/local/bin/files-mcp");
-  await server.getByLabel("Arguments").fill("--root /tmp");
-  await server.getByRole("button", { name: "Save" }).click();
+  await form.getByLabel("Name").fill("files");
+  await form.getByLabel("Command").fill("/usr/local/bin/files-mcp");
+  await form.getByLabel("Arguments").fill("--root /tmp");
+  await form.getByRole("button", { name: "Save" }).click();
   await expect(server.getByRole("switch")).toHaveAttribute("aria-checked", "true");
 
-  await server.getByLabel("Kind").selectOption("http");
-  await server.getByLabel("Address").fill("https://mcp.example/api");
-  await server.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Open server files" }).click();
+  await form.getByLabel("Kind").selectOption("http");
+  await form.getByLabel("Address").fill("https://mcp.example/api");
+  await form.getByRole("button", { name: "Save" }).click();
   await server.getByRole("switch").click();
   await expect(server.getByRole("switch")).toHaveAttribute("aria-checked", "false");
 
-  await server.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Open server files" }).click();
+  await form.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete server" }).click();
+  await expect(page.getByText("No servers yet", { exact: false })).toBeVisible();
   await expect(page.getByTestId("mcp-server")).toHaveCount(0);
 });
 
@@ -256,7 +261,7 @@ test("E06_C28 Test on an MCP server lists its tools or shows why it failed", asy
   await open(page, { mcpTools: ["read_file", "list_dir"] });
   await openPart(page, "MCP servers");
   await page.getByRole("button", { name: "Add server" }).click();
-  const server = page.getByTestId("mcp-server");
+  const server = page.getByTestId("mcp-server-form");
   await server.getByLabel("Name").fill("files");
   await server.getByLabel("Command").fill("/usr/local/bin/files-mcp");
 
@@ -268,7 +273,7 @@ test("E06_C28 a failing MCP server shows the reason", async ({ page }) => {
   await open(page, { mcpTools: { error: "Could not start the program." } });
   await openPart(page, "MCP servers");
   await page.getByRole("button", { name: "Add server" }).click();
-  const server = page.getByTestId("mcp-server");
+  const server = page.getByTestId("mcp-server-form");
   await server.getByLabel("Name").fill("files");
   await server.getByLabel("Command").fill("/nope");
 
@@ -298,7 +303,7 @@ test("E06_C30 the hosts and servers are still there after a restart", async ({ p
   await addHost(page);
   await openPart(page, "MCP servers");
   await page.getByRole("button", { name: "Add server" }).click();
-  const server = page.getByTestId("mcp-server");
+  const server = page.getByTestId("mcp-server-form");
   await server.getByLabel("Name").fill("files");
   await server.getByLabel("Command").fill("/usr/local/bin/files-mcp");
   await server.getByRole("button", { name: "Save" }).click();
