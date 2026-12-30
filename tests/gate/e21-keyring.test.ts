@@ -26,7 +26,36 @@ describe("E21_C6 no advisory is ignored and zbus is patched", () => {
 describe.runIf(process.platform === "darwin")(
   "E21_C7 a secret saved by keyring 3 still works",
   () => {
-    it("reads, replaces and removes an entry written the way keyring 3 wrote it", () => {
+    it("E21_C25 reads, replaces and removes an entry without a click for a freshly built program", () => {
+      // Build first and find the test program, so that the entry can name exactly that program as
+      // allowed. Without this macOS asks a person to click Allow for every freshly built program,
+      // and an unattended run waits for a click that never comes.
+      const build = spawnSync(
+        "cargo",
+        [
+          "test",
+          "--manifest-path",
+          "src-tauri/Cargo.toml",
+          "--lib",
+          "--no-run",
+          "--message-format=json",
+        ],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      );
+      expect(build.status).toBe(0);
+      const exe = build.stdout
+        .split("\n")
+        .filter((line) => line.startsWith("{"))
+        .map((line) => JSON.parse(line))
+        .find(
+          (m) =>
+            m.reason === "compiler-artifact" &&
+            m.target?.name === "my_gpt_desktop_lib" &&
+            m.profile?.test &&
+            m.executable,
+        )?.executable;
+      expect(exe).toBeTruthy();
+
       const account = `e21-c7-gate-${process.pid}`;
       const secret = "written-before-the-update";
       execFileSync("security", [
@@ -37,18 +66,16 @@ describe.runIf(process.platform === "darwin")(
         account,
         "-w",
         secret,
-        "-A",
+        "-T",
+        exe,
         "-U",
       ]);
       try {
-        const run = spawnSync(
-          "cargo",
-          ["test", "--manifest-path", "src-tauri/Cargo.toml", "--lib", "--", "--ignored", "E21_C7"],
-          {
-            env: { ...process.env, E21_C7_ACCOUNT: account, E21_C7_SECRET: secret },
-            encoding: "utf8",
-          },
-        );
+        const run = spawnSync(exe, ["--ignored", "E21_C7"], {
+          env: { ...process.env, E21_C7_ACCOUNT: account, E21_C7_SECRET: secret },
+          encoding: "utf8",
+          timeout: 120000,
+        });
         expect(run.stdout + run.stderr).toContain("1 passed");
         expect(run.status).toBe(0);
       } finally {
@@ -60,6 +87,6 @@ describe.runIf(process.platform === "darwin")(
           account,
         ]);
       }
-    }, 600000);
+    }, 900000);
   },
 );
