@@ -125,6 +125,14 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     (window as unknown as Record<string, unknown>).__lockVault = () => {
       vaultState = "locked";
     };
+    const listeners = new Map<string, number[]>();
+    // closes the vault the way the core does when the screen locks, and tells the window
+    (window as unknown as Record<string, unknown>).__emitVaultLocked = () => {
+      vaultState = "locked";
+      for (const id of listeners.get("vault-locked") ?? []) {
+        callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
+      }
+    };
     const needVault = () => {
       if (vaultState !== "unlocked") throw "vault is locked";
     };
@@ -593,6 +601,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             if (!Array.isArray(tools)) throw tools.error;
             return tools;
           }
+          case "plugin:event|listen": {
+            const handler = args.handler as number;
+            listeners.set(args.event as string, [
+              ...(listeners.get(args.event as string) ?? []),
+              handler,
+            ]);
+            return handler;
+          }
+          case "plugin:event|unlisten":
+            return null;
           case "plugin:dialog|save":
             return "/tmp/test-export.md";
           case "export_write":

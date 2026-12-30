@@ -5,6 +5,7 @@ mod commands;
 pub mod db;
 mod export;
 mod google_oauth;
+mod lock_watch;
 mod mcp;
 mod oauth;
 mod office;
@@ -20,7 +21,7 @@ mod web_html;
 
 use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 pub fn run() {
     tauri::Builder::default()
@@ -34,6 +35,14 @@ pub fn run() {
             let vault = Arc::new(vault::Vault::new(directory.join("vault.bin")));
             let secret_store: Arc<dyn secrets::SecretStore> =
                 Arc::new(secrets::VaultStore(Arc::clone(&vault)));
+            let handle = app.handle().clone();
+            lock_watch::watch(
+                lock_watch::system_source().as_ref(),
+                Arc::clone(&vault),
+                move |_| {
+                    let _ = handle.emit("vault-locked", ());
+                },
+            );
             app.manage(commands::VaultState(vault));
             app.manage(commands::Secrets(Arc::clone(&secret_store)));
             app.manage(commands::Streams::default());

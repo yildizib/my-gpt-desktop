@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   VAULT_LOCKED_MESSAGE,
@@ -34,6 +35,12 @@ export function VaultGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
     return watchForLockedVault(() => void refresh());
+  }, [refresh]);
+
+  // the core locks the vault when the screen locks or the computer sleeps
+  useEffect(() => {
+    const stop = listen("vault-locked", () => void refresh());
+    return () => void stop.then((unlisten) => unlisten()).catch(() => {});
   }, [refresh]);
 
   const lockedMentioned =
