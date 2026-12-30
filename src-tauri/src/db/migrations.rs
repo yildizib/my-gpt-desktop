@@ -118,6 +118,22 @@ const MIGRATIONS: &[&str] = &[
     INSERT INTO chat_summaries (chat_id, level, from_id, upto, text, created_at)
         SELECT id, 0, 0, summary_upto, summary, updated_at FROM chats
         WHERE summary IS NOT NULL AND summary_upto IS NOT NULL;",
+    // 11: the token use the provider reported for an answer (E27-C1), and a record of every
+    // compaction of a chat: where it sits in the list, its size change and its own use (E27-C2)
+    "ALTER TABLE messages ADD COLUMN input_tokens INTEGER;
+    ALTER TABLE messages ADD COLUMN output_tokens INTEGER;
+    CREATE TABLE chat_compactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        after_id INTEGER NOT NULL,
+        before_tokens INTEGER NOT NULL,
+        after_tokens INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX chat_compactions_chat ON chat_compactions(chat_id, after_id);",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.
