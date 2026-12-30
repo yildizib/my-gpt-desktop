@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import type { ChatMessage } from "../../lib/chat-types";
 import { splitMasked, tokensIn } from "../../lifecycle/masked-text";
 import { useAppStore } from "../../store/use-app-store";
@@ -9,19 +9,28 @@ import { OutboundPanel } from "./OutboundPanel";
 const NO_FILES: never[] = [];
 const NO_ENTRIES: [string, string][] = []; // one stable value, so the selector does not change on every render
 
+/** An answer longer than this is shown clipped until the user asks for all of it (E25-C6). */
+export const CLIP_OVER = 20_000;
+const CLIP_SHOWN = 3_000;
+
 interface MessageItemProps {
   message: ChatMessage;
   modelName: string;
 }
 
 /** One message as drawn in the prototype: avatar, name, text, masked values and (for answers) a copy chip. */
-export function MessageItem({ message, modelName }: MessageItemProps) {
+export const MessageItem = memo(function MessageItem({ message, modelName }: MessageItemProps) {
   const isUser = message.role === "user";
   const entries = useAppStore((state) => state.vaultByChat[message.chatId] ?? NO_ENTRIES);
   const files = useAppStore((state) => state.attachmentsByChat[message.chatId] ?? NO_FILES);
   const sent = files.filter((item) => item.messageId === message.id);
   const [panelOpen, setPanelOpen] = useState(false);
-  const masked = message.streaming ? [] : tokensIn(message.text, entries);
+  const [expanded, setExpanded] = useState(false);
+  const clipped = !isUser && !message.streaming && !expanded && message.text.length > CLIP_OVER;
+  const masked = useMemo(
+    () => (message.streaming ? [] : tokensIn(message.text, entries)),
+    [message.streaming, message.text, entries],
+  );
 
   return (
     <div className="col msg-item">
@@ -55,7 +64,16 @@ export function MessageItem({ message, modelName }: MessageItemProps) {
             </div>
           ) : (
             <div className="txt answer">
-              <Markdown text={message.text} streaming={message.streaming} />
+              {clipped ? (
+                <>
+                  <pre className="clip-text">{message.text.slice(0, CLIP_SHOWN)}</pre>
+                  <button type="button" className="chip" onClick={() => setExpanded(true)}>
+                    Show all ({message.text.length - CLIP_SHOWN} more characters)
+                  </button>
+                </>
+              ) : (
+                <Markdown text={message.text} streaming={message.streaming} />
+              )}
               {message.streaming && <span className="cursor" />}
             </div>
           )}
@@ -89,4 +107,4 @@ export function MessageItem({ message, modelName }: MessageItemProps) {
       )}
     </div>
   );
-}
+});

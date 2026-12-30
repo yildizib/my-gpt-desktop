@@ -1974,3 +1974,10 @@ table.map td {
   word-break: break-all;
   user-select: all;
 }
+
+.clip-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 8px;
+  font: inherit;
+}

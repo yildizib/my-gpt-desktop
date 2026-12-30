@@ -2,7 +2,7 @@
 id: T02
 epic: E25
 title: Fix the freezes in big chats
-status: created
+status: in_progress
 issue: 167
 branch: feature/167/fix-the-freezes
 pr:
@@ -11,13 +11,13 @@ pr:
 Big chats open fast and stay responsive while an answer streams.
 
 ## Acceptance criteria
-- E25-C4: Opening a chat loads only the newest messages; older ones load when the user scrolls up, and the scroll position does not jump.
-- E25-C5: A streamed chunk re-renders only the message that grows, not the list.
-- E25-C6: A very big message is rendered cheaply (for example a collapsed "Show all" beyond a size limit) and its full text is still copyable.
-- E25-C7: The E25-C3 budget is green on the fixture.
+- E25-C4: CANCELLED (2026-12-30). Paging the loaded messages is not needed: reading 2000 messages takes about 3 ms in the core (T01), and the model must still get the whole history. Long histories are handled by compaction (T03 to T05).
+- E25-C5: Sending in a long chat does not freeze the screen: a streamed chunk re-renders only the message that grows, the masked history is cached per message (and masked again when the vault or the rules change), and masking gives the screen a turn every 25 messages.
+- E25-C6: A very long answer (over 20 000 characters) is shown clipped with "Show all"; copying it still gives the whole text.
+- E25-C7: The E25-C3 budget is green on the fixture (open under 1 s, no frame gap over 100 ms).
 
 ## Notes
-Fix what T01 measured, nothing else. The paging touches `list_messages` and the chat store.
+Measured with the T01 fixture: the send moment froze the screen for 117 to 167 ms because the whole history was masked again on every request (about 230 ms of work for 2000 messages). With the cache and the yield it is about 33 ms; streaming itself is 17 ms. The first request in a chat that was never masked still masks everything once.
 
 ## Out of scope
 - Compaction (T03 to T05).
