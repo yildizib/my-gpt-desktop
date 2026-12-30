@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { providerOfModel } from "../../lib/enabled-providers";
+import { providerOfModel } from "../../lib/providers";
 import { loadLocalModelSettings, saveLocalModelSettings } from "../../lib/local-model-settings";
 import { tauriChatApi } from "../../lib/tauri-chat-api";
 import { tauriOllamaApi } from "../../lib/tauri-ollama-api";

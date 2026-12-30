@@ -1,5 +1,5 @@
 import type { OutboundMessage, OutboundToolCall } from "../lifecycle/outbound";
-import type { ProviderKey } from "./enabled-providers";
+import type { ProviderKey } from "./providers";
 
 export interface Project {
   id: string;
