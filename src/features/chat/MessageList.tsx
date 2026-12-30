@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VList, type VListHandle } from "virtua";
 import type { ChatMessage } from "../../lib/chat-types";
 import { MessageItem } from "./MessageItem";
@@ -7,12 +7,19 @@ import { isNearBottom } from "./scroll";
 interface MessageListProps {
   messages: ChatMessage[];
   modelName: string;
+  /** The saved summary of the older messages, shown as a marker where it applies. */
+  summary?: { text: string; upto: number };
   /** How many items to render when there is no layout yet (server rendering and tests). */
   initialRenderCount?: number;
 }
 
 /** Virtualized list: only the messages near the viewport are mounted, however long the chat is. */
-export function MessageList({ messages, modelName, initialRenderCount }: MessageListProps) {
+export function MessageList({
+  messages,
+  modelName,
+  summary,
+  initialRenderCount,
+}: MessageListProps) {
   const listRef = useRef<VListHandle>(null);
   // Whether the view follows the newest text. Scrolling up by hand turns it off at once: the
   // list's own scroll-to-end correction fires scroll events that look like "at the bottom", so
@@ -67,9 +74,34 @@ export function MessageList({ messages, modelName, initialRenderCount }: Message
         }
       }}
     >
-      {messages.map((message) => (
-        <MessageItem key={message.id} message={message} modelName={modelName} />
-      ))}
+      {messages.flatMap((message, index) => {
+        const item = <MessageItem key={message.id} message={message} modelName={modelName} />;
+        // the marker stands right after the last message the summary covers
+        const next = messages[index + 1];
+        const covered = summary !== undefined && message.id > 0 && message.id <= summary.upto;
+        if (covered && (!next || next.id > summary.upto || next.id < 0)) {
+          return [item, <SummaryMarker key="summary-marker" text={summary.text} />];
+        }
+        return [item];
+      })}
     </VList>
+  );
+}
+
+/** Where the earlier messages were summarized; the summary text can be opened. */
+function SummaryMarker({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="summary-marker">
+      <button
+        type="button"
+        className="summary-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Earlier messages summarized
+      </button>
+      {open && <pre className="summary-text">{text}</pre>}
+    </div>
   );
 }
