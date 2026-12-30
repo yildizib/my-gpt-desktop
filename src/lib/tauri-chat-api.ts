@@ -5,6 +5,8 @@ import type {
   Chat,
   ChatApi,
   ChatTag,
+  ChatUsage,
+  Compaction,
   Folder,
   GoogleStatus,
   Message,
@@ -55,6 +57,19 @@ export const tauriChatApi: ChatApi = {
     invoke<MessagePage>("list_messages_page", { chatId, beforeId, limit }),
   listMessagesAfter: (chatId, afterId) =>
     invoke<Message[]>("list_messages_after", { chatId, afterId }),
+  setMessageUsage: (chatId, messageId, usage) =>
+    invoke<void>("set_message_usage", { chatId, messageId, usage }),
+  chatUsage: (chatId) => invoke<ChatUsage>("chat_usage", { chatId }),
+  addCompaction: (chatId, afterId, beforeTokens, afterTokens, text, usage) =>
+    invoke<Compaction>("add_compaction", {
+      chatId,
+      afterId,
+      beforeTokens,
+      afterTokens,
+      text,
+      usage,
+    }),
+  listCompactions: (chatId, fromId) => invoke<Compaction[]>("list_compactions", { chatId, fromId }),
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),
   addAttachment: (chatId, name, bytes) =>

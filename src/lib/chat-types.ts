@@ -79,6 +79,29 @@ export interface SummarySegment {
   text: string;
 }
 
+/** The tokens one request sent and received, as the provider reported them. */
+export interface TokenUse {
+  input: number;
+  output: number;
+}
+
+/** What a chat used so far: answers and compactions apart, and the newest answer's use. */
+export interface ChatUsage {
+  answers: TokenUse;
+  compactions: TokenUse;
+  last: TokenUse | null;
+}
+
+/** One compaction of a chat; it is shown after the message `afterId`. */
+export interface Compaction {
+  id: number;
+  afterId: number;
+  beforeTokens: number;
+  afterTokens: number;
+  text: string;
+  usage: TokenUse | null;
+}
+
 /** A page of a chat's messages and whether older ones exist. */
 export interface MessagePage {
   messages: Message[];
@@ -112,6 +135,8 @@ export interface ReplyStreamer {
     onDelta: (text: string) => void,
     /** Called for each tool call the model made; the arguments are the JSON text it wrote. */
     onToolCall?: (call: OutboundToolCall) => void,
+    /** Called with each token use the provider reports for the request. */
+    onUsage?: (usage: TokenUse) => void,
   ): Promise<void>;
 }
 
@@ -165,6 +190,21 @@ export interface ChatApi {
   listMessagesPage(chatId: string, beforeId: number | null, limit: number): Promise<MessagePage>;
   /** The messages after `afterId`, oldest first. */
   listMessagesAfter(chatId: string, afterId: number): Promise<Message[]>;
+  /** Keeps the token use the provider reported for an answer. */
+  setMessageUsage(chatId: string, messageId: number, usage: TokenUse): Promise<void>;
+  /** A chat's token use: answers and compactions apart, and the newest answer's use. */
+  chatUsage(chatId: string): Promise<ChatUsage>;
+  /** Keeps a record of a compaction that follows the message `afterId`. */
+  addCompaction(
+    chatId: string,
+    afterId: number,
+    beforeTokens: number,
+    afterTokens: number,
+    text: string,
+    usage: TokenUse | null,
+  ): Promise<Compaction>;
+  /** The compactions that follow the message `fromId` or a later one, in order. */
+  listCompactions(chatId: string, fromId: number): Promise<Compaction[]>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   /** Copies a file under the chat; rejects with the reason when the file is refused. */
