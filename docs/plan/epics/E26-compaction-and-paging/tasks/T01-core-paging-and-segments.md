@@ -5,7 +5,7 @@ title: Core paging and summary segments
 status: in_progress
 issue: 172
 branch: feature/172/core-paging-and-segments
-pr:
+pr: 48
 ---
 ## Goal
 The core can give a page of a chat's messages, the messages after an id, and the chat's summary segments.
