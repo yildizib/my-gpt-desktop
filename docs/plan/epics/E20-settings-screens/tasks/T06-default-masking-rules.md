@@ -2,10 +2,10 @@
 id: T06
 epic: E20
 title: Ship more default masking rules, in groups
-status: in_progress
+status: completed
 issue: 137
 branch: feature/137/default-masking-rules
-pr:
+pr: 11
 ---
 ## Goal
 A new user is protected from the start: the values that Turkish and international customer, offer, mail and engineering texts usually contain are masked without writing a pattern.
