@@ -44,19 +44,16 @@ function compile(pattern: string): RegExp {
   return new RegExp(pattern, "gi");
 }
 
-/** Why a rule cannot be used, or `null` when it can. */
-export function validateRule(rule: Pick<MaskingRule, "name" | "kind" | "pattern">): string | null {
-  if (rule.name.trim() === "") return "Give the rule a name.";
-  if (!KIND.test(rule.kind)) {
-    return "The kind must be capital letters and digits and start with a letter, such as PROJECT.";
-  }
-  if (rule.pattern === "") return "Enter a pattern.";
-  if (rule.pattern.length > MAX_PATTERN_LENGTH) {
+type RuleText = Pick<MaskingRule, "name" | "kind" | "pattern">;
+
+function patternProblem(pattern: string): string | undefined {
+  if (pattern === "") return "Enter a pattern.";
+  if (pattern.length > MAX_PATTERN_LENGTH) {
     return `The pattern is longer than ${MAX_PATTERN_LENGTH} characters.`;
   }
   let expression: RegExp;
   try {
-    expression = compile(rule.pattern);
+    expression = compile(pattern);
   } catch (error) {
     return `The pattern is not a valid expression: ${error instanceof Error ? error.message : String(error)}`;
   }
@@ -65,7 +62,26 @@ export function validateRule(rule: Pick<MaskingRule, "name" | "kind" | "pattern"
   );
   return matchesNothingUseful
     ? "The pattern matches empty text, so it would match everywhere."
-    : null;
+    : undefined;
+}
+
+/** The reason for each part of a rule that is not valid; empty when the rule can be used. */
+export function ruleProblems(rule: RuleText): Partial<Record<keyof RuleText, string>> {
+  const problems: Partial<Record<keyof RuleText, string>> = {};
+  if (rule.name.trim() === "") problems.name = "Give the rule a name.";
+  if (!KIND.test(rule.kind)) {
+    problems.kind =
+      "The kind must be capital letters and digits and start with a letter, such as PROJECT.";
+  }
+  const pattern = patternProblem(rule.pattern);
+  if (pattern) problems.pattern = pattern;
+  return problems;
+}
+
+/** Why a rule cannot be used, or `null` when it can. */
+export function validateRule(rule: RuleText): string | null {
+  const problems = ruleProblems(rule);
+  return problems.name ?? problems.kind ?? problems.pattern ?? null;
 }
 
 /**

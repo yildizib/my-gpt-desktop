@@ -5,6 +5,7 @@ import {
   DEFAULT_RULES,
   loadRules,
   type MaskingRule,
+  ruleProblems,
   saveRules,
   validateRule,
 } from "../../src/lifecycle/masking-rules";
@@ -157,5 +158,15 @@ describe("E09_C7 the rules are used for outbound messages and tool results", () 
       },
     });
     expect(seen[1]).toContain("status of <PROJECT_1>: ok");
+  });
+});
+
+describe("E20_C17 the problems of a rule by field", () => {
+  it("E20_C17 names every field that is not valid and nothing for a good rule", () => {
+    expect(ruleProblems(custom())).toEqual({});
+    const problems = ruleProblems(custom({ name: " ", kind: "project", pattern: "(" }));
+    expect(problems.name).toBe("Give the rule a name.");
+    expect(problems.kind).toContain("capital letters");
+    expect(problems.pattern).toContain("not a valid expression");
   });
 });
