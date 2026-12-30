@@ -2,10 +2,10 @@
 id: T01
 epic: E22
 title: Vault crate with unit tests
-status: created
+status: completed
 issue: 148
 branch: feature/148/vault-crate
-pr:
+pr: 25
 ---
 ## Goal
 A pure Rust crate `src-tauri/crates/vault` (Cargo workspace member, no Tauri) that stores `account -> secret` in an encrypted file.
