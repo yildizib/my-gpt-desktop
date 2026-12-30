@@ -5,9 +5,11 @@ mod attachments;
 mod folders;
 mod migrations;
 mod store;
+mod summaries;
 mod tags;
 
 pub use attachments::Attachment;
 pub use folders::Folder;
-pub use store::{Chat, Message, Project, Store};
+pub use store::{Chat, Message, MessagePage, Project, Store};
+pub use summaries::SummarySegment;
 pub use tags::{ChatTag, Tag};
