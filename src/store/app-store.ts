@@ -180,8 +180,9 @@ export interface AppState {
   /** Selects the project or folder a new chat starts in; null for none. */
   selectPlace(place: Place | null): void;
   /** Makes a tag; when `chatId` is given the chat gets it too. */
-  createTag(name: string, color: string, chatId?: string): Promise<void>;
-  updateTag(id: string, name: string, color: string): Promise<void>;
+  createTag(name: string, color: string, chatId?: string): Promise<boolean>;
+  /** Answers whether the tag was saved, like `createTag`. */
+  updateTag(id: string, name: string, color: string): Promise<boolean>;
   /** Deletes a tag and takes it off every chat. */
   deleteTag(id: string): Promise<void>;
   addChatTag(chatId: string, tagId: string): Promise<void>;
@@ -228,13 +229,20 @@ export interface AppState {
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
 export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?: Lifecycle) {
   return createStore<AppState>()((set, get) => {
-    async function run(action: () => Promise<void>) {
+    /** Answers whether the action succeeded; the reason for a failure goes to the error bar. */
+    async function attempt(action: () => Promise<void>): Promise<boolean> {
       try {
         await action();
         set({ error: null });
+        return true;
       } catch (error) {
         set({ error: error instanceof Error ? error.message : String(error) });
+        return false;
       }
+    }
+
+    async function run(action: () => Promise<void>): Promise<void> {
+      await attempt(action);
     }
 
     // Calls that arrive while a load is running share it, so a double start (React StrictMode in
@@ -686,14 +694,14 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       },
 
       createTag: (name, color, chatId) =>
-        run(async () => {
+        attempt(async () => {
           const tag = await api.createTag(name, color);
           if (chatId) await api.addChatTag(chatId, tag.id);
           set({ tags: await api.listTags(), chatTags: await api.listChatTags() });
         }),
 
       updateTag: (id, name, color) =>
-        run(async () => {
+        attempt(async () => {
           await api.updateTag(id, name, color);
           set({ tags: await api.listTags() });
         }),

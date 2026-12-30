@@ -49,8 +49,8 @@ describe("E12_C10 tag names are unique and colours are handed out in turn", () =
   it("shows the reason when the name is taken", async () => {
     const store = setup();
     await store.getState().load();
-    await store.getState().createTag("Work", "#111111");
-    await store.getState().createTag("work", "#222222");
+    expect(await store.getState().createTag("Work", "#111111")).toBe(true);
+    expect(await store.getState().createTag("work", "#222222")).toBe(false);
     expect(store.getState().error).toContain("already a tag");
     expect(store.getState().tags).toHaveLength(1);
   });

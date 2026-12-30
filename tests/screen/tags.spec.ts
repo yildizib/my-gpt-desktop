@@ -62,13 +62,19 @@ test("E12_C9 the Tags list renames, recolours and deletes a tag from every chat"
   await page.getByRole("tab", { name: "Tags" }).click();
   await expect(page.getByTestId("tag-row")).toContainText("2 chats");
 
-  await page.getByLabel("Name of Work").fill("Job");
+  await page.getByRole("button", { name: "Edit Work" }).click();
+  await page.getByLabel("Name").fill("Job");
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Name of Job")).toBeVisible();
-  await page.getByLabel("Colour of Job").fill("#ff0000");
-  await expect(page.getByLabel("Colour of Job")).toHaveValue("#ff0000");
+  await expect(page.getByTestId("tag-row")).toContainText("Job");
+  await page.getByRole("button", { name: "Edit Job" }).click();
+  await page.getByLabel("Colour").fill("#ff0000");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Edit Job" }).click();
+  await expect(page.getByLabel("Colour")).toHaveValue("#ff0000");
+  await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Delete tag Job" }).click();
+  await page.getByRole("button", { name: "Delete tag", exact: true }).click();
   await expect(page.getByTestId("tag-row")).toHaveCount(0);
   await page.getByRole("button", { name: /^One$/ }).click();
   await expect(page.locator(".head").getByTestId("tag-chip")).toHaveCount(0);
@@ -79,9 +85,11 @@ test("E12_C10 a tag name that is already taken is refused with the reason", asyn
   await open(page, { chats: [chat("c1", "My chat")], tags: [tag("t1", "Work")] });
   await page.getByRole("button", { name: /Settings/ }).click();
   await page.getByRole("tab", { name: "Tags" }).click();
-  await page.getByLabel("New tag name").fill("work");
+  await page.getByRole("button", { name: "Add tag" }).click();
+  await page.getByLabel("Name").fill("work");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".error-bar")).toContainText("already a tag");
+  await expect(page.getByTestId("tag-form").getByRole("alert")).toContainText("already a tag");
+  await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("tag-row")).toHaveCount(1);
 });
 
