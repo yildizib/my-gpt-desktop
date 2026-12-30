@@ -21,28 +21,3 @@ export const vaultApi = {
   /** Deletes the vault and every secret in it. */
   reset: () => invoke<void>("vault_reset"),
 };
-
-type Invoke = (...args: unknown[]) => Promise<unknown>;
-
-/**
- * Calls `onLocked` whenever any command fails because the vault is closed, whichever screen made
- * the call. Returns a function that removes the watch.
- */
-export function watchForLockedVault(onLocked: () => void): () => void {
-  const internals = (window as unknown as { __TAURI_INTERNALS__?: { invoke?: Invoke } })
-    .__TAURI_INTERNALS__;
-  const original = internals?.invoke;
-  if (!internals || !original) return () => {};
-  const watched: Invoke = async (...args) => {
-    try {
-      return await original.apply(internals, args);
-    } catch (error) {
-      if (String(error).includes(VAULT_LOCKED_MESSAGE)) onLocked();
-      throw error;
-    }
-  };
-  internals.invoke = watched;
-  return () => {
-    if (internals.invoke === watched) internals.invoke = original;
-  };
-}

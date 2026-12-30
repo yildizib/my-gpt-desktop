@@ -79,16 +79,12 @@ test("E20_C24 an empty or taken name has its reason under the field", async ({ p
 
 test("E20_C24 a failed save keeps the form and the typed name", async ({ page }) => {
   await open(page);
-  await page.evaluate(() => {
-    const internals = (
-      window as unknown as {
-        __TAURI_INTERNALS__: { invoke(cmd: string, ...rest: unknown[]): Promise<unknown> };
-      }
-    ).__TAURI_INTERNALS__;
-    const invoke = internals.invoke;
-    internals.invoke = (cmd, ...rest) =>
-      cmd === "create_tag" ? Promise.reject("The disk is full.") : invoke(cmd, ...rest);
-  });
+  await page.evaluate(() =>
+    (window as unknown as { __failCommand: (n: string, t: string) => void }).__failCommand(
+      "create_tag",
+      "The disk is full.",
+    ),
+  );
   await add(page).click();
   await form(page).getByLabel("Name").fill("Travel");
   await save(page).click();

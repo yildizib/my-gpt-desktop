@@ -6,20 +6,45 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, account: &str) -> Result<(), String>;
 }
 
-/// The secret store of the app: every secret goes through the one shared vault.
-pub struct VaultStore(pub std::sync::Arc<vault::Vault>);
+/// The secret store of the app: every secret goes through the one shared vault. When a secret is
+/// asked for while the vault is closed, `on_locked` runs so the window can show the unlock screen.
+pub struct VaultStore {
+    vault: std::sync::Arc<vault::Vault>,
+    on_locked: Box<dyn Fn() + Send + Sync>,
+}
+
+impl VaultStore {
+    pub fn new(
+        vault: std::sync::Arc<vault::Vault>,
+        on_locked: impl Fn() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            vault,
+            on_locked: Box::new(on_locked),
+        }
+    }
+
+    fn report<T>(&self, result: Result<T, vault::VaultError>) -> Result<T, String> {
+        result.map_err(|e| {
+            if e == vault::VaultError::Locked {
+                (self.on_locked)();
+            }
+            e.to_string()
+        })
+    }
+}
 
 impl SecretStore for VaultStore {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        self.0.get(account).map_err(|e| e.to_string())
+        self.report(self.vault.get(account))
     }
 
     fn set(&self, account: &str, secret: &str) -> Result<(), String> {
-        self.0.set(account, secret).map_err(|e| e.to_string())
+        self.report(self.vault.set(account, secret))
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
-        self.0.delete(account).map_err(|e| e.to_string())
+        self.report(self.vault.delete(account))
     }
 }
 
@@ -82,7 +107,7 @@ mod tests {
                 lanes: 1,
             },
         ));
-        let store = VaultStore(std::sync::Arc::clone(&vault));
+        let store = VaultStore::new(std::sync::Arc::clone(&vault), || {});
         let account = api_key_account("openai");
 
         vault.create("a long password").unwrap();
@@ -95,6 +120,33 @@ mod tests {
         vault.unlock("a long password").unwrap();
         store.delete(&account).unwrap();
         assert_eq!(store.get(&account), Ok(None));
+    }
+
+    #[test]
+    fn E22_C24_a_secret_asked_for_while_locked_tells_the_window() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = std::sync::Arc::new(vault::Vault::with_params(
+            directory.path().join("vault.bin"),
+            vault::KdfParams {
+                memory_kib: 8,
+                iterations: 1,
+                lanes: 1,
+            },
+        ));
+        let told = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = std::sync::Arc::clone(&told);
+        let store = VaultStore::new(std::sync::Arc::clone(&vault), move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let account = api_key_account("openai");
+
+        vault.create("a long password").unwrap();
+        store.set(&account, "sk-test").unwrap();
+        assert_eq!(told.load(std::sync::atomic::Ordering::SeqCst), 0);
+        vault.lock();
+        assert!(store.get(&account).is_err());
+        assert!(store.set(&account, "x").is_err());
+        assert_eq!(told.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     #[test]
