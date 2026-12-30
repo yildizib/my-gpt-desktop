@@ -2,7 +2,7 @@
 id: T01
 epic: E27
 title: Core token use, compaction records and usage totals
-status: in_progress
+status: completed
 issue: 179
 branch: feature/179/core-usage-and-compactions
 pr:
