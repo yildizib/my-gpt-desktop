@@ -2,7 +2,7 @@
 id: T09
 epic: E27
 title: A very long streamed answer stays drawn and light (bug)
-status: in_progress
+status: completed
 issue: 186
 branch: feature/186/long-answer-stays-drawn
 pr:
