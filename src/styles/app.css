@@ -303,6 +303,19 @@ kbd {
   white-space: nowrap;
 }
 
+.chat-state {
+  flex: none;
+  font-size: 11px;
+}
+
+.chat-state.busy {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: blink 1.2s ease-in-out infinite;
+}
+
 kbd {
   font:
     11px ui-monospace,
@@ -1801,4 +1814,44 @@ table.map td {
 
 .form-field .mono {
   font-family: var(--mono);
+}
+
+/* Ollama tab: each group of settings has a heading and a visible border */
+.tab-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tab-head h2 {
+  margin: 0;
+}
+
+.tab-head .sp {
+  flex: 1;
+}
+
+.setting-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 16px 12px;
+  margin: 0 0 14px;
+  background: var(--bg);
+}
+
+.setting-group legend {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.setting-group .check-row {
+  display: block;
+  margin-top: 6px;
+}
+
+.setting-group .warn-line {
+  margin: 2px 0 8px 24px;
+  font-size: 12px;
+  color: var(--muted);
 }

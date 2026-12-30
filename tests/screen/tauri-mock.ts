@@ -53,6 +53,10 @@ export interface MockOptions {
   /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
   streamChunks?: string[];
   streamDelayMs?: number;
+  /** The answers of this chat fail with the reason after a while. */
+  failFor?: { chatId: string; reason: string; afterMs: number };
+  /** How long the model takes before it asks for `toolCall`. */
+  toolDelayMs?: number;
   /** The local Ollama server: running with these models, or missing. */
   /** The first answer asks for this tool; later answers (after a tool message) are text. */
   toolCall?: { name: string; arguments: string };
@@ -63,6 +67,12 @@ export interface MockOptions {
   mcpErrors?: Record<string, string>;
   /** The first try to save an SSH password fails, as with a locked keychain. */
   secretFailsOnce?: boolean;
+  /** The ChatGPT account is signed in with this email from the start. */
+  chatgptEmail?: string;
+  /** Providers that already have a saved API key (openai, google, anthropic). */
+  savedKeys?: string[];
+  /** Saving an API key fails with this reason. */
+  failKeySave?: string;
   ollama?: { running: boolean; models: string[]; answer?: string };
   /** No model is offered (nothing is connected). */
   noModels?: boolean;
@@ -102,7 +112,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     let tags = [...(initial.tags ?? [])];
     let chatTags = [...(initial.chatTags ?? [])];
     let nextTag = 1;
-    const keys = new Set<string>();
+    const keys = new Set<string>(initial.savedKeys ?? []);
+    let chatgptEmail: string | null = initial.chatgptEmail ?? null;
+    (window as never as { __oauthSignIns: number }).__oauthSignIns = 0;
     const ollama = initial.ollama ?? { running: false, models: [] };
     const vault: [string, string, string][] = []; // chatId, token, value
     const snapshots = new Map<number, string>();
@@ -161,7 +173,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       const answered = (args.outbound?.messages as { role: string }[] | undefined)?.some(
         (item) => item.role === "tool",
       );
+      if (initial.failFor?.chatId === args.chatId) {
+        await wait(initial.failFor.afterMs);
+        throw initial.failFor.reason;
+      }
       if (initial.toolCall && !answered) {
+        await wait(initial.toolDelayMs ?? 0);
         send?.({
           index: index++,
           message: { type: "tool_call", id: "call_1", ...initial.toolCall },
@@ -435,7 +452,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "list_models":
             return initial.noModels ? [] : [{ id: "gpt-5", name: "GPT-5" }];
           case "oauth_status":
-            return { signedIn: false, email: null };
+            return { signedIn: chatgptEmail !== null, email: chatgptEmail };
+          case "oauth_sign_in":
+            (window as never as { __oauthSignIns: number }).__oauthSignIns += 1;
+            chatgptEmail = "me@example.test";
+            return { signedIn: true, email: chatgptEmail };
+          case "oauth_sign_out":
+            chatgptEmail = null;
+            return true;
+          case "oauth_cancel_sign_in":
+            return null;
           case "google_status":
             return { clientConfigured: false, signedIn: false, email: null };
           case "ollama_status":
@@ -454,6 +480,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "has_api_key":
             return keys.has(String(args.provider));
           case "save_api_key":
+            if (initial.failKeySave) throw initial.failKeySave;
             keys.add(String(args.provider));
             return null;
           case "delete_api_key":

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { AnswerErrors } from "./features/chat/AnswerErrors";
 import { ChatHeader } from "./features/chat/ChatHeader";
 import { ChatView } from "./features/chat/ChatView";
 import { SensitiveDialog } from "./features/chat/SensitiveDialog";
@@ -40,6 +41,7 @@ export default function App() {
             {error}
           </div>
         )}
+        <AnswerErrors />
         {exportNotice && (
           <div className="error-bar" role="status">
             {exportNotice}{" "}

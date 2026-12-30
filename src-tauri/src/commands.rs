@@ -47,14 +47,19 @@ pub struct SignInCancel(pub Arc<AtomicBool>);
 /// The one provider wired up so far (E02 T04); more arrive with their own tasks.
 const PROVIDER: OpenAi = OpenAi;
 
+/// Takes a lock even when an earlier command panicked while holding it: the next command must
+/// still read and write the database (the data stays whole, the transaction was rolled back).
+fn unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn with_store<T>(
     state: &State<'_, AppState>,
     action: impl FnOnce(&Store) -> rusqlite::Result<T>,
 ) -> Result<T, String> {
-    let store = state
-        .0
-        .lock()
-        .map_err(|_| "the chat database is unavailable".to_owned())?;
+    let store = unpoisoned(&state.0);
     action(&store).map_err(|error| match error {
         // a refusal written for the user (for example a folder rule) is shown as it is
         rusqlite::Error::InvalidParameterName(reason) => reason,
@@ -280,10 +285,7 @@ pub fn add_attachment(
         .ok()
         .and_then(|raw| String::from_utf8(raw).ok())
         .ok_or_else(|| "the file name is not valid".to_owned())?;
-    let store = state
-        .0
-        .lock()
-        .map_err(|_| "the chat database is unavailable".to_owned())?;
+    let store = unpoisoned(&state.0);
     attachments::attach(&store, &files.0, &chat_id, &name, bytes)
 }
 
@@ -335,10 +337,7 @@ pub fn remove_attachment(
     files: State<'_, AttachmentRoot>,
     id: String,
 ) -> Result<(), String> {
-    let store = state
-        .0
-        .lock()
-        .map_err(|_| "the chat database is unavailable".to_owned())?;
+    let store = unpoisoned(&state.0);
     attachments::remove(&store, &files.0, &id)
 }
 
@@ -672,11 +671,7 @@ pub async fn stream_reply(
         return Err(reason);
     }
     let cancel = Arc::new(AtomicBool::new(false));
-    streams
-        .0
-        .lock()
-        .map_err(|_| "streams are unavailable".to_owned())?
-        .insert(stream_id.clone(), Arc::clone(&cancel));
+    unpoisoned(&streams.0).insert(stream_id.clone(), Arc::clone(&cancel));
     let secrets = Arc::clone(&secrets.0);
 
     let outcome = tauri::async_runtime::spawn_blocking(move || {
@@ -699,9 +694,7 @@ pub async fn stream_reply(
     })
     .await;
 
-    if let Ok(mut running) = streams.0.lock() {
-        running.remove(&stream_id);
-    }
+    unpoisoned(&streams.0).remove(&stream_id);
     match outcome {
         Ok(result) => result.map_err(|error| error.to_string()),
         Err(_) => Err("the request stopped unexpectedly".to_owned()),
@@ -836,9 +829,7 @@ fn chat_model(store: &Store, chat_id: &str) -> String {
 
 #[tauri::command]
 pub fn cancel_stream(streams: State<'_, Streams>, stream_id: String) {
-    if let Ok(running) = streams.0.lock()
-        && let Some(cancel) = running.get(&stream_id)
-    {
+    if let Some(cancel) = unpoisoned(&streams.0).get(&stream_id) {
         cancel.store(true, Ordering::Relaxed);
     }
 }
@@ -961,12 +952,32 @@ mod image_tests {
 
 #[cfg(test)]
 mod model_list_tests {
-    use super::models_without_account;
+    use std::sync::{Arc, Mutex};
+
+    use super::{models_without_account, unpoisoned};
+    use crate::db::Store;
 
     #[test]
     #[allow(non_snake_case)]
     fn E12_C24_without_an_account_only_a_saved_api_key_gets_the_built_in_models() {
         assert!(models_without_account(false).is_empty());
         assert!(!models_without_account(true).is_empty());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn E21_C3_after_a_panic_with_the_database_locked_the_next_command_still_works() {
+        let state = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let held = Arc::clone(&state);
+        let crashed = std::thread::spawn(move || {
+            let _store = held.lock().unwrap();
+            panic!("a command panics while it holds the database");
+        })
+        .join();
+        assert!(crashed.is_err());
+        assert!(state.is_poisoned());
+        let store = unpoisoned(&state);
+        let chat = store.create_chat("After the panic", None, "").unwrap();
+        assert_eq!(store.list_chats().unwrap()[0].id, chat.id);
     }
 }

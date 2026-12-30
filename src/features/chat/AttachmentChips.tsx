@@ -7,7 +7,7 @@ const NO_FILES: never[] = [];
 export function AttachmentChips({ chatId }: { chatId: string }) {
   const all = useAppStore((state) => state.attachmentsByChat[chatId] ?? NO_FILES);
   const files = all.filter((item) => item.messageId === null);
-  const errors = useAppStore((state) => state.attachmentErrors);
+  const errors: string[] = useAppStore((state) => state.attachmentErrorsByChat[chatId] ?? NO_FILES);
   const removeAttachment = useAppStore((state) => state.removeAttachment);
   const clearErrors = useAppStore((state) => state.clearAttachmentErrors);
   if (files.length === 0 && errors.length === 0) return null;
@@ -31,7 +31,12 @@ export function AttachmentChips({ chatId }: { chatId: string }) {
       {errors.map((reason) => (
         <span key={reason} className="chip chip-error" role="alert">
           {reason}
-          <button type="button" className="chip-x" aria-label="Dismiss" onClick={clearErrors}>
+          <button
+            type="button"
+            className="chip-x"
+            aria-label="Dismiss"
+            onClick={() => clearErrors(chatId)}
+          >
             ×
           </button>
         </span>

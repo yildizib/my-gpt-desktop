@@ -8,13 +8,14 @@ async function openCard(
   await installTauriMock(page, { chats: [chat("c1", "First chat")], ollama });
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();
+  await page.getByRole("tab", { name: "Ollama" }).click();
 }
 
 test("E08_C6 the Settings panel has a local model card with a switch, an address and a model picker", async ({
   page,
 }) => {
   await openCard(page, { running: true, models: ["llama3.2:3b"] });
-  await expect(page.getByRole("heading", { name: "Local model (Ollama)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ollama", exact: true })).toBeVisible();
   await expect(page.getByLabel("Ollama address")).toHaveCount(0);
 
   await page.getByRole("switch", { name: "Use a local model" }).click();
@@ -67,6 +68,7 @@ test("E08_C9 the choices are restored after a restart", async ({ page }) => {
 
   await page.reload();
   await page.getByRole("button", { name: /Settings/ }).click();
+  await page.getByRole("tab", { name: "Ollama" }).click();
   await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -80,7 +82,7 @@ test("E08_C21 the card starts with a default masking skill that can be edited", 
 }) => {
   await openCard(page, { running: true, models: [] });
   await page.getByRole("switch", { name: "Use a local model" }).click();
-  const skill = page.getByLabel("Masking skill");
+  const skill = page.getByLabel("Masking rule text", { exact: true });
   await expect(skill).toContainText("internetteki bir yapay zekaya");
   await skill.fill("Mask only customer names.");
   await expect(skill).toHaveValue("Mask only customer names.");
@@ -89,14 +91,19 @@ test("E08_C21 the card starts with a default masking skill that can be edited", 
 test("E08_C22 the edited skill is restored after a restart and can be reset", async ({ page }) => {
   await openCard(page, { running: true, models: [] });
   await page.getByRole("switch", { name: "Use a local model" }).click();
-  await page.getByLabel("Masking skill").fill("Mask only customer names.");
+  await page.getByLabel("Masking rule text", { exact: true }).fill("Mask only customer names.");
 
   await page.reload();
   await page.getByRole("button", { name: /Settings/ }).click();
-  await expect(page.getByLabel("Masking skill")).toHaveValue("Mask only customer names.");
+  await page.getByRole("tab", { name: "Ollama" }).click();
+  await expect(page.getByLabel("Masking rule text", { exact: true })).toHaveValue(
+    "Mask only customer names.",
+  );
 
   await page.getByRole("button", { name: "Reset to default" }).click();
-  await expect(page.getByLabel("Masking skill")).toContainText("internetteki bir yapay zekaya");
+  await expect(page.getByLabel("Masking rule text", { exact: true })).toContainText(
+    "internetteki bir yapay zekaya",
+  );
 });
 
 test("E08_C27 the masking skill text area is as wide as the card and cannot be resized", async ({
@@ -104,12 +111,14 @@ test("E08_C27 the masking skill text area is as wide as the card and cannot be r
 }) => {
   await openCard(page, { running: true, models: [] });
   await page.getByRole("switch", { name: "Use a local model" }).click();
-  const skill = page.getByLabel("Masking skill");
+  const skill = page.getByLabel("Masking rule text", { exact: true });
 
   const resize = await skill.evaluate((element) => getComputedStyle(element).resize);
   expect(resize).toBe("none");
   const box = await skill.boundingBox();
-  const card = await page.locator(".card", { hasText: "Local model (Ollama)" }).boundingBox();
+  const card = await page
+    .getByRole("group", { name: "Masking rule text", exact: true })
+    .boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan((card?.width ?? 1) - 60);
   expect(box?.height).toBeGreaterThanOrEqual(300);
 });

@@ -60,9 +60,9 @@ describe("E14_C5 a finding stops the send and the dialog lists the kinds and cou
     await store.getState().load();
     await store.getState().addFiles([file("notes.txt", "mail dana@acme.example now")]);
     const sending = store.getState().sendWithReview("summarise");
-    await until(() => store.getState().pendingReview?.phase === "decide");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
 
-    const review = store.getState().pendingReview;
+    const review = store.getState().reviewByChat.c1;
     expect(review?.files[0]?.name).toBe("notes.txt");
     expect(review?.files[0]?.byKind).toEqual([{ kind: "EMAIL", count: 1 }]);
     expect(requests).toHaveLength(0); // nothing is sent while the dialog waits
@@ -79,7 +79,7 @@ describe("E14_C7 Cancel keeps the message and its files in the box", () => {
     await store.getState().load();
     await store.getState().addFiles([file("notes.txt", "mail dana@acme.example")]);
     const sending = store.getState().sendWithReview("summarise");
-    await until(() => store.getState().pendingReview?.phase === "decide");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
     store.getState().answerReview("cancel");
 
     expect(await sending).toBe(false);
@@ -95,7 +95,7 @@ describe("E14_C8 nothing found means no dialog", () => {
     await store.getState().load();
     await store.getState().addFiles([file("notes.txt", "just plain words")]);
     expect(await store.getState().sendWithReview("summarise")).toBe(true);
-    expect(store.getState().pendingReview).toBeNull();
+    expect(store.getState().reviewByChat.c1).toBeUndefined();
     expect(requests).toHaveLength(1);
   });
 });
@@ -106,7 +106,7 @@ describe("E14_C6 with masking off nothing is scanned and no dialog appears", () 
     await store.getState().load();
     await store.getState().addFiles([file("notes.txt", "mail dana@acme.example")]);
     expect(await store.getState().sendWithReview("summarise")).toBe(true);
-    expect(store.getState().pendingReview).toBeNull();
+    expect(store.getState().reviewByChat.c1).toBeUndefined();
     expect(JSON.stringify(requests[0]?.outbound?.messages)).toContain("dana@acme.example");
   });
 
@@ -115,8 +115,8 @@ describe("E14_C6 with masking off nothing is scanned and no dialog appears", () 
     await store.getState().load(); // no local model is configured here
     await store.getState().addFiles([file("notes.txt", "host 10.0.0.7")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.files[0]?.byKind).toEqual([{ kind: "IP", count: 1 }]);
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.files[0]?.byKind).toEqual([{ kind: "IP", count: 1 }]);
     store.getState().answerReview("cancel");
     await sending;
   });
@@ -128,8 +128,8 @@ describe("E14_C6 Mask and send is offered only with the local model and only for
     await store.getState().load();
     await store.getState().addFiles([file("n.txt", "mail dana@acme.example")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.canMask).toBe(false);
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.canMask).toBe(false);
     store.getState().answerReview("cancel");
     await sending;
   });
@@ -139,8 +139,8 @@ describe("E14_C6 Mask and send is offered only with the local model and only for
     await store.getState().load();
     await store.getState().addFiles([file("n.txt", "mail dana@acme.example")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.canMask).toBe(true);
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.canMask).toBe(true);
     store.getState().answerReview("cancel");
     await sending;
   });
@@ -152,7 +152,7 @@ describe("E14_C9 Mask and send uses the chat's vault for the message and the fil
     await store.getState().load();
     await store.getState().addFiles([file("n.txt", "write to dana@acme.example please")]);
     const sending = store.getState().sendWithReview("ask dana@acme.example");
-    await until(() => store.getState().pendingReview?.phase === "decide");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
     store.getState().answerReview("mask");
     await sending;
     const content = requests[0]?.outbound?.messages[0]?.content ?? "";
@@ -167,7 +167,7 @@ describe("E14_C10 the model gets only the masked text of the file", () => {
     await store.getState().load();
     await store.getState().addFiles([file("n.txt", "host 10.0.0.7 and dana@acme.example")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
     store.getState().answerReview("mask");
     await sending;
     const sent = JSON.stringify(requests[0]);
@@ -184,7 +184,7 @@ describe("E14_C11 the answer shows the real values again", () => {
     replyWith("Write to <EMAIL_1>.");
     await store.getState().addFiles([file("n.txt", "contact dana@acme.example")]);
     const sending = store.getState().sendWithReview("who?");
-    await until(() => store.getState().pendingReview?.phase === "decide");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
     store.getState().answerReview("mask");
     await sending;
     const answer = store.getState().messagesByChat.c1?.find((item) => item.role === "assistant");
@@ -198,8 +198,8 @@ describe("E14_C13_E14_C14 images are read by the local vision model and checked"
     await store.getState().load();
     await store.getState().addFiles([file("p.png", "x")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    const review = store.getState().pendingReview;
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    const review = store.getState().reviewByChat.c1;
     expect(review?.files[0]?.byKind).toEqual([{ kind: "EMAIL", count: 1 }]);
     expect(review?.files[0]?.note).toContain("cannot be masked");
     expect(review?.canMask).toBe(false);
@@ -212,8 +212,8 @@ describe("E14_C13_E14_C14 images are read by the local vision model and checked"
     await store.getState().load();
     await store.getState().addFiles([file("p.png", "x")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.files[0]?.note).toContain("could not be checked");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.files[0]?.note).toContain("could not be checked");
     store.getState().answerReview("cancel");
     await sending;
   });
@@ -223,8 +223,8 @@ describe("E14_C13_E14_C14 images are read by the local vision model and checked"
     await store.getState().load();
     await store.getState().addFiles(Array.from({ length: 6 }, (_, i) => file(`p${i}.png`, "x")));
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    const notes = store.getState().pendingReview?.files.map((item) => item.note ?? "");
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    const notes = store.getState().reviewByChat.c1?.files.map((item) => item.note ?? "");
     expect(notes?.filter((note) => note.includes("Only the first 5"))).toHaveLength(1);
     store.getState().answerReview("cancel");
     await sending;
@@ -237,9 +237,9 @@ describe("E14_C15 a scanned PDF is reported as not checked", () => {
     await store.getState().load();
     await store.getState().addFiles([file("scan.pdf", "x")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.files[0]?.note).toContain("could not be checked");
-    expect(store.getState().pendingReview?.canMask).toBe(false);
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.files[0]?.note).toContain("could not be checked");
+    expect(store.getState().reviewByChat.c1?.canMask).toBe(false);
     store.getState().answerReview("cancel");
     await sending;
   });
@@ -253,8 +253,10 @@ describe("E14_C5 a value the chat already knows is listed, not masked silently",
     const before = requests.length;
     await store.getState().addFiles([file("bill.txt", "Customer dana@acme.example owes 5")]);
     const sending = store.getState().sendWithReview("invoice");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    expect(store.getState().pendingReview?.files[0]?.byKind).toEqual([{ kind: "EMAIL", count: 1 }]);
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    expect(store.getState().reviewByChat.c1?.files[0]?.byKind).toEqual([
+      { kind: "EMAIL", count: 1 },
+    ]);
     expect(requests).toHaveLength(before);
     store.getState().answerReview("cancel");
     await sending;
@@ -267,8 +269,8 @@ describe("E14_C6 without the local model the dialog says only the rules checked"
     await store.getState().load();
     await store.getState().addFiles([file("bill.txt", "Invoice for Dana, total 5")]);
     const sending = store.getState().sendWithReview("go");
-    await until(() => store.getState().pendingReview?.phase === "decide");
-    const review = store.getState().pendingReview;
+    await until(() => store.getState().reviewByChat.c1?.phase === "decide");
+    const review = store.getState().reviewByChat.c1;
     expect(review?.files[0]?.note).toContain("local model did not check");
     expect(review?.canMask).toBe(false);
     expect(requests).toHaveLength(0);

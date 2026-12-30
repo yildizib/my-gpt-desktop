@@ -128,7 +128,7 @@ describe("E13_C18 a request over the limit is refused before anything is sent", 
     await store.getState().loadMessages("c1");
     await store.getState().sendMessage("go");
     expect(requests).toHaveLength(0);
-    expect(store.getState().attachmentErrors[0]).toContain("at most 30 MB");
+    expect(store.getState().attachmentErrorsByChat.c1?.[0]).toContain("at most 30 MB");
     expect(store.getState().messagesByChat.c1 ?? []).toHaveLength(0);
   });
 });

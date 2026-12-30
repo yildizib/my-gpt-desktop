@@ -7,17 +7,20 @@ import { ModelPicker } from "./ModelPicker";
 import { ProjectPicker } from "./ProjectPicker";
 
 interface ComposerProps {
+  chatId: string;
   modelName: string;
   streaming: boolean;
   onSend(text: string): void;
   onStop(): void;
 }
 
-export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps) {
-  const [text, setText] = useState("");
+export function Composer({ chatId, modelName, streaming, onSend, onStop }: ComposerProps) {
+  // kept with the chat, so it is still there after a look at another one
+  const text = useAppStore((state) => state.draftTexts[chatId] ?? "");
+  const setDraftText = useAppStore((state) => state.setDraftText);
+  const setText = (value: string) => setDraftText(chatId, value);
   const maskingEnabled = useAppStore((state) => state.maskingEnabled);
   const noModel = modelName === NO_MODEL;
-  const chatId = useAppStore((state) => state.activeChatId);
   const addFiles = useAppStore((state) => state.addFiles);
   const reviewFiles = useAppStore((state) => state.reviewFiles);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -27,7 +30,7 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
   async function send() {
     if (noModel || streaming || text.trim() === "") return;
     // the waiting files are checked first; on Cancel the message and the files stay in the box
-    if ((await reviewFiles()) === "cancel") return;
+    if ((await reviewFiles(chatId)) === "cancel") return;
     onSend(text);
     setText("");
   }
@@ -51,7 +54,7 @@ export function Composer({ modelName, streaming, onSend, onStop }: ComposerProps
             void addFiles(Array.from(event.dataTransfer.files));
           }}
         >
-          {chatId && <AttachmentChips chatId={chatId} />}
+          <AttachmentChips chatId={chatId} />
           <input
             ref={fileInput}
             type="file"
