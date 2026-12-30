@@ -2,7 +2,7 @@
 id: T01
 epic: E20
 title: Build the sub-tabs, the shared form parts and the SSH screen
-status: created
+status: in_progress
 issue: 132
 branch: feature/132/ssh-settings-screen
 pr:
@@ -12,7 +12,7 @@ The Tools tab is split into sub-tabs, and SSH hosts are a short list with a sepa
 
 ## Acceptance criteria
 - E20-C1: The Tools tab has the sub-tabs "SSH hosts", "MCP servers" and "Web access"; only the chosen one is shown, and it is still chosen after visiting another settings tab.
-- E20-C2: Each saved host is one line with its number, name, `user@host:port`, group and switch, and no input field; the switch works in the list.
+- E20-C2: Each saved host is one line with its number, name, `user@host:port` and switch, under its group heading, and no input field; the switch works in the list.
 - E20-C3: "Add host" is above the list. It and a click on a host replace the list with the form; "Save" and "Cancel" return to the list, and "Cancel" changes nothing.
 - E20-C4: The form has the parts "Connection" and "Login" and shows only the fields of the chosen login method. A new form shows no problem text until a field was left or changed.
 - E20-C5: "Save and test" saves a new or changed host, stays in the form and shows the result there. Pressing it again does not add a second host.

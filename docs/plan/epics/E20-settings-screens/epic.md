@@ -1,7 +1,7 @@
 ---
 id: E20
 title: Clear settings screens for SSH, MCP and masking rules (v0.2.4)
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue: 131
 ---
 ## Goal

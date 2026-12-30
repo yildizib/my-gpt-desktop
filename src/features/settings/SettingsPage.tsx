@@ -5,6 +5,7 @@ import { tauriChatApi } from "../../lib/tauri-chat-api";
 import { useAppStore } from "../../store/use-app-store";
 import { ApiKeyCard } from "./ApiKeyCard";
 import { AppearanceTab } from "./AppearanceTab";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { connectionCards } from "./connections";
 import { GoogleOAuthCard } from "./GoogleOAuthCard";
 import { LocalModelCard } from "./LocalModelCard";
@@ -96,6 +97,8 @@ function ConnectionsTab() {
 export function SettingsPage() {
   const tab = useAppStore((state) => state.settingsTab);
   const setSettingsTab = useAppStore((state) => state.setSettingsTab);
+  const leaving = useAppStore((state) => state.pendingLeave !== null);
+  const answerLeave = useAppStore((state) => state.answerLeave);
 
   return (
     <>
@@ -112,6 +115,16 @@ export function SettingsPage() {
           {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>
+      {leaving && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          text="The changes in this form are not saved."
+          confirmLabel="Discard changes"
+          cancelLabel="Keep editing"
+          onConfirm={() => answerLeave(true)}
+          onCancel={() => answerLeave(false)}
+        />
+      )}
     </>
   );
 }
