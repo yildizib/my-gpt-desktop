@@ -9,20 +9,33 @@ import type {
   Model,
   Project,
   ReplyStreamer,
+  SummarySegment,
   Tag,
 } from "../lib/chat-types";
-import { ALL_PROVIDERS } from "../lib/providers";
 import { isLocalModel } from "../lib/local-models";
+import { ALL_PROVIDERS } from "../lib/providers";
 import {
   appendFiles,
   type FileContent,
   requestFilesTooBig,
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
+import {
+  CONTEXT_LABEL,
+  KEEP_SHARE,
+  MERGE_INSTRUCTION,
+  rollUpPlan,
+  SUMMARY_INSTRUCTION,
+  segmentCap,
+  segmentHeading,
+  splitDelta,
+  triggerBudget,
+  withCap,
+  withSegments,
+} from "../lifecycle/compaction";
 import type { CompactionSettings } from "../lifecycle/compaction-settings";
 import { DEFAULT_COMPACTION } from "../lifecycle/compaction-settings";
-import { applySummary, olderPart, SUMMARY_INSTRUCTION } from "../lifecycle/compaction";
-import { contextUse } from "../lifecycle/context-budget";
+import { contextLimit, contextUse } from "../lifecycle/context-budget";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
 import { buildTreeExport } from "../lifecycle/export-tree";
 import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
@@ -162,7 +175,8 @@ export interface AppState {
   /** Why the last answer of a chat failed, by chat; kept until its next message or a dismissal. */
   answerErrors: Record<string, string>;
   /** The saved summary of the older messages, by chat. */
-  summaryByChat: Record<string, { text: string; upto: number }>;
+  /** The active summary segments of each chat read so far, oldest first (E26-C3). */
+  summariesByChat: Record<string, SummarySegment[]>;
   /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
   approvals: ToolApproval[];
   /** The first of them: the one the dialog shows. */
@@ -431,32 +445,70 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       }
     }
 
-    /**
-     * The history the model gets (E25-C11): the saved summary and the messages it does not cover.
-     * When that is still over the context budget, the older part is summarized by the chat's model
-     * and saved on the chat. The messages themselves are never changed. A failed summary leaves the
-     * request as it was and shows an error.
-     */
-    async function historyToSend(
+    /** One request to the chat's model without tools; the reply unmasked. An empty reply fails. */
+    async function summarize(
       chatId: string,
-      history: Pick<ChatMessage, "id" | "role" | "text">[],
+      entries: Pick<ChatMessage, "role" | "text">[],
       vault: MaskVault,
       local: boolean,
       signal: AbortSignal,
-      force = false,
+    ): Promise<string> {
+      // the instruction goes through the masking too: the user's own words may be in it
+      const messages = await buildOutbound({
+        history: entries,
+        vault,
+        maskingEnabled: get().maskingEnabled && !local,
+        rules: lifecycle?.maskingRules?.(),
+      });
+      const unmasker = new StreamUnmasker(vault);
+      let reply = "";
+      await streamer.stream(
+        { chatId, history: [], outbound: { messages, withoutTools: true } },
+        signal,
+        (delta) => {
+          reply += unmasker.push(delta);
+        },
+      );
+      reply += unmasker.end();
+      if (reply.trim() === "") throw new Error("the model sent an empty summary");
+      return reply.trim();
+    }
+
+    /**
+     * The history the model gets (E26-C3): the chat's active summary segments and the messages
+     * after the newest one, read from the core. When that is over the trigger budget (or `force`),
+     * the older part of the delta becomes a new level-0 segment, and crowded levels are rolled up
+     * (E26-C4, C5). The messages themselves are never changed. A failed summary leaves the request
+     * as it was and shows an error (E26-C6).
+     */
+    async function historyToSend(
+      chatId: string,
+      vault: MaskVault,
+      local: boolean,
+      signal: AbortSignal,
+      options: { force?: boolean; instructions?: string } = {},
     ) {
       const settings = lifecycle?.compaction?.() ?? DEFAULT_COMPACTION;
-      const saved = await api.getSummary(chatId);
-      if (saved) set({ summaryByChat: { ...get().summaryByChat, [chatId]: saved } });
-      let current = applySummary(history, saved);
+      let segments = await api.listSummaries(chatId);
+      const delta: Pick<ChatMessage, "id" | "role" | "text">[] = await api.listMessagesAfter(
+        chatId,
+        segments[segments.length - 1]?.upto ?? 0,
+      );
+      const keepSegments = (items: SummarySegment[]) =>
+        set({ summariesByChat: { ...get().summariesByChat, [chatId]: items } });
+      keepSegments(segments);
+      const current = withSegments(segments, delta);
       const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
-      const asOutbound = (items: typeof current) =>
-        items.map((item) => ({ role: item.role, content: item.text }));
-      const over = contextUse(asOutbound(current), model, 0, settings.ratio).needsCompaction;
-      if (!force && !(settings.auto && over)) return current;
-      const part = olderPart(current);
+      const asOutbound = current.map((item) => ({ role: item.role, content: item.text }));
+      const over = contextUse(asOutbound, model, 0, settings.ratio).needsCompaction;
+      if (!options.force && !(settings.auto && over)) return current;
+
+      const budget = triggerBudget(contextLimit(model), settings.ratio);
+      const cap = segmentCap(budget);
+      // asked for: everything but the newest exchange is summarized
+      const part = splitDelta(delta, options.force ? 0 : budget * KEEP_SHARE);
       if (!part) {
-        if (force) {
+        if (options.force) {
           set({
             answerErrors: {
               ...get().answerErrors,
@@ -466,43 +518,56 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }
         return current;
       }
+      const ask = (instruction: string) => ({
+        role: "user" as const,
+        text: withCap(instruction, cap, options.instructions),
+      });
       try {
-        const messages = await buildOutbound({
-          history: part.older,
+        // only the delta is summarized; the last segment carries the names and threads over
+        const last = segments[segments.length - 1];
+        const context = last ? [{ role: "user" as const, text: CONTEXT_LABEL + last.text }] : [];
+        const text = await summarize(
+          chatId,
+          [...context, ...part.older, ask(SUMMARY_INSTRUCTION)],
           vault,
-          maskingEnabled: get().maskingEnabled && !local,
-          rules: lifecycle?.maskingRules?.(),
-        });
-        messages.push({ role: "user", content: SUMMARY_INSTRUCTION });
-        const unmasker = new StreamUnmasker(vault);
-        let reply = "";
-        await streamer.stream(
-          { chatId, history: [], outbound: { messages, withoutTools: true } },
+          local,
           signal,
-          (delta) => {
-            reply += unmasker.push(delta);
-          },
         );
-        reply += unmasker.end();
-        if (reply.trim() === "") throw new Error("the model sent an empty summary");
-        await api.setSummary(chatId, reply.trim(), part.upto);
-        set({
-          summaryByChat: {
-            ...get().summaryByChat,
-            [chatId]: { text: reply.trim(), upto: part.upto },
-          },
-        });
-        current = applySummary(history, { text: reply.trim(), upto: part.upto });
+        await api.addSummary(chatId, part.fromId, part.upto, text);
+        segments = await api.listSummaries(chatId);
+        // a crowded level merges its oldest segments one level up, from their texts only
+        for (let round = 0; round < 16; round++) {
+          const merge = rollUpPlan(segments, budget);
+          if (merge.length < 2) break;
+          const joined = merge.map((item) => `${segmentHeading(item)}\n${item.text}`).join("\n\n");
+          const merged = await summarize(
+            chatId,
+            [{ role: "user", text: joined }, ask(MERGE_INSTRUCTION)],
+            vault,
+            local,
+            signal,
+          );
+          await api.mergeSummaries(
+            chatId,
+            merge.map((item) => item.id),
+            merged,
+          );
+          segments = await api.listSummaries(chatId);
+        }
       } catch (error) {
-        if (signal.aborted) return current;
-        set({
-          answerErrors: {
-            ...get().answerErrors,
-            [chatId]: `The older messages could not be summarized, so the whole chat was sent: ${messageOf(error)}`,
-          },
-        });
+        if (!signal.aborted) {
+          set({
+            answerErrors: {
+              ...get().answerErrors,
+              [chatId]: `The older messages could not be summarized, so the whole chat was sent: ${messageOf(error)}`,
+            },
+          });
+        }
+        // what was saved before the failure still counts
+        segments = await api.listSummaries(chatId).catch(() => segments);
       }
-      return current;
+      keepSegments(segments);
+      return withSegments(segments, delta);
     }
 
     // what the user chose for a file that was checked: send it as it is, or (the default) masked
@@ -689,8 +754,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       try {
         vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
         if (vault) {
-          const filesByMessage = await filesOfHistory(chatId, history);
-          const sendHistory = await historyToSend(chatId, history, vault, local, controller.signal);
+          const sendHistory = await historyToSend(chatId, vault, local, controller.signal);
+          // only the files of what is sent are read; a summarized message's files went with it
+          const filesByMessage = await filesOfHistory(chatId, sendHistory);
           const building = buildOutbound({
             history: sendHistory,
             vault,
@@ -836,7 +902,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       attachmentErrorsByChat: {},
       answeringChatIds: [],
       answerErrors: {},
-      summaryByChat: {},
+      summariesByChat: {},
       approvals: [],
       pendingApproval: null,
       reviewByChat: {},
@@ -1517,26 +1583,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           if (turns.get(chatId) !== turn) return;
           set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
           setMessages(chatId, messages);
-          const summary = await api.getSummary(chatId);
-          if (summary) set({ summaryByChat: { ...get().summaryByChat, [chatId]: summary } });
+          const segments = await api.listSummaries(chatId);
+          set({ summariesByChat: { ...get().summariesByChat, [chatId]: segments } });
         }),
 
       compactNow: (chatId) =>
         run(async () => {
           if (answers.has(chatId)) return;
-          const history = get().messagesByChat[chatId] ?? (await api.listMessages(chatId));
           const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
           if (!vault) return;
           const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
           set({ answerErrors: without(get().answerErrors, chatId) });
-          await historyToSend(
-            chatId,
-            history.filter((message) => message.id > 0),
-            vault,
-            isLocalModel(model),
-            new AbortController().signal,
-            true,
-          );
+          await historyToSend(chatId, vault, isLocalModel(model), new AbortController().signal, {
+            force: true,
+          });
         }),
 
       sendMessage: async (text, chatId = get().activeChatId) => {

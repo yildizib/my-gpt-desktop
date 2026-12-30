@@ -2,9 +2,9 @@
 id: T02
 epic: E26
 title: Layered compaction from the delta
-status: created
+status: in_progress
 issue: 173
-branch:
+branch: feature/173/layered-compaction
 pr:
 ---
 ## Goal

@@ -85,8 +85,6 @@ pub fn run() {
             commands::move_chat,
             commands::rename_chat,
             commands::set_auto_title,
-            commands::set_summary,
-            commands::get_summary,
             commands::list_summaries,
             commands::add_summary,
             commands::merge_summaries,

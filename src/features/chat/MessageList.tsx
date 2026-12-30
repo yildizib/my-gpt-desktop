@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { VList, type VListHandle } from "virtua";
-import type { ChatMessage } from "../../lib/chat-types";
+import type { ChatMessage, SummarySegment } from "../../lib/chat-types";
 import { MessageItem } from "./MessageItem";
 import { isNearBottom } from "./scroll";
 
 interface MessageListProps {
   messages: ChatMessage[];
   modelName: string;
-  /** The saved summary of the older messages, shown as a marker where it applies. */
-  summary?: { text: string; upto: number };
+  /** The active summary segments, each shown as a marker after the last message it covers. */
+  summaries?: readonly SummarySegment[];
   /** How many items to render when there is no layout yet (server rendering and tests). */
   initialRenderCount?: number;
 }
@@ -17,7 +17,7 @@ interface MessageListProps {
 export function MessageList({
   messages,
   modelName,
-  summary,
+  summaries = [],
   initialRenderCount,
 }: MessageListProps) {
   const listRef = useRef<VListHandle>(null);
@@ -76,13 +76,20 @@ export function MessageList({
     >
       {messages.flatMap((message, index) => {
         const item = <MessageItem key={message.id} message={message} modelName={modelName} />;
-        // the marker stands right after the last message the summary covers
+        // a segment's marker stands right after the last message it covers
         const next = messages[index + 1];
-        const covered = summary !== undefined && message.id > 0 && message.id <= summary.upto;
-        if (covered && (!next || next.id > summary.upto || next.id < 0)) {
-          return [item, <SummaryMarker key="summary-marker" text={summary.text} />];
-        }
-        return [item];
+        const ending = summaries.filter(
+          (segment) =>
+            message.id > 0 &&
+            message.id <= segment.upto &&
+            (!next || next.id > segment.upto || next.id < 0),
+        );
+        return [
+          item,
+          ...ending.map((segment) => (
+            <SummaryMarker key={`summary-${segment.id}`} text={segment.text} />
+          )),
+        ];
       })}
     </VList>
   );
