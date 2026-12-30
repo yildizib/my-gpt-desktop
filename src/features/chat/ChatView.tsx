@@ -1,19 +1,21 @@
 import { useEffect } from "react";
-import { useAppStore } from "../../store/use-app-store";
+import { appStore, useAppStore } from "../../store/use-app-store";
 import { Composer } from "./Composer";
 import { EmptyChat } from "./EmptyChat";
 import { MessageList } from "./MessageList";
 
 const NO_MESSAGES: never[] = [];
 
+// the actions never change; taking them here keeps this view still while other chats are answered
+const { loadMessages, loadVault, sendMessage, sendWithReview, stopStreaming } = appStore.getState();
+
 export function ChatView() {
   const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
   const messages = useAppStore((state) =>
     state.activeChatId ? (state.messagesByChat[state.activeChatId] ?? NO_MESSAGES) : NO_MESSAGES,
   );
-  const streaming = useAppStore((state) => state.streamingChatId !== null);
-  const { loadMessages, loadVault, sendMessage, sendWithReview, stopStreaming } = useAppStore(
-    (state) => state,
+  const streaming = useAppStore(
+    (state) => state.activeChatId !== null && state.answeringChatIds.includes(state.activeChatId),
   );
   const chatId = chat?.id;
 
@@ -22,7 +24,7 @@ export function ChatView() {
       void loadMessages(chatId);
       void loadVault(chatId);
     }
-  }, [chatId, loadMessages, loadVault]);
+  }, [chatId]);
 
   if (!chat) return <div className="placeholder" />;
 
@@ -35,10 +37,11 @@ export function ChatView() {
       )}
       <Composer
         key={chat.id}
+        chatId={chat.id}
         modelName={chat.model}
         streaming={streaming}
-        onSend={(text) => void sendMessage(text)}
-        onStop={stopStreaming}
+        onSend={(text) => void sendMessage(text, chat.id)}
+        onStop={() => stopStreaming(chat.id)}
       />
     </>
   );

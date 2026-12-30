@@ -77,7 +77,7 @@ describe("E06 tool calls in the send flow", () => {
     expect(second[2]?.content).toContain("denied");
     expect(second[2]?.toolCallId).toBe("call_1");
     expect(second[1]?.toolCalls?.[0]).toMatchObject({ id: "call_1", name: "ssh" });
-    expect(store.getState().error).toBeNull();
+    expect(store.getState().answerErrors).toEqual({});
   });
 
   it("E06_C6 the loop stops with a visible error after the maximum number of rounds", async () => {
@@ -95,7 +95,7 @@ describe("E06 tool calls in the send flow", () => {
     }
     await sending;
 
-    expect(store.getState().error).toContain("stopped after 2 rounds");
+    expect(store.getState().answerErrors.c1).toContain("stopped after 2 rounds");
   });
 
   it("E06_C7 a result with a sensitive value is masked before the model sees it and shown real", async () => {
@@ -142,6 +142,6 @@ describe("E06 tool calls in the send flow", () => {
     expect(store.getState().pendingApproval).toBeNull();
     expect(calls).toEqual([]);
     expect(requests).toHaveLength(1);
-    expect(store.getState().streamingChatId).toBeNull();
+    expect(store.getState().answeringChatIds).toEqual([]);
   });
 });

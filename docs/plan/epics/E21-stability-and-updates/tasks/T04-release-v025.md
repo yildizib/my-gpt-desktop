@@ -8,10 +8,10 @@ branch: feature/142/release-0-2-5
 pr:
 ---
 ## Goal
-Publish the crash fix and the updates as v0.2.5.
+Publish parallel chats, the new connection settings, the crash fix and the updates as v0.2.5.
 
 ## Acceptance criteria
-- E21-C9: The version is 0.2.5 in package.json, tauri.conf.json and Cargo.toml, and the release notes describe the crash fix and the updates.
+- E21-C9: The version is 0.2.5 in package.json, tauri.conf.json and Cargo.toml, and the release notes describe parallel chats, the new connection settings, the crash fix and the updates.
 - E21-C10 [manual]: In the installed v0.2.5, attaching a damaged PDF shows a message and the app stays open.
 
 ## Out of scope

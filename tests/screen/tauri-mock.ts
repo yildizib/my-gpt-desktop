@@ -53,6 +53,10 @@ export interface MockOptions {
   /** Text deltas the mocked provider streams, one every `streamDelayMs`. */
   streamChunks?: string[];
   streamDelayMs?: number;
+  /** The answers of this chat fail with the reason after a while. */
+  failFor?: { chatId: string; reason: string; afterMs: number };
+  /** How long the model takes before it asks for `toolCall`. */
+  toolDelayMs?: number;
   /** The local Ollama server: running with these models, or missing. */
   /** The first answer asks for this tool; later answers (after a tool message) are text. */
   toolCall?: { name: string; arguments: string };
@@ -161,7 +165,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       const answered = (args.outbound?.messages as { role: string }[] | undefined)?.some(
         (item) => item.role === "tool",
       );
+      if (initial.failFor?.chatId === args.chatId) {
+        await wait(initial.failFor.afterMs);
+        throw initial.failFor.reason;
+      }
       if (initial.toolCall && !answered) {
+        await wait(initial.toolDelayMs ?? 0);
         send?.({
           index: index++,
           message: { type: "tool_call", id: "call_1", ...initial.toolCall },

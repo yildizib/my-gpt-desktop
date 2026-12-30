@@ -322,6 +322,8 @@ pub struct McpManager {
     servers: Mutex<Vec<McpServer>>,
     live: Mutex<HashMap<String, Arc<Live>>>,
     errors: Mutex<HashMap<String, String>>,
+    /// Held while a server is opened, so answers running side by side open it once.
+    connecting: Mutex<()>,
 }
 
 impl McpManager {
@@ -335,6 +337,7 @@ impl McpManager {
             servers: Mutex::new(servers),
             live: Mutex::default(),
             errors: Mutex::default(),
+            connecting: Mutex::default(),
         }
     }
 
@@ -345,6 +348,7 @@ impl McpManager {
             servers: Mutex::new(servers),
             live: Mutex::default(),
             errors: Mutex::default(),
+            connecting: Mutex::default(),
         }
     }
 
@@ -397,17 +401,25 @@ impl McpManager {
 
     /// Opens every enabled server that is not open yet. A failure is kept as that server's error
     /// and does not touch the others.
+    fn is_known(&self, name: &str) -> bool {
+        self.live.lock().is_ok_and(|live| live.contains_key(name))
+            || self
+                .errors
+                .lock()
+                .is_ok_and(|errors| errors.contains_key(name))
+    }
+
     fn ensure_connected(&self) {
         for server in self.list().into_iter().filter(|server| server.enabled) {
-            let known = self
-                .live
+            if self.is_known(&server.name) {
+                continue;
+            }
+            let _opening = self
+                .connecting
                 .lock()
-                .is_ok_and(|live| live.contains_key(&server.name))
-                || self
-                    .errors
-                    .lock()
-                    .is_ok_and(|errors| errors.contains_key(&server.name));
-            if known {
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // Another answer may have opened it while this one waited.
+            if self.is_known(&server.name) {
                 continue;
             }
             let opened = connect(&server).and_then(|mut connection| {
@@ -521,6 +533,31 @@ for line in sys.stdin:
             url: String::new(),
             enabled,
         }
+    }
+
+    #[test]
+    fn E21_C17_two_answers_asking_for_the_tools_at_once_start_a_server_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("starts.txt");
+        let script = format!(
+            "open({:?}, 'a').write('x\\n')\n{}",
+            log.to_string_lossy(),
+            FAKE_SERVER
+        );
+        let mut server = stdio("once", true);
+        server.args = vec!["-c".to_owned(), script];
+        let manager = Arc::new(McpManager::in_memory(vec![server]));
+        let handles: Vec<_> = (0..4)
+            .map(|_| {
+                let manager = Arc::clone(&manager);
+                std::thread::spawn(move || manager.definitions().len())
+            })
+            .collect();
+        for handle in handles {
+            assert_eq!(handle.join().unwrap(), 1);
+        }
+        let starts = std::fs::read_to_string(&log).unwrap().lines().count();
+        assert_eq!(starts, 1);
     }
 
     #[test]

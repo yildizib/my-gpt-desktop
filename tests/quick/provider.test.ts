@@ -46,10 +46,10 @@ describe("Provider events and models", () => {
     await store.getState().load();
 
     await store.getState().sendMessage("Hi");
-    expect(store.getState().error).toContain("rejected the API key");
+    expect(store.getState().answerErrors.c1).toContain("rejected the API key");
 
     await store.getState().sendMessage("Again");
-    expect(store.getState().error).toBeNull();
+    expect(store.getState().answerErrors).toEqual({});
     expect(api.saved[api.saved.length - 1]?.text).toBe("Works now");
   });
 });
