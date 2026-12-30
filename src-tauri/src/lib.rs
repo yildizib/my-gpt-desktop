@@ -1,4 +1,6 @@
 mod attachments;
+/// Reads a PDF the way an attachment is read; used by the example the release gate runs.
+pub use attachments::read_pdf;
 mod commands;
 pub mod db;
 mod export;

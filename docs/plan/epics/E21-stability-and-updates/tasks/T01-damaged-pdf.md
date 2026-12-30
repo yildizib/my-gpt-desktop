@@ -2,7 +2,7 @@
 id: T01
 epic: E21
 title: Prove and fix the crash on a damaged PDF
-status: created
+status: done
 issue: 139
 branch: feature/139/damaged-pdf-crash
 pr:
@@ -25,3 +25,8 @@ Steps:
 3. Set `panic = "unwind"`; the gate test turns green. Write the program size before and after into this file.
 4. A panic while a lock is held leaves a poisoned `Mutex`: check every `.lock()` outside tests for C3.
 5. If no file can be found that panics, C2 uses a forced panic in the example, and this is said in the pull request.
+
+## Result
+- A synthetic file (`tests/fixtures/damaged-panics.pdf`, a tiny PDF with damaged keys, found by mutating a generated PDF) makes `pdf-extract` panic. With `panic = "abort"` the release program ended (exit 134): the risk was real. With `panic = "unwind"` it refuses the file and goes on.
+- Program size (release binary, before to after): 11,189,792 to 13,123,984 bytes (+17%).
+- C3: every database and stream lock in `commands.rs` now goes through `unpoisoned`, so a panic while a lock is held no longer blocks the next command.
