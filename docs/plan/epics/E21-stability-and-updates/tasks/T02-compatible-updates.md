@@ -5,7 +5,7 @@ title: Take the compatible updates of Rust and npm packages
 status: done
 issue: 140
 branch: feature/140/compatible-updates
-pr:
+pr: 18
 ---
 ## Goal
 Tauri's parts and the other packages are on their latest compatible versions, without a change the user notices.
