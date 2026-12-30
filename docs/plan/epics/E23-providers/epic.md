@@ -14,7 +14,7 @@ All connections live in one Providers tab: an Add menu on top, and per row a sta
 - Assistant proposal, accepted with the plan: at most one record per kind; an added kind is disabled in the Add menu.
 
 ## Order
-T01 Providers tab, T02 Masking tab, T03 grouped picker, T04 release v0.2.6. Starts after E22. If E23 grows, it may move to v0.2.7 (owner decides).
+T01 Providers tab, T05 searchable provider combo (added 2026-12-30 at the owner's request), T02 Masking tab, T03 grouped picker, T04 release v0.2.6. Starts after E22. If E23 grows, it may move to v0.2.7 (owner decides).
 
 ## Out of scope
 - Several records of the same kind.

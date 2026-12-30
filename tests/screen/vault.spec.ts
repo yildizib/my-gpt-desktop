@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { chat, installTauriMock } from "./tauri-mock";
+import { chooseKind } from "./provider-kind";
 
 const sidebarChat = (page: import("@playwright/test").Page) =>
   page.getByRole("complementary", { name: "Chats and projects" }).getByText("First chat");
@@ -67,8 +68,8 @@ test("E22_C9 a secret read that finds the vault locked shows the unlock screen",
 
   await page.evaluate(() => (window as unknown as { __lockVault: () => void }).__lockVault());
   await page.getByRole("button", { name: /Settings/ }).click();
-  await page.getByRole("button", { name: "Add connection" }).click();
-  await page.getByLabel("Kind").selectOption({ label: "OpenAI API key" });
+  await page.getByRole("button", { name: "Add provider" }).click();
+  await chooseKind(page, "OpenAI API");
   await page.getByLabel("API key").fill("sk-test");
   await page.getByRole("button", { name: "Save key" }).click();
 

@@ -100,8 +100,7 @@ export interface ToolApproval {
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
-export type SettingsTab =
-  "connections" | "ollama" | "masking" | "tools" | "tags" | "vault" | "appearance";
+export type SettingsTab = "providers" | "masking" | "tools" | "tags" | "vault" | "appearance";
 
 /** The parts of the Tools settings tab. */
 export type ToolsTab = "ssh" | "mcp" | "web";
@@ -739,7 +738,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       vaultByChat: {},
       activeChatId: null,
       view: "chat",
-      settingsTab: "connections",
+      settingsTab: "providers",
       toolsTab: "ssh",
       unsavedForm: false,
       pendingLeave: null,

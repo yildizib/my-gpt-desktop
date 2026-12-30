@@ -8,7 +8,7 @@ async function openCard(page: Page) {
   });
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();
-  await page.getByRole("tab", { name: "Ollama" }).click();
+  await page.getByRole("tab", { name: "Masking" }).click();
   await page.getByRole("switch", { name: "Use a local model" }).click();
 }
 
