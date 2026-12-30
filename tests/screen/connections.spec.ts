@@ -31,14 +31,14 @@ test("E04_C19 the Connections tab offers every kind and shows what is connected"
 
 test("E04_C30 the Claude API is offered and the sidebar dot follows it", async ({ page }) => {
   const dot = page.getByTestId("conn-claude");
-  await expect(dot).toHaveAttribute("data-on", "false");
+  await expect(dot).toHaveCount(0);
   await addKey(page, "Claude API", "sk-ant-test-value");
   await expect(dot).toHaveAttribute("data-on", "true");
 });
 
 test("E04_C20 saving and removing a key updates the list and the sidebar dot", async ({ page }) => {
   const dot = page.getByTestId("conn-openai");
-  await expect(dot).toHaveAttribute("data-on", "false");
+  await expect(dot).toHaveCount(0);
 
   await addKey(page, "OpenAI API", "test-key-value");
   await expect(page.locator(".badge.ok")).toHaveCount(1);
@@ -47,7 +47,7 @@ test("E04_C20 saving and removing a key updates the list and the sidebar dot", a
   await row(page, "OpenAI API").getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).last().click();
   await expect(page.locator(".badge.ok")).toHaveCount(0);
-  await expect(dot).toHaveAttribute("data-on", "false");
+  await expect(dot).toHaveCount(0);
 });
 
 test("E04_C21 a saved API key is never shown again", async ({ page }) => {
@@ -59,16 +59,15 @@ test("E04_C21 a saved API key is never shown again", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("super-secret-value");
 });
 
-test("E04_C20 a connected dot is green and a disconnected one is grey", async ({ page }) => {
-  const dotColor = (key: string) =>
-    page
-      .getByTestId(`conn-${key}`)
-      .locator("i")
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-  const grey = await dotColor("openai");
+test("E04_C20 a connected provider has a green dot and a disconnected one has none", async ({
+  page,
+}) => {
+  await expect(page.getByTestId("conn-openai")).toHaveCount(0);
   await addKey(page, "OpenAI API", "test-key-value");
   await expect(page.getByTestId("conn-openai")).toHaveAttribute("data-on", "true");
-  const green = await dotColor("openai");
-  expect(green).not.toBe(grey);
+  const green = await page
+    .getByTestId("conn-openai")
+    .locator("i")
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(green).toBe("rgb(15, 157, 88)");
 });
