@@ -43,6 +43,7 @@ DerivedData/
 # --- Editor and operating system ---
 .idea/
 .vscode/
+.openidea/
 *.swp
 .DS_Store
 Thumbs.db

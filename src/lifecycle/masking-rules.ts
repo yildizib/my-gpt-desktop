@@ -1,4 +1,7 @@
+import { DEFAULT_RULES } from "./default-rules";
 import type { MaskVault } from "./mask-vault";
+
+export { DEFAULT_RULES };
 
 /** One rule of the built-in masker: what to look for and the placeholder kind it becomes. */
 export interface MaskingRule {
@@ -6,57 +9,42 @@ export interface MaskingRule {
   name: string;
   /** Capital letters and digits; the placeholder is `<KIND_1>`. */
   kind: string;
-  /** A regular expression, matched without regard to case. */
+  /**
+   * A regular expression, matched without regard to case. When it has a group named "value", only
+   * that part is masked.
+   */
   pattern: string;
   enabled: boolean;
 }
-
-export const DEFAULT_RULES: readonly MaskingRule[] = [
-  {
-    id: "email",
-    name: "Email address",
-    kind: "EMAIL",
-    pattern: String.raw`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`,
-    enabled: true,
-  },
-  {
-    id: "ip",
-    name: "IPv4 address",
-    kind: "IP",
-    pattern: String.raw`\b\d{1,3}(?:\.\d{1,3}){3}\b`,
-    enabled: true,
-  },
-  {
-    id: "host",
-    name: "Internal host name",
-    kind: "HOST",
-    pattern: String.raw`\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|example\.com)\b`,
-    enabled: true,
-  },
-];
 
 export const MAX_PATTERN_LENGTH = 500;
 const KIND = /^[A-Z][A-Z0-9]{0,19}$/;
 const PLACEHOLDER_SPLIT = /(<[A-Z][A-Z0-9]*_\d+>)/;
 const EMPTY_MATCH_PROBES = ["", "a b 1 - _ . @ x1"];
 
+/** "d" tells where a group starts. A web view that does not know it must still mask. */
+const FLAGS = (() => {
+  try {
+    return new RegExp("", "gid").flags;
+  } catch {
+    return "gi";
+  }
+})();
+
 function compile(pattern: string): RegExp {
-  return new RegExp(pattern, "gi");
+  return new RegExp(pattern, FLAGS);
 }
 
-/** Why a rule cannot be used, or `null` when it can. */
-export function validateRule(rule: Pick<MaskingRule, "name" | "kind" | "pattern">): string | null {
-  if (rule.name.trim() === "") return "Give the rule a name.";
-  if (!KIND.test(rule.kind)) {
-    return "The kind must be capital letters and digits and start with a letter, such as PROJECT.";
-  }
-  if (rule.pattern === "") return "Enter a pattern.";
-  if (rule.pattern.length > MAX_PATTERN_LENGTH) {
+type RuleText = Pick<MaskingRule, "name" | "kind" | "pattern">;
+
+function patternProblem(pattern: string): string | undefined {
+  if (pattern === "") return "Enter a pattern.";
+  if (pattern.length > MAX_PATTERN_LENGTH) {
     return `The pattern is longer than ${MAX_PATTERN_LENGTH} characters.`;
   }
   let expression: RegExp;
   try {
-    expression = compile(rule.pattern);
+    expression = compile(pattern);
   } catch (error) {
     return `The pattern is not a valid expression: ${error instanceof Error ? error.message : String(error)}`;
   }
@@ -65,7 +53,45 @@ export function validateRule(rule: Pick<MaskingRule, "name" | "kind" | "pattern"
   );
   return matchesNothingUseful
     ? "The pattern matches empty text, so it would match everywhere."
-    : null;
+    : undefined;
+}
+
+/** The reason for each part of a rule that is not valid; empty when the rule can be used. */
+export function ruleProblems(rule: RuleText): Partial<Record<keyof RuleText, string>> {
+  const problems: Partial<Record<keyof RuleText, string>> = {};
+  if (rule.name.trim() === "") problems.name = "Give the rule a name.";
+  if (!KIND.test(rule.kind)) {
+    problems.kind =
+      "The kind must be capital letters and digits and start with a letter, such as PROJECT.";
+  }
+  const pattern = patternProblem(rule.pattern);
+  if (pattern) problems.pattern = pattern;
+  return problems;
+}
+
+/** Why a rule cannot be used, or `null` when it can. */
+export function validateRule(rule: RuleText): string | null {
+  const problems = ruleProblems(rule);
+  return problems.name ?? problems.kind ?? problems.pattern ?? null;
+}
+
+/** The values a rule finds in a text without placeholders, and where each one starts. */
+function* hits(text: string, expression: RegExp): Generator<{ value: string; start: number }> {
+  for (const match of text.matchAll(expression)) {
+    const value = match.groups?.value ?? match[0];
+    const start = match.indices?.groups?.value?.[0] ?? match.index + match[0].lastIndexOf(value);
+    if (value !== "") yield { value, start };
+  }
+}
+
+function replaceHits(text: string, expression: RegExp, replace: (value: string) => string) {
+  let result = "";
+  let end = 0;
+  for (const { value, start } of hits(text, expression)) {
+    result += text.slice(end, start) + replace(value);
+    end = start + value.length;
+  }
+  return result + text.slice(end);
 }
 
 /**
@@ -84,7 +110,9 @@ export function applyRules(
     result = result
       .split(PLACEHOLDER_SPLIT)
       .map((part, index) =>
-        index % 2 === 1 ? part : part.replace(expression, (value) => vault.mask(rule.kind, value)),
+        index % 2 === 1
+          ? part
+          : replaceHits(part, expression, (value) => vault.mask(rule.kind, value)),
       )
       .join("");
   }
@@ -108,9 +136,9 @@ export function findWithRules(text: string, rules: readonly MaskingRule[]): Rule
     let offset = 0;
     text.split(PLACEHOLDER_SPLIT).forEach((part, index) => {
       if (index % 2 === 0) {
-        for (const found of part.matchAll(expression)) {
-          const start = offset + (found.index ?? 0);
-          matches.push({ kind: rule.kind, text: found[0], start, end: start + found[0].length });
+        for (const { value, start } of hits(part, expression)) {
+          const from = offset + start;
+          matches.push({ kind: rule.kind, text: value, start: from, end: from + value.length });
         }
       }
       offset += part.length;
@@ -120,6 +148,10 @@ export function findWithRules(text: string, rules: readonly MaskingRule[]): Rule
 }
 
 const STORAGE_KEY = "maskingRules";
+/** The ids of the default rules that a saved list has already seen. */
+const KNOWN_KEY = "maskingRulesKnown";
+/** The default rules of the versions that did not save this list yet (up to v0.2.3). */
+const FIRST_DEFAULTS = ["email", "ip", "host"];
 
 export interface RuleStorage {
   getItem(key: string): string | null;
@@ -143,12 +175,36 @@ function isRuleShape(value: unknown): value is MaskingRule {
   );
 }
 
+function knownDefaults(storage: RuleStorage | null): string[] {
+  try {
+    const known: unknown = JSON.parse(storage?.getItem(KNOWN_KEY) ?? "null");
+    return Array.isArray(known) ? known.map(String) : FIRST_DEFAULTS;
+  } catch {
+    return FIRST_DEFAULTS;
+  }
+}
+
+/**
+ * Adds the default rules a saved list has not seen yet. The defaults come in their own order,
+ * because a rule never sees what an earlier one has masked; the user's rules follow. A default the
+ * user deleted stays deleted, and an emptied list stays empty.
+ */
+function withNewDefaults(saved: MaskingRule[], known: string[]): MaskingRule[] {
+  if (saved.length === 0 || DEFAULT_RULES.every((rule) => known.includes(rule.id))) return saved;
+  const defaults = DEFAULT_RULES.flatMap((rule) => {
+    const own = saved.find((item) => item.id === rule.id);
+    if (own) return [own];
+    return known.includes(rule.id) ? [] : [{ ...rule }];
+  });
+  return [...defaults, ...saved.filter((rule) => !DEFAULT_RULES.some((d) => d.id === rule.id))];
+}
+
 /** The saved rules; the defaults when nothing usable was saved. An empty saved list stays empty. */
 export function loadRules(storage: RuleStorage | null = defaultStorage()): MaskingRule[] {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
     if (!Array.isArray(saved)) return DEFAULT_RULES.map((rule) => ({ ...rule }));
-    return saved.filter(isRuleShape);
+    return withNewDefaults(saved.filter(isRuleShape), knownDefaults(storage));
   } catch {
     return DEFAULT_RULES.map((rule) => ({ ...rule }));
   }
@@ -159,6 +215,7 @@ export function saveRules(
   storage: RuleStorage | null = defaultStorage(),
 ) {
   storage?.setItem(STORAGE_KEY, JSON.stringify(rules));
+  storage?.setItem(KNOWN_KEY, JSON.stringify(DEFAULT_RULES.map((rule) => rule.id)));
 }
 
 /** A throwaway stand-in for the vault, so the rules can be tried on a sample without saving anything. */

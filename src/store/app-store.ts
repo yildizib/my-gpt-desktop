@@ -99,6 +99,9 @@ const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
 export type SettingsTab = "connections" | "masking" | "tools" | "tags" | "appearance";
 
+/** The parts of the Tools settings tab. */
+export type ToolsTab = "ssh" | "mcp" | "web";
+
 /** What an export dialog is about. */
 export type ExportTarget = { kind: "chat" | "folder" | "project"; id: string };
 
@@ -120,6 +123,11 @@ export interface AppState {
   activeChatId: string | null;
   view: "chat" | "settings" | "project";
   settingsTab: SettingsTab;
+  toolsTab: ToolsTab;
+  /** Whether an open settings form has changes that are not saved. */
+  unsavedForm: boolean;
+  /** Where the user wants to go while a form has unsaved changes; the dialog asks about it. */
+  pendingLeave: (() => void) | null;
   activeProjectId: string | null;
   expandedProjectIds: string[];
   expandedFolderIds: string[];
@@ -156,6 +164,12 @@ export interface AppState {
   openChat(id: string): void;
   openSettings(): void;
   setSettingsTab(tab: SettingsTab): void;
+  setToolsTab(tab: ToolsTab): void;
+  setUnsavedForm(unsaved: boolean): void;
+  /** Runs `action`, which closes the open form; with unsaved changes the user is asked first. */
+  leaveForm(action: () => void): void;
+  /** The answer to that question: go on without the changes, or stay in the form. */
+  answerLeave(discard: boolean): void;
   openProject(id: string): void;
   createProject(): Promise<void>;
   deleteProject(id: string): Promise<void>;
@@ -166,8 +180,9 @@ export interface AppState {
   /** Selects the project or folder a new chat starts in; null for none. */
   selectPlace(place: Place | null): void;
   /** Makes a tag; when `chatId` is given the chat gets it too. */
-  createTag(name: string, color: string, chatId?: string): Promise<void>;
-  updateTag(id: string, name: string, color: string): Promise<void>;
+  createTag(name: string, color: string, chatId?: string): Promise<boolean>;
+  /** Answers whether the tag was saved, like `createTag`. */
+  updateTag(id: string, name: string, color: string): Promise<boolean>;
   /** Deletes a tag and takes it off every chat. */
   deleteTag(id: string): Promise<void>;
   addChatTag(chatId: string, tagId: string): Promise<void>;
@@ -214,13 +229,20 @@ export interface AppState {
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
 export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?: Lifecycle) {
   return createStore<AppState>()((set, get) => {
-    async function run(action: () => Promise<void>) {
+    /** Answers whether the action succeeded; the reason for a failure goes to the error bar. */
+    async function attempt(action: () => Promise<void>): Promise<boolean> {
       try {
         await action();
         set({ error: null });
+        return true;
       } catch (error) {
         set({ error: error instanceof Error ? error.message : String(error) });
+        return false;
       }
+    }
+
+    async function run(action: () => Promise<void>): Promise<void> {
+      await attempt(action);
     }
 
     // Calls that arrive while a load is running share it, so a double start (React StrictMode in
@@ -430,6 +452,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       set({ expandedFolderIds: [...open] });
     }
 
+    function leaveForm(action: () => void) {
+      if (get().unsavedForm) set({ pendingLeave: action });
+      else action();
+    }
+
+    /** `leaveForm` for an action that takes time: resolves when it is done, or when it has to wait. */
+    async function leaveFormFor(action: () => Promise<void>) {
+      if (get().unsavedForm) set({ pendingLeave: () => void action() });
+      else await action();
+    }
+
     return {
       projects: [],
       folders: [],
@@ -443,6 +476,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       activeChatId: null,
       view: "chat",
       settingsTab: "connections",
+      toolsTab: "ssh",
+      unsavedForm: false,
+      pendingLeave: null,
       activeProjectId: null,
       expandedProjectIds: [],
       expandedFolderIds: [],
@@ -533,69 +569,91 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }),
 
       newChat: () =>
-        run(async () => {
-          // a place that was deleted meanwhile is not used
-          const place = get().selectedPlace;
-          const folder =
-            place?.kind === "folder"
-              ? get().folders.find((item) => item.id === place.id)
-              : undefined;
-          const project =
-            place?.kind === "project"
-              ? get().projects.find((item) => item.id === place.id)
-              : undefined;
-          const chat = await api.createChat(
-            NEW_CHAT_TITLE,
-            project?.id ?? null,
-            get().models[0]?.id ?? NO_MODEL,
-            folder?.id ?? null,
-          );
-          set({
-            chats: [chat, ...get().chats],
-            activeChatId: chat.id,
-            view: "chat",
-            selectedPlace: placeOfChat(chat),
-          });
-          // the place opens in the tree so the new chat can be seen
-          openFolder(chat.folderId);
-          const open = get().expandedProjectIds;
-          if (chat.projectId && !open.includes(chat.projectId)) {
-            set({ expandedProjectIds: [...open, chat.projectId] });
-          }
-          saveOpenState();
-        }),
+        leaveFormFor(() =>
+          run(async () => {
+            // a place that was deleted meanwhile is not used
+            const place = get().selectedPlace;
+            const folder =
+              place?.kind === "folder"
+                ? get().folders.find((item) => item.id === place.id)
+                : undefined;
+            const project =
+              place?.kind === "project"
+                ? get().projects.find((item) => item.id === place.id)
+                : undefined;
+            const chat = await api.createChat(
+              NEW_CHAT_TITLE,
+              project?.id ?? null,
+              get().models[0]?.id ?? NO_MODEL,
+              folder?.id ?? null,
+            );
+            set({
+              chats: [chat, ...get().chats],
+              activeChatId: chat.id,
+              view: "chat",
+              selectedPlace: placeOfChat(chat),
+            });
+            // the place opens in the tree so the new chat can be seen
+            openFolder(chat.folderId);
+            const open = get().expandedProjectIds;
+            if (chat.projectId && !open.includes(chat.projectId)) {
+              set({ expandedProjectIds: [...open, chat.projectId] });
+            }
+            saveOpenState();
+          }),
+        ),
 
-      openChat: (id) => {
-        set({
-          activeChatId: id,
-          view: "chat",
-          selectedPlace: placeOfChat(get().chats.find((chat) => chat.id === id)),
-        });
-        void giveFirstModelTo(id);
-      },
+      openChat: (id) =>
+        leaveForm(() => {
+          set({
+            activeChatId: id,
+            view: "chat",
+            selectedPlace: placeOfChat(get().chats.find((chat) => chat.id === id)),
+          });
+          void giveFirstModelTo(id);
+        }),
 
       selectPlace: (place) => set({ selectedPlace: place }),
 
       openSettings: () => set({ view: "settings" }),
 
-      setSettingsTab: (tab) => set({ settingsTab: tab }),
+      setSettingsTab: (tab) => {
+        if (tab !== get().settingsTab) leaveForm(() => set({ settingsTab: tab }));
+      },
 
-      openProject: (id) => set({ view: "project", activeProjectId: id }),
+      setToolsTab: (tab) => {
+        if (tab !== get().toolsTab) leaveForm(() => set({ toolsTab: tab }));
+      },
+
+      setUnsavedForm: (unsaved) => set({ unsavedForm: unsaved }),
+
+      leaveForm,
+
+      answerLeave: (discard) => {
+        const leave = get().pendingLeave;
+        set({ pendingLeave: null });
+        // `unsavedForm` is cleared by the form itself when it closes
+        if (discard) leave?.();
+      },
+
+      openProject: (id) => leaveForm(() => set({ view: "project", activeProjectId: id })),
 
       createProject: () =>
-        run(async () => {
-          const project = await api.createProject(
-            NEW_PROJECT_NAME,
-            "",
-            get().models[0]?.id ?? NO_MODEL,
-          );
-          set({
-            projects: [...get().projects, project],
-            expandedProjectIds: [...get().expandedProjectIds, project.id],
-            view: "project",
-            activeProjectId: project.id,
-          });
-        }),
+        leaveFormFor(() =>
+          run(async () => {
+            const project = await api.createProject(
+              NEW_PROJECT_NAME,
+              "",
+              get().models[0]?.id ?? NO_MODEL,
+            );
+            set({
+              projects: [...get().projects, project],
+              expandedProjectIds: [...get().expandedProjectIds, project.id],
+              view: "project",
+              activeProjectId: project.id,
+            });
+          }),
+        ),
 
       deleteProject: (id) =>
         run(async () => {
@@ -636,14 +694,14 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       },
 
       createTag: (name, color, chatId) =>
-        run(async () => {
+        attempt(async () => {
           const tag = await api.createTag(name, color);
           if (chatId) await api.addChatTag(chatId, tag.id);
           set({ tags: await api.listTags(), chatTags: await api.listChatTags() });
         }),
 
       updateTag: (id, name, color) =>
-        run(async () => {
+        attempt(async () => {
           await api.updateTag(id, name, color);
           set({ tags: await api.listTags() });
         }),

@@ -4,6 +4,8 @@ A lightweight desktop chat client for ChatGPT, built with Tauri v2. Sign in with
 
 > Status: in development. Installers for macOS, Linux and Windows are built on every GitHub release (unsigned). Gemini and Claude are built but hidden until they are checked against real accounts.
 
+Project site: https://ibrahimyildiz.dev/my-gpt-desktop/
+
 ## What it does
 
 - **Chat.** Projects, nested folders (drag and drop), standalone chats, pinning and coloured tags, streaming answers, model and project pickers, light and dark themes.
@@ -28,6 +30,8 @@ curl -fsSL https://raw.githubusercontent.com/yildizib/my-gpt-desktop/main/instal
 
 The builds are not signed yet, so your system will warn before the first start.
 
+The script picks the file for your machine (`uname`): Apple silicon or Intel `.dmg`, or the Linux x86_64 AppImage. Other systems are refused with a message. Run it with `MYGPT_DRY_RUN=1` in front of `sh` to only print the download link.
+
 ## Develop
 
 Needs Node 22, pnpm 11, Rust (stable) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
@@ -42,7 +46,7 @@ pnpm test:screen        # Playwright screen tests (mocked backend)
 
 ## Releases
 
-Publishing a release on GitHub runs `.github/workflows/release.yml`, which builds macOS (Apple silicon and Intel), Linux and Windows installers and attaches them to that release. It can also be started by hand for an existing tag.
+Publishing a release on GitHub runs `.github/workflows/release.yml`, which builds macOS (Apple silicon and Intel), Linux and Windows installers and attaches them to that release. It can also be started by hand for an existing tag. Until that workflow has finished (about 20 minutes), the new release has no files and `install.sh` stops with "could not find a matching file".
 
 ## Tech
 
@@ -60,6 +64,8 @@ Tauri v2 ile yazılan, ChatGPT için hafif bir masaüstü sohbet istemcisi. Kend
 
 > Durum: geliştirme aşamasında. Her GitHub sürümünde macOS, Linux ve Windows için (imzasız) kurulum dosyaları üretilir. Gemini ve Claude hazır ama gerçek hesaplarla denenene kadar gizli.
 
+Proje sitesi: https://ibrahimyildiz.dev/my-gpt-desktop/
+
 ### Neler yapar
 
 - **Sohbet.** Projeler, iç içe klasörler (sürükle bırak), bağımsız sohbetler, sabitleme ve renkli etiketler, akan cevaplar, model ve proje seçici, açık ve koyu tema.
@@ -74,7 +80,17 @@ Tauri v2 ile yazılan, ChatGPT için hafif bir masaüstü sohbet istemcisi. Kend
 
 ### Kurulum
 
-Sisteminin kurulum dosyasını [son sürümden](https://github.com/yildizib/my-gpt-desktop/releases/latest) indir. Sürümler henüz imzalı değil, bu yüzden macOS ve Windows ilk açılışta uyarı verir.
+**macOS ve Linux (x86_64):** tek komut son sürümü kurar (macOS'ta `/Applications` içine, Linux'ta AppImage olarak `~/.local/bin` içine):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/yildizib/my-gpt-desktop/main/install.sh | sh
+```
+
+Betik makinene uygun dosyayı seçer: Apple silikon ya da Intel `.dmg`, ya da Linux x86_64 AppImage. Yalnızca indirme linkini görmek için `sh` önüne `MYGPT_DRY_RUN=1` yaz.
+
+**Windows ya da paket tercih edenler:** kurulum dosyasını (`.exe`, `.msi`, `.deb`, `.rpm`) [son sürümden](https://github.com/yildizib/my-gpt-desktop/releases/latest) indir.
+
+Sürümler henüz imzalı değil, bu yüzden sistemin ilk açılışta uyarı verir.
 
 ### Geliştirme
 
@@ -82,7 +98,7 @@ Node 22, pnpm 11, Rust (stable) ve sistemin için [Tauri gereksinimleri](https:/
 
 ### Sürümler
 
-GitHub'da bir sürüm yayınlanınca `.github/workflows/release.yml` çalışır; macOS (Apple silikon ve Intel), Linux ve Windows kurulum dosyalarını üretip o sürüme ekler. Var olan bir etiket için elle de başlatılabilir.
+GitHub'da bir sürüm yayınlanınca `.github/workflows/release.yml` çalışır; macOS (Apple silikon ve Intel), Linux ve Windows kurulum dosyalarını üretip o sürüme ekler. Var olan bir etiket için elle de başlatılabilir. Bu iş bitene kadar (yaklaşık 20 dakika) yeni sürümde dosya olmaz ve `install.sh` "could not find a matching file" diyerek durur.
 
 ### Teknoloji
 

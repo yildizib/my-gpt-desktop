@@ -31,7 +31,6 @@ export function WebAccessSection({ api }: { api: ToolsApi }) {
   const dirty = address.trim().replace(/\/+$/, "") !== saved.searxng;
   return (
     <>
-      <div className="group-title">Web access</div>
       <p className="sub">
         Lets the model read a public web page (web_fetch) and search the web (web_search). Pages on
         this computer or your local network are never opened. What the model sends goes out as it

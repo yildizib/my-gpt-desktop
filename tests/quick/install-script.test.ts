@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-const SCRIPT = join(__dirname, "..", "install.sh");
+const ROOT = join(__dirname, "..", "..");
+const SCRIPT = join(ROOT, "install.sh");
 const BASE = "https://github.com/yildizib/my-gpt-desktop/releases/download/v9.9.9";
 const ASSETS = [
   "my-gpt-desktop_9.9.9_aarch64.dmg",
@@ -65,5 +66,19 @@ describe("install.sh", () => {
     const result = run("Linux", "x86_64", ["my-gpt-desktop_9.9.9_x64-setup.exe"]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("could not find a matching file");
+  });
+
+  it("E17_C3 passes shellcheck", () => {
+    const result = spawnSync("shellcheck", [SCRIPT], { encoding: "utf8" });
+    expect(result.error, "shellcheck must be installed (brew install shellcheck)").toBeUndefined();
+    expect(result.stdout + result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  it("E17_C3 the README shows the install command", () => {
+    const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+    expect(readme).toContain(
+      "curl -fsSL https://raw.githubusercontent.com/yildizib/my-gpt-desktop/main/install.sh | sh",
+    );
   });
 });

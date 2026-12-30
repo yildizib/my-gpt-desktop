@@ -1,7 +1,7 @@
 ---
 id: E17
 title: Install script and release v0.2.1
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 121
 ---
 ## Goal

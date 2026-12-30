@@ -1342,13 +1342,6 @@ table.map td {
   left: 0;
 }
 
-.tag-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-}
-
 .tag-filter {
   display: flex;
   flex-wrap: wrap;
@@ -1456,4 +1449,356 @@ table.map td {
   background: none;
   cursor: pointer;
   font-size: 16px;
+}
+
+/* settings: sub-tabs, item lists and forms */
+.subtabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: var(--bg3);
+}
+
+.subtab {
+  border: 0;
+  background: none;
+  padding: 5px 14px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.subtab.active {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.list-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.list-head .sub {
+  flex: 1;
+  margin: 0 12px 0 0;
+}
+
+.list-head .btn {
+  flex: none;
+}
+
+.items {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 14px;
+}
+
+.item + .item {
+  border-top: 1px solid var(--line);
+}
+
+.item:hover {
+  background: var(--bg2);
+}
+
+.item-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 0 12px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.item-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
+.item-name,
+.item-facts {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-name {
+  flex: 0 1 auto;
+  max-width: 45%;
+  font-weight: 600;
+}
+
+.item-facts {
+  flex: 0 1 auto;
+  color: var(--muted);
+}
+
+.item-facts.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.item-line .item-name {
+  max-width: none;
+}
+
+.item-kind {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.item-problem {
+  font-size: 12px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0 10px 14px;
+}
+
+.item-body.tag-body {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.item .btn {
+  flex: none;
+  padding: 4px 10px;
+}
+
+.placeholder-chip {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--mask);
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sample-grid .codebox {
+  box-sizing: border-box;
+  min-height: 84px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sample-grid textarea {
+  height: 84px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.item-more {
+  color: var(--muted);
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.group-row .sp,
+.form-actions .sp {
+  flex: 1;
+}
+
+.back-btn {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.form-title {
+  margin: 8px 0 4px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.form-part {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 10px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.form-part legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.form-part > .form-field,
+.form-part > .sample-grid {
+  margin-top: 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.form-field.wide {
+  grid-column: 1 / -1;
+}
+
+.form-field label {
+  font-weight: 600;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: inherit;
+  border-radius: 8px;
+  padding: 7px 10px;
+  outline: 0;
+}
+
+.form-field input.narrow {
+  width: 80px;
+}
+
+.form-field input[type="color"] {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  border-color: var(--accent);
+}
+
+/* the line is always there, so a problem that appears does not move the buttons below */
+.form-note {
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.form-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.form-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.form-result.ok {
+  color: var(--ok);
+}
+
+.form-note.problem,
+.form-result.problem {
+  color: var(--danger);
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.modal.confirm {
+  width: min(420px, 100%);
+}
+
+.list-head.rules {
+  align-items: center;
+  margin-top: 20px;
+}
+
+.rule-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 6px;
+  font-size: 13px;
+}
+
+.rule-group .item-kind {
+  font-weight: 400;
+}
+
+.list-head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+}
+
+.form-field .mono {
+  font-family: var(--mono);
 }
