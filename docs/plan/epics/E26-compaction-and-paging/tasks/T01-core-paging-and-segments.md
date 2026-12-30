@@ -2,7 +2,7 @@
 id: T01
 epic: E26
 title: Core paging and summary segments
-status: in_progress
+status: completed
 issue: 172
 branch: feature/172/core-paging-and-segments
 pr: 48

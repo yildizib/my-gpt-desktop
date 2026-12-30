@@ -2,10 +2,10 @@
 id: T02
 epic: E26
 title: Layered compaction from the delta
-status: created
+status: in_progress
 issue: 173
-branch:
-pr:
+branch: feature/173/layered-compaction
+pr: 49
 ---
 ## Goal
 The request carries the active segments and the messages after them, and a compaction summarizes only the delta.

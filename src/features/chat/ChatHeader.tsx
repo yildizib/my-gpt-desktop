@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { isLocalModel } from "../../lib/local-models";
-import { applySummary } from "../../lifecycle/compaction";
+import { withSegments } from "../../lifecycle/compaction";
 import { contextUse, formatTokens } from "../../lifecycle/context-budget";
 import { useAppStore } from "../../store/use-app-store";
 import { ChatTags } from "../tags/ChatTags";
@@ -15,8 +15,8 @@ export function ChatHeader() {
   const messages = useAppStore((state) =>
     state.activeChatId ? state.messagesByChat[state.activeChatId] : undefined,
   );
-  const summary = useAppStore((state) =>
-    state.activeChatId ? state.summaryByChat[state.activeChatId] : undefined,
+  const summaries = useAppStore((state) =>
+    state.activeChatId ? state.summariesByChat[state.activeChatId] : undefined,
   );
   const busy = useAppStore(
     (state) => state.activeChatId !== null && state.answeringChatIds.includes(state.activeChatId),
@@ -24,15 +24,15 @@ export function ChatHeader() {
   const [draft, setDraft] = useState<string | null>(null);
   const model = chat?.model ?? "";
   const use = useMemo(() => {
-    const sent = applySummary(
+    const sent = withSegments(
+      summaries ?? [],
       (messages ?? []).filter((message) => message.id > 0 || message.text !== ""),
-      summary ?? null,
     );
     return contextUse(
       sent.map((message) => ({ role: message.role, content: message.text })),
       model,
     );
-  }, [messages, summary, model]);
+  }, [messages, summaries, model]);
 
   if (!chat) return <div className="head" />;
   const chatId = chat.id;

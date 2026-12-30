@@ -7,6 +7,7 @@ import type {
   Message,
   Project,
   ReplyStreamer,
+  SummarySegment,
   Tag,
 } from "../../src/lib/chat-types";
 
@@ -27,7 +28,8 @@ export function createMemoryChatApi(
   let chatTags: ChatTag[] = [...(seed.chatTags ?? [])];
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
-  const summaries = new Map<string, { text: string; upto: number }>();
+  let summaries: (SummarySegment & { chatId: string; mergedInto: number | null })[] = [];
+  let nextSummary = 1;
   let nextId = 1;
   let attachments: Attachment[] = [];
   let nextAttachment = 1;
@@ -145,11 +147,59 @@ export function createMemoryChatApi(
         chat.id === id ? { ...chat, title, titleSource: "user" } : chat,
       );
     },
-    async setSummary(chatId, text, upto) {
-      summaries.set(chatId, { text, upto });
+    async listSummaries(chatId) {
+      return summaries
+        .filter((item) => item.chatId === chatId && item.mergedInto === null)
+        .sort((a, b) => a.upto - b.upto)
+        .map(({ id, level, fromId, upto, text }) => ({ id, level, fromId, upto, text }));
     },
-    async getSummary(chatId) {
-      return summaries.get(chatId) ?? null;
+    async addSummary(chatId, fromId, upto, text) {
+      const active = await api.listSummaries(chatId);
+      const newest = active[active.length - 1];
+      if (upto < fromId || (newest && fromId <= newest.upto)) {
+        throw new Error("the segment overlaps an active one");
+      }
+      const made = { id: nextSummary++, chatId, level: 0, fromId, upto, text, mergedInto: null };
+      summaries.push(made);
+      return { id: made.id, level: 0, fromId, upto, text };
+    },
+    async mergeSummaries(chatId, ids, text) {
+      const active = await api.listSummaries(chatId);
+      const parts = active.filter((item) => ids.includes(item.id));
+      const first = parts[0];
+      const last = parts[parts.length - 1];
+      const start = active.findIndex((item) => item.id === first?.id);
+      const consecutive = parts.every((item, i) => active[start + i]?.id === item.id);
+      if (!first || !last || parts.length < 2 || parts.length !== ids.length || !consecutive) {
+        throw new Error("only consecutive active segments merge");
+      }
+      if (parts.some((item) => item.level !== first.level)) {
+        throw new Error("only segments of one level merge");
+      }
+      const level = first.level + 1;
+      const made = {
+        id: nextSummary++,
+        chatId,
+        level,
+        fromId: first.fromId,
+        upto: last.upto,
+        text,
+        mergedInto: null,
+      };
+      summaries = summaries.map((item) =>
+        ids.includes(item.id) ? { ...item, mergedInto: made.id } : item,
+      );
+      summaries.push(made);
+      return { id: made.id, level, fromId: made.fromId, upto: made.upto, text };
+    },
+    async listMessagesPage(chatId, beforeId, limit) {
+      const older = messages.filter(
+        (message) => message.chatId === chatId && (beforeId === null || message.id < beforeId),
+      );
+      return { messages: older.slice(-limit), hasOlder: older.length > limit };
+    },
+    async listMessagesAfter(chatId, afterId) {
+      return messages.filter((message) => message.chatId === chatId && message.id > afterId);
     },
     async setAutoTitle(id, title) {
       const target = chats.find((chat) => chat.id === id);

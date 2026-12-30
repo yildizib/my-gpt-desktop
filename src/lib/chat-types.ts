@@ -70,6 +70,21 @@ export interface Message {
   text: string;
 }
 
+/** A summary of the messages `fromId..=upto`; level 0 is made from messages, higher levels merge segments. */
+export interface SummarySegment {
+  id: number;
+  level: number;
+  fromId: number;
+  upto: number;
+  text: string;
+}
+
+/** A page of a chat's messages and whether older ones exist. */
+export interface MessagePage {
+  messages: Message[];
+  hasOlder: boolean;
+}
+
 /** A message as shown in the chat view; the unsaved answer being streamed has `streaming` set. */
 export interface ChatMessage extends Message {
   streaming?: boolean;
@@ -140,10 +155,16 @@ export interface ChatApi {
   renameChat(id: string, title: string): Promise<void>;
   /** Gives a chat the title the AI made; false when the title is not the starting one any more. */
   setAutoTitle(id: string, title: string): Promise<boolean>;
-  /** Saves the summary of the older messages and the id of the last message it covers (E25-C12). */
-  setSummary(chatId: string, text: string, upto: number): Promise<void>;
-  /** The saved summary of a chat, if there is one. */
-  getSummary(chatId: string): Promise<{ text: string; upto: number } | null>;
+  /** The active summary segments of a chat, oldest first (E26-C2). */
+  listSummaries(chatId: string): Promise<SummarySegment[]>;
+  /** Saves a level-0 segment over the messages `fromId..=upto`, newer than every active one. */
+  addSummary(chatId: string, fromId: number, upto: number, text: string): Promise<SummarySegment>;
+  /** Merges consecutive active segments of one level into one segment a level up. */
+  mergeSummaries(chatId: string, ids: number[], text: string): Promise<SummarySegment>;
+  /** The newest `limit` messages before `beforeId` (all the newest when null), oldest first. */
+  listMessagesPage(chatId: string, beforeId: number | null, limit: number): Promise<MessagePage>;
+  /** The messages after `afterId`, oldest first. */
+  listMessagesAfter(chatId: string, afterId: number): Promise<Message[]>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   /** Copies a file under the chat; rejects with the reason when the file is refused. */

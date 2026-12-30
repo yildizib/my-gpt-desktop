@@ -108,7 +108,21 @@ export const message = (
 export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
-    const summaries = new Map<string, [string, number]>();
+    let summaries: {
+      id: number;
+      chatId: string;
+      level: number;
+      fromId: number;
+      upto: number;
+      text: string;
+      mergedInto: number | null;
+    }[] = [];
+    let nextSummary = 1;
+    const activeSummaries = (chatId: string) =>
+      summaries
+        .filter((item) => item.chatId === chatId && item.mergedInto === null)
+        .sort((a, b) => a.upto - b.upto)
+        .map(({ id, level, fromId, upto, text }) => ({ id, level, fromId, upto, text }));
     let folders = [...(initial.folders ?? [])];
     let projects = (initial.projectNames ?? []).map((name, index) => ({
       id: `p${index}`,
@@ -474,11 +488,56 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
                 : item,
             );
             return null;
-          case "set_summary":
-            summaries.set(String(args.chatId), [String(args.text), Number(args.upto)]);
-            return null;
-          case "get_summary":
-            return summaries.get(String(args.chatId)) ?? null;
+          case "list_summaries":
+            return activeSummaries(String(args.chatId));
+          case "add_summary": {
+            const made = {
+              id: nextSummary++,
+              chatId: String(args.chatId),
+              level: 0,
+              fromId: Number(args.fromId),
+              upto: Number(args.upto),
+              text: String(args.text),
+              mergedInto: null,
+            };
+            summaries.push(made);
+            return { ...made, chatId: undefined, mergedInto: undefined };
+          }
+          case "merge_summaries": {
+            const ids = args.ids as number[];
+            const parts = activeSummaries(String(args.chatId)).filter((item) =>
+              ids.includes(item.id),
+            );
+            const first = parts[0];
+            const last = parts[parts.length - 1];
+            if (!first || !last) throw "nothing to merge";
+            const made = {
+              id: nextSummary++,
+              chatId: String(args.chatId),
+              level: first.level + 1,
+              fromId: first.fromId,
+              upto: last.upto,
+              text: String(args.text),
+              mergedInto: null,
+            };
+            summaries = summaries.map((item) =>
+              ids.includes(item.id) ? { ...item, mergedInto: made.id } : item,
+            );
+            summaries.push(made);
+            return { ...made, chatId: undefined, mergedInto: undefined };
+          }
+          case "list_messages_page": {
+            const before = args.beforeId === null ? Infinity : Number(args.beforeId);
+            const older = messages.filter(
+              (item) => item.chatId === args.chatId && item.id < before,
+            );
+            const limit = Number(args.limit);
+            return { messages: older.slice(-limit), hasOlder: older.length > limit };
+          }
+          case "list_messages_after":
+            return messages.filter(
+              (item) => item.chatId === args.chatId && item.id > Number(args.afterId),
+            );
           case "set_auto_title": {
             const target = chats.find((item) => item.id === args.id);
             if (!target || target.titleSource !== "default" || !String(args.title).trim()) {
