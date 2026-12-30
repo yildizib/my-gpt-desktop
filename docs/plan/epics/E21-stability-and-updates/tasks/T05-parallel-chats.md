@@ -2,7 +2,7 @@
 id: T05
 epic: E21
 title: Answers in several chats at the same time
-status: created
+status: in_progress
 issue: 143
 branch: feature/143/parallel-chats
 pr:

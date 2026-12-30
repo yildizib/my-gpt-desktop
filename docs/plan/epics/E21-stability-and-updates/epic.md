@@ -1,7 +1,7 @@
 ---
 id: E21
 title: Parallel chats, no crash on a damaged PDF, and dependency updates (v0.2.5)
-status: created        # created | in_progress | blocked | completed
+status: in_progress        # created | in_progress | blocked | completed
 issue: 138
 ---
 ## Goal
@@ -13,8 +13,8 @@ Several chats can be answered at the same time, independent of each other. A dam
 - `keyring` 4.2.0 is stable. A scratch project with it locks `zbus` 5.19.2 and `zvariant` 5.15.2, and `cargo audit` finds no vulnerability there. So RUSTSEC-2026-0724, 0740 and 0741 can leave `audit.toml` with that upgrade.
 - One answer at a time is a limit of the front end only (T05, added by the owner on 2026-12-30). The Rust core already runs and stops each answer by its own id.
 
-## Order
-T01 PDF crash, T05 parallel chats, T02 compatible updates, T03 keyring 4, T04 release.
+## Order (approved by the owner on 2026-12-30)
+T05 parallel chats, T01 PDF crash, T02 compatible updates, T03 keyring 4, T04 release.
 
 ## Approaches for the crash
 1. **`panic = "unwind"` in the release profile (recommended).** `catch_unwind` works again and a panic in one command does not end the app. The program gets somewhat larger; T01 measures it. It does not help against a stack overflow or used-up memory.
