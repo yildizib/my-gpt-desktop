@@ -14,7 +14,7 @@ Compaction can be started from the message box, shows its progress in the chat a
 - At the far right of the chat, the tokens sent and received as reported by the provider; the context fill and similar details open from a small icon.
 
 ## Decisions (owner, 2026-12-31)
-- Two bugs the owner reported on 2026-12-31 ship in v0.2.8 too: T07 (preview while streaming) and T08 (the chat jumping to the top).
+- Three bugs the owner reported on 2026-12-31 ship in v0.2.8 too: T07 (preview while streaming), T08 (the chat jumping to the top) and T09 (a very long answer turning the screen white).
 - File attaching and Compact share a "+" menu in the message box.
 - Typing "/" at the start of the box opens a list of commands (today only `/compact`).
 - The tokens show at the right end of the strip under the message box (the last answer's sent and received tokens) with an ⓘ icon; the panel holds the details. Tokens are not shown under each answer.
@@ -29,6 +29,7 @@ Compaction can be started from the message box, shows its progress in the chat a
 - T05 the "Compacting" line with a live percentage, Stop, and the summary card (#183)
 - T07 bug: a finished block can be previewed while the answer still streams (#184)
 - T08 bug: the chat stays at the bottom when it is scrolled to the end (#185)
+- T09 bug: a very long streamed answer stays drawn and light (#186)
 - T06 release v0.2.8 (#177), only when the owner says so
 
 ## Out of scope
