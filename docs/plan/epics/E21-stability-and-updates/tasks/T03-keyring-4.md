@@ -5,7 +5,7 @@ title: Upgrade keyring to version 4 and remove the scan exceptions
 status: done
 issue: 141
 branch: feature/141/keyring-4
-pr:
+pr: 19
 ---
 ## Goal
 The security exceptions are gone, and nobody has to enter a key or password again.
