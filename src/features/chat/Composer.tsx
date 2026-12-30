@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useRef, useState } from "react";
 import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
 import { AttachmentChips } from "./AttachmentChips";
-import { compactCommand, composerKeyAction } from "./composer-keys";
+import { compactCommand, composerKeyAction, matchingCommands } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
+import { PlusMenu } from "./PlusMenu";
 import { ProjectPicker } from "./ProjectPicker";
 import { UsageInfo } from "./UsageInfo";
 
@@ -29,6 +30,42 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
   const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
   const compactNow = useAppStore((state) => state.compactNow);
   const compactNote = useAppStore((state) => state.compactNotes[chatId]);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // the "/" command list (E27-C8): open while the text is a "/" word, until Esc closes it
+  const [commandIndex, setCommandIndex] = useState(0);
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const commands = dismissedFor === text ? [] : matchingCommands(text);
+  const selected = Math.min(commandIndex, Math.max(commands.length - 1, 0));
+  const compactBlocked = noModel
+    ? "No model available"
+    : streaming
+      ? "Wait until the answer is done"
+      : null;
+
+  function pickCommand(index: number) {
+    const command = commands[index];
+    if (!command) return;
+    setText(`${command.name} `);
+    setCommandIndex(0);
+    box.current?.focus();
+  }
+
+  /** Handles a key while the command list is open; true when the key was used. */
+  function commandKey(event: ReactKeyboardEvent<HTMLTextAreaElement>): boolean {
+    if (commands.length === 0 || event.nativeEvent.isComposing) return false;
+    const move = (step: number) =>
+      setCommandIndex((selected + step + commands.length) % commands.length);
+    if (event.key === "ArrowDown") move(1);
+    else if (event.key === "ArrowUp") move(-1);
+    else if (event.key === "Escape") setDismissedFor(text);
+    else if (event.key === "Tab" && !event.shiftKey) pickCommand(selected);
+    // Enter on a whole command runs it; on a part of one it completes the name
+    else if (event.key === "Enter" && !event.shiftKey && commands[selected]?.name !== text)
+      pickCommand(selected);
+    else return false;
+    event.preventDefault();
+    return true;
+  }
 
   async function send() {
     // `/compact [instructions]` compacts the chat and sends nothing to the model as a message
@@ -76,7 +113,28 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
               event.target.value = "";
             }}
           />
+          {commands.length > 0 && (
+            <div className="commands" role="listbox" aria-label="Commands">
+              {commands.map((command, index) => (
+                <div
+                  key={command.name}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={index === selected}
+                  className={index === selected ? "command active" : "command"}
+                  onMouseDown={(event) => {
+                    event.preventDefault(); // keep the focus in the box
+                    pickCommand(index);
+                  }}
+                >
+                  <span className="command-name">{command.name}</span>
+                  <span className="command-hint">{command.hint}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <textarea
+            ref={box}
             rows={1}
             value={text}
             disabled={noModel}
@@ -88,6 +146,7 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
             aria-label="Message"
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
+              if (commandKey(event)) return;
               const action = composerKeyAction({
                 key: event.key,
                 shiftKey: event.shiftKey,
@@ -100,15 +159,11 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
             }}
           />
           <div className="box-row">
-            <button
-              type="button"
-              className="attach-btn"
-              aria-label="Attach files"
-              title="Attach files"
-              onClick={() => fileInput.current?.click()}
-            >
-              📎
-            </button>
+            <PlusMenu
+              onAttach={() => fileInput.current?.click()}
+              onCompact={() => void compactNow(chatId)}
+              compactBlocked={compactBlocked}
+            />
             <ModelPicker />
             <ProjectPicker />
             <span className="sp" />
