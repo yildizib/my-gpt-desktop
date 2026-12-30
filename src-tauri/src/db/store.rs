@@ -38,6 +38,23 @@ pub struct Message {
     pub text: String,
 }
 
+/// A page of a chat's messages and whether older ones exist.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessagePage {
+    pub messages: Vec<Message>,
+    pub has_older: bool,
+}
+
+fn message_from_row(row: &Row<'_>) -> rusqlite::Result<Message> {
+    Ok(Message {
+        id: row.get(0)?,
+        chat_id: row.get(1)?,
+        role: row.get(2)?,
+        text: row.get(3)?,
+    })
+}
+
 /// The title of a chat that has not been named yet.
 pub const DEFAULT_TITLE: &str = "New chat";
 /// The longest title the AI may give a chat.
@@ -425,14 +442,49 @@ impl Store {
             "SELECT id, chat_id, role, text FROM messages WHERE chat_id = ?1 ORDER BY id",
         )?;
         statement
-            .query_map([chat_id], |row| {
-                Ok(Message {
-                    id: row.get(0)?,
-                    chat_id: row.get(1)?,
-                    role: row.get(2)?,
-                    text: row.get(3)?,
-                })
-            })?
+            .query_map([chat_id], message_from_row)?
+            .collect::<rusqlite::Result<Vec<Message>>>()
+    }
+
+    /// At most `limit` messages before `before_id` (the newest ones when it is `None`), in the
+    /// order they were added, and whether older ones exist (E26-C1).
+    pub fn list_messages_page(
+        &self,
+        chat_id: &str,
+        before_id: Option<i64>,
+        limit: i64,
+    ) -> rusqlite::Result<MessagePage> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, chat_id, role, text FROM messages
+             WHERE chat_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3",
+        )?;
+        // one more than asked tells whether older messages exist
+        let mut messages = statement
+            .query_map(
+                params![chat_id, before_id.unwrap_or(i64::MAX), limit.max(0) + 1],
+                message_from_row,
+            )?
+            .collect::<rusqlite::Result<Vec<Message>>>()?;
+        let has_older = messages.len() as i64 > limit.max(0);
+        messages.truncate(limit.max(0) as usize);
+        messages.reverse();
+        Ok(MessagePage {
+            messages,
+            has_older,
+        })
+    }
+
+    /// The messages after `after_id`, in the order they were added (E26-C1).
+    pub fn list_messages_after(
+        &self,
+        chat_id: &str,
+        after_id: i64,
+    ) -> rusqlite::Result<Vec<Message>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, chat_id, role, text FROM messages WHERE chat_id = ?1 AND id > ?2 ORDER BY id",
+        )?;
+        statement
+            .query_map(params![chat_id, after_id], message_from_row)?
             .collect::<rusqlite::Result<Vec<Message>>>()
     }
 
@@ -483,6 +535,56 @@ mod tests {
             .map(|message| message.text)
             .collect();
         assert_eq!(texts, ["one", "two", "three"]);
+    }
+
+    #[test]
+    fn E26_C1_a_chat_is_read_a_page_at_a_time_and_after_an_id() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Paged", None, "").unwrap();
+        let other = store.create_chat("Other", None, "").unwrap();
+        let ids: Vec<i64> = (0..7)
+            .map(|index| {
+                store.add_message(&other.id, "user", "elsewhere").unwrap();
+                store
+                    .add_message(&chat.id, "user", &format!("m{index}"))
+                    .unwrap()
+                    .id
+            })
+            .collect();
+        let texts = |messages: &[Message]| -> Vec<String> {
+            messages
+                .iter()
+                .map(|message| message.text.clone())
+                .collect()
+        };
+
+        let newest = store.list_messages_page(&chat.id, None, 3).unwrap();
+        assert_eq!(texts(&newest.messages), ["m4", "m5", "m6"]);
+        assert!(newest.has_older);
+        let older = store
+            .list_messages_page(&chat.id, Some(newest.messages[0].id), 3)
+            .unwrap();
+        assert_eq!(texts(&older.messages), ["m1", "m2", "m3"]);
+        assert!(older.has_older);
+        let oldest = store
+            .list_messages_page(&chat.id, Some(older.messages[0].id), 3)
+            .unwrap();
+        assert_eq!(texts(&oldest.messages), ["m0"]);
+        assert!(!oldest.has_older);
+        // exactly a page left: no older ones
+        let exact = store.list_messages_page(&chat.id, Some(ids[3]), 3).unwrap();
+        assert_eq!(texts(&exact.messages), ["m0", "m1", "m2"]);
+        assert!(!exact.has_older);
+
+        let after = store.list_messages_after(&chat.id, ids[4]).unwrap();
+        assert_eq!(texts(&after), ["m5", "m6"]);
+        assert_eq!(store.list_messages_after(&chat.id, 0).unwrap().len(), 7);
+        assert!(
+            store
+                .list_messages_after(&chat.id, ids[6])
+                .unwrap()
+                .is_empty()
+        );
     }
 
     /// E25-C2: how long the core takes to read a big chat. Run by hand, it prints the time:

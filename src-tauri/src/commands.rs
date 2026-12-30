@@ -8,7 +8,9 @@ use tauri::ipc::Channel;
 use tauri::{Emitter, State};
 
 use crate::attachments;
-use crate::db::{Attachment, Chat, ChatTag, Folder, Message, Project, Store, Tag};
+use crate::db::{
+    Attachment, Chat, ChatTag, Folder, Message, MessagePage, Project, Store, SummarySegment, Tag,
+};
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
 use crate::ollama;
@@ -230,6 +232,40 @@ pub fn get_summary(
     with_store(&state, |store| store.get_summary(&chat_id))
 }
 
+/// The active summary segments of a chat, oldest first (E26-C2).
+#[tauri::command]
+pub fn list_summaries(
+    state: State<'_, AppState>,
+    chat_id: String,
+) -> Result<Vec<SummarySegment>, String> {
+    with_store(&state, |store| store.list_summaries(&chat_id))
+}
+
+/// Adds a level-0 summary segment for the messages `from_id..=upto` (E26-C2).
+#[tauri::command]
+pub fn add_summary(
+    state: State<'_, AppState>,
+    chat_id: String,
+    from_id: i64,
+    upto: i64,
+    text: String,
+) -> Result<SummarySegment, String> {
+    with_store(&state, |store| {
+        store.add_summary(&chat_id, from_id, upto, &text)
+    })
+}
+
+/// Merges neighbouring segments of one level into one segment a level up (E26-C2).
+#[tauri::command]
+pub fn merge_summaries(
+    state: State<'_, AppState>,
+    chat_id: String,
+    ids: Vec<i64>,
+    text: String,
+) -> Result<SummarySegment, String> {
+    with_store(&state, |store| store.merge_summaries(&chat_id, &ids, &text))
+}
+
 #[tauri::command]
 pub fn rename_chat(state: State<'_, AppState>, id: String, title: String) -> Result<(), String> {
     with_store(&state, |store| store.rename_chat(&id, &title))
@@ -372,6 +408,31 @@ pub fn search_chat_ids(state: State<'_, AppState>, query: String) -> Result<Vec<
 #[tauri::command]
 pub fn list_messages(state: State<'_, AppState>, chat_id: String) -> Result<Vec<Message>, String> {
     with_store(&state, |store| store.list_messages(&chat_id))
+}
+
+/// A page of a chat's messages before an id (the newest when none is given) (E26-C1).
+#[tauri::command]
+pub fn list_messages_page(
+    state: State<'_, AppState>,
+    chat_id: String,
+    before_id: Option<i64>,
+    limit: i64,
+) -> Result<MessagePage, String> {
+    with_store(&state, |store| {
+        store.list_messages_page(&chat_id, before_id, limit)
+    })
+}
+
+/// The messages of a chat after an id (E26-C1).
+#[tauri::command]
+pub fn list_messages_after(
+    state: State<'_, AppState>,
+    chat_id: String,
+    after_id: i64,
+) -> Result<Vec<Message>, String> {
+    with_store(&state, |store| {
+        store.list_messages_after(&chat_id, after_id)
+    })
 }
 
 #[tauri::command]
