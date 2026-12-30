@@ -2,10 +2,10 @@
 id: T03
 epic: E20
 title: Build the masking screen: pattern test, rule list and a form with a live preview
-status: in_progress
+status: completed
 issue: 134
 branch: feature/134/masking-settings-screen
-pr:
+pr: 9
 ---
 ## Goal
 A masking rule is written and tried in one place, and changes only when it is saved.
