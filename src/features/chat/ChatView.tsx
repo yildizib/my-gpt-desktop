@@ -13,6 +13,7 @@ const {
   loadVault,
   sendMessage,
   sendWithReview,
+  stopCompacting,
   stopStreaming,
   trimMessages,
 } = appStore.getState();
@@ -24,6 +25,12 @@ export function ChatView() {
   );
   const summaries = useAppStore((state) =>
     state.activeChatId ? state.summariesByChat[state.activeChatId] : undefined,
+  );
+  const compactions = useAppStore((state) =>
+    state.activeChatId ? state.compactionsByChat[state.activeChatId] : undefined,
+  );
+  const compacting = useAppStore((state) =>
+    state.activeChatId ? state.compactingByChat[state.activeChatId] : undefined,
   );
   const hasOlder = useAppStore((state) =>
     state.activeChatId ? (state.hasOlderByChat[state.activeChatId] ?? false) : false,
@@ -55,6 +62,9 @@ export function ChatView() {
           hasOlder={hasOlder}
           onLoadOlder={() => void loadOlder(chat.id)}
           onTrim={() => trimMessages(chat.id)}
+          compactions={compactions}
+          compacting={compacting}
+          onStopCompacting={() => stopCompacting(chat.id)}
         />
       )}
       <Composer

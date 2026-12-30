@@ -23,15 +23,16 @@ async function open(
   await page.goto("/");
 }
 
-test("E26_C7 /compact summarizes, sends no message and notes the tokens", async ({ page }) => {
+test("E26_C7 /compact summarizes, sends no message and shows the tokens", async ({ page }) => {
   // short messages, so the whole list is in view and the virtual list draws the marker
   await open(page, [60, 60, 60, 60, 60, 60, 60, 60, 60, 60]);
   const box = page.getByPlaceholder(/Message/);
   await box.fill("/compact");
   await box.press("Enter");
   await expect(box).toHaveValue("");
-  await expect(page.getByRole("status")).toHaveText(
-    /Earlier messages summarized · \d+k? → \d+k? tokens/,
+  // since E27 the tokens before and after are on the card in the chat (E27-C10)
+  await expect(page.getByRole("article", { name: "Compacted" })).toContainText(
+    /\d+k? → \d+k? tokens/,
   );
   // the command went to no chat turn and did not become a message
   expect(
@@ -53,7 +54,7 @@ test("E26_C9 the header has no token use or Compact now, and a marker opens its 
   const marker = page.getByRole("button", { name: "Earlier messages summarized" });
   await expect(marker).toBeVisible();
   await marker.click();
-  await expect(page.getByText("The summary of it.")).toBeVisible();
+  await expect(page.locator(".summary-marker").getByText("The summary of it.")).toBeVisible();
 });
 
 test("E25_C17 Settings has the automatic switch and the threshold, and they are kept", async ({

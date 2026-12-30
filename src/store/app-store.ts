@@ -6,6 +6,7 @@ import type {
   ChatMessage,
   ChatTag,
   ChatUsage,
+  Compaction,
   Folder,
   Model,
   Project,
@@ -41,7 +42,7 @@ import {
   contextLimit,
   contextUse,
   estimateRequestTokens,
-  formatTokens,
+  estimateTokens,
 } from "../lifecycle/context-budget";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
 import { buildTreeExport } from "../lifecycle/export-tree";
@@ -71,6 +72,12 @@ import {
 
 /** The model of a chat while no model is available. */
 export const NO_MODEL = "";
+
+/** A running compaction: its step, and its summary's length against the cap, 0 to 99. */
+export interface CompactingState {
+  phase: "summary" | "merge";
+  percent: number;
+}
 const NEW_CHAT_TITLE = "New chat";
 const NEW_PROJECT_NAME = "New project";
 /** How many messages a page of a chat holds (E26-C11). */
@@ -194,8 +201,12 @@ export interface AppState {
   summariesByChat: Record<string, SummarySegment[]>;
   /** The token use the provider reported, by chat: answers and compactions apart (E27-C3). */
   usageByChat: Record<string, ChatUsage>;
-  /** What the last `/compact` of a chat did, or why it did not run (E26-C7). */
+  /** Why the last `/compact` of a chat did not run (E26-C8). */
   compactNotes: Record<string, string>;
+  /** The compaction running in a chat and how far its summary has come (E27-C9). */
+  compactingByChat: Record<string, CompactingState>;
+  /** The compactions of each chat from its loaded window on, shown as cards (E27-C10). */
+  compactionsByChat: Record<string, Compaction[]>;
   /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
   approvals: ToolApproval[];
   /** The first of them: the one the dialog shows. */
@@ -268,6 +279,8 @@ export interface AppState {
    * instructions are added to the summary request of this run only (E26-C8).
    */
   compactNow(chatId: string, instructions?: string): Promise<void>;
+  /** Ends the running compaction of a chat; what was not saved yet is dropped (E27-C9). */
+  stopCompacting(chatId: string): void;
   /** Attaches files to the open chat; a refused file adds its reason, the others still attach. */
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
@@ -332,6 +345,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
     const answers = new Map<string, AbortController>();
     // the chats whose older page is being read: one read at a time per chat
     const readingOlder = new Set<string>();
+    // the running compactions by chat, each stopped on its own (E27-C9)
+    const compacting = new Map<string, AbortController>();
     // how many messages were sent in a chat, so a read that began before a send can be told apart
     const turns = new Map<string, number>();
     // chats that are being deleted or are gone: their ending answer is not saved and not reported
@@ -491,6 +506,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       local: boolean,
       signal: AbortSignal,
       onUsage?: (usage: TokenUse) => void,
+      onText?: (reply: string) => void,
     ): Promise<string> {
       // the instruction goes through the masking too: the user's own words may be in it
       const messages = await buildOutbound({
@@ -506,11 +522,14 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         signal,
         (delta) => {
           reply += unmasker.push(delta);
+          onText?.(reply);
         },
         undefined,
         onUsage,
       );
       reply += unmasker.end();
+      // a stopped request may still return what came so far: it is not a summary to save
+      if (signal.aborted) throw new Error("the summary was stopped");
       if (reply.trim() === "") throw new Error("the model sent an empty summary");
       return reply.trim();
     }
@@ -569,6 +588,24 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         used = addUse(used, usage);
       };
       let added = false;
+      // the compaction has its own stop: it ends with the answer, or alone from its line (E27-C9)
+      const own = new AbortController();
+      const follow = () => own.abort();
+      signal.addEventListener("abort", follow);
+      compacting.set(chatId, own);
+      const showProgress = (state: CompactingState | null) =>
+        set({
+          compactingByChat: state
+            ? { ...get().compactingByChat, [chatId]: state }
+            : without(get().compactingByChat, chatId),
+        });
+      // the share of the cap the summary has reached, an estimate (the model may stop earlier)
+      const progress = (phase: CompactingState["phase"]) => (reply: string) => {
+        const percent = Math.min(99, Math.floor((estimateTokens(reply) / cap) * 100));
+        const shown = get().compactingByChat[chatId];
+        if (shown?.phase !== phase || shown.percent !== percent) showProgress({ phase, percent });
+      };
+      showProgress({ phase: "summary", percent: 0 });
       try {
         // only the delta is summarized; the last segment carries the names and threads over
         const last = segments[segments.length - 1];
@@ -578,8 +615,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           [...context, ...part.older, ask(SUMMARY_INSTRUCTION)],
           vault,
           local,
-          signal,
+          own.signal,
           onUsage,
+          progress("summary"),
         );
         await api.addSummary(chatId, part.fromId, part.upto, text);
         added = true;
@@ -588,14 +626,16 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         for (let round = 0; round < 16; round++) {
           const merge = rollUpPlan(segments, budget);
           if (merge.length < 2) break;
+          showProgress({ phase: "merge", percent: 0 });
           const joined = merge.map((item) => `${segmentHeading(item)}\n${item.text}`).join("\n\n");
           const merged = await summarize(
             chatId,
             [{ role: "user", text: joined }, ask(MERGE_INSTRUCTION)],
             vault,
             local,
-            signal,
+            own.signal,
             onUsage,
+            progress("merge"),
           );
           await api.mergeSummaries(
             chatId,
@@ -605,7 +645,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           segments = await api.listSummaries(chatId);
         }
       } catch (error) {
-        if (!signal.aborted) {
+        if (!own.signal.aborted) {
           set({
             answerErrors: {
               ...get().answerErrors,
@@ -615,6 +655,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }
         // what was saved before the failure still counts
         segments = await api.listSummaries(chatId).catch(() => segments);
+      } finally {
+        signal.removeEventListener("abort", follow);
+        compacting.delete(chatId);
+        showProgress(null);
       }
       keepSegments(segments);
       const sent = withSegments(segments, delta);
@@ -647,10 +691,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           covering?.text ?? "",
           usage,
         );
-        await refreshUsage(chatId);
+        await Promise.all([refreshUsage(chatId), refreshCompactions(chatId)]);
       } catch {
         // the summary is saved and used; only its record is missing
       }
+    }
+
+    /** Reads the compactions from the first message of a chat's window on (E27-C10). */
+    async function refreshCompactions(chatId: string) {
+      const first = get().messagesByChat[chatId]?.find((message) => message.id > 0)?.id ?? 0;
+      const items = await api.listCompactions(chatId, first);
+      set({ compactionsByChat: { ...get().compactionsByChat, [chatId]: items } });
     }
 
     /** Reads a chat's token use again after a new report was saved. */
@@ -1012,6 +1063,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       summariesByChat: {},
       usageByChat: {},
       compactNotes: {},
+      compactingByChat: {},
+      compactionsByChat: {},
       approvals: [],
       pendingApproval: null,
       reviewByChat: {},
@@ -1695,7 +1748,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           setHasOlder(chatId, page.hasOlder);
           const segments = await api.listSummaries(chatId);
           set({ summariesByChat: { ...get().summariesByChat, [chatId]: segments } });
-          await refreshUsage(chatId);
+          await Promise.all([refreshUsage(chatId), refreshCompactions(chatId)]);
         }),
 
       loadOlder: async (chatId) => {
@@ -1711,6 +1764,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           const older = page.messages.filter((message) => message.id < start);
           setMessages(chatId, [...older, ...current]);
           setHasOlder(chatId, page.hasOlder);
+          await refreshCompactions(chatId);
         } catch (error) {
           set({ error: messageOf(error) });
         } finally {
@@ -1727,40 +1781,33 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       compactNow: (chatId, instructions) =>
         run(async () => {
-          const note = (text: string) =>
-            set({ compactNotes: { ...get().compactNotes, [chatId]: text } });
           if (answers.has(chatId)) {
-            note("Wait until the answer is done, then compact.");
+            set({
+              compactNotes: {
+                ...get().compactNotes,
+                [chatId]: "Wait until the answer is done, then compact.",
+              },
+            });
             return;
           }
+          if (compacting.has(chatId)) return;
           const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
           if (!vault) return;
           const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
-          set({ answerErrors: without(get().answerErrors, chatId) });
-          const tokensOf = (entries: Pick<ChatMessage, "role" | "text">[]) =>
-            estimateRequestTokens(entries.map((item) => ({ role: item.role, content: item.text })));
-          const segments = await api.listSummaries(chatId);
-          const newest = segments[segments.length - 1]?.upto ?? 0;
-          const before = tokensOf(
-            withSegments(segments, await api.listMessagesAfter(chatId, newest)),
-          );
-          note("Summarizing the earlier messages…");
-          const sent = await historyToSend(
-            chatId,
-            vault,
-            isLocalModel(model),
-            new AbortController().signal,
-            { force: true, ...(instructions?.trim() ? { instructions } : {}) },
-          );
-          const now = get().summariesByChat[chatId] ?? [];
-          if ((now[now.length - 1]?.upto ?? 0) === newest) {
-            set({ compactNotes: without(get().compactNotes, chatId) }); // the error says why
-            return;
-          }
-          note(
-            `Earlier messages summarized · ${formatTokens(before)} → ${formatTokens(tokensOf(sent))} tokens`,
-          );
+          set({
+            answerErrors: without(get().answerErrors, chatId),
+            compactNotes: without(get().compactNotes, chatId),
+          });
+          // the "Compacting…" line shows the progress, and the card the result (E27-C9, C10)
+          await historyToSend(chatId, vault, isLocalModel(model), new AbortController().signal, {
+            force: true,
+            ...(instructions?.trim() ? { instructions } : {}),
+          });
         }),
+
+      stopCompacting: (chatId) => {
+        compacting.get(chatId)?.abort();
+      },
 
       sendMessage: async (text, chatId = get().activeChatId) => {
         const trimmed = text.trim();
