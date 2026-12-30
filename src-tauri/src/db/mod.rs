@@ -7,9 +7,11 @@ mod migrations;
 mod store;
 mod summaries;
 mod tags;
+mod usage;
 
 pub use attachments::Attachment;
 pub use folders::Folder;
 pub use store::{Chat, Message, MessagePage, Project, Store};
 pub use summaries::SummarySegment;
 pub use tags::{ChatTag, Tag};
+pub use usage::{ChatUsage, Compaction, TokenUse};

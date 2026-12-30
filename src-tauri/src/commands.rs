@@ -9,7 +9,8 @@ use tauri::{Emitter, State};
 
 use crate::attachments;
 use crate::db::{
-    Attachment, Chat, ChatTag, Folder, Message, MessagePage, Project, Store, SummarySegment, Tag,
+    Attachment, Chat, ChatTag, ChatUsage, Compaction, Folder, Message, MessagePage, Project, Store,
+    SummarySegment, Tag, TokenUse,
 };
 use crate::google_oauth::{self, GoogleStatus};
 use crate::oauth::{self, HttpClient, SessionStatus, UreqClient};
@@ -244,6 +245,58 @@ pub fn merge_summaries(
     text: String,
 ) -> Result<SummarySegment, String> {
     with_store(&state, |store| store.merge_summaries(&chat_id, &ids, &text))
+}
+
+/// Keeps the token use the provider reported for an answer (E27-C1).
+#[tauri::command]
+pub fn set_message_usage(
+    state: State<'_, AppState>,
+    chat_id: String,
+    message_id: i64,
+    usage: TokenUse,
+) -> Result<(), String> {
+    with_store(&state, |store| {
+        store.set_message_usage(&chat_id, message_id, usage)
+    })
+}
+
+/// A chat's token use: answers and compactions apart, and the last answer's use (E27-C1).
+#[tauri::command]
+pub fn chat_usage(state: State<'_, AppState>, chat_id: String) -> Result<ChatUsage, String> {
+    with_store(&state, |store| store.chat_usage(&chat_id))
+}
+
+/// Keeps a record of a compaction that follows the message `after_id` (E27-C2).
+#[tauri::command]
+pub fn add_compaction(
+    state: State<'_, AppState>,
+    chat_id: String,
+    after_id: i64,
+    before_tokens: i64,
+    after_tokens: i64,
+    text: String,
+    usage: Option<TokenUse>,
+) -> Result<Compaction, String> {
+    with_store(&state, |store| {
+        store.add_compaction(
+            &chat_id,
+            after_id,
+            before_tokens,
+            after_tokens,
+            &text,
+            usage,
+        )
+    })
+}
+
+/// The compactions of a chat from the message `from_id` on, in order (E27-C2).
+#[tauri::command]
+pub fn list_compactions(
+    state: State<'_, AppState>,
+    chat_id: String,
+    from_id: i64,
+) -> Result<Vec<Compaction>, String> {
+    with_store(&state, |store| store.list_compactions(&chat_id, from_id))
 }
 
 #[tauri::command]
