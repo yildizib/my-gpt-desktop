@@ -109,18 +109,19 @@ describe("E21_C11 several chats are answered at the same time", () => {
   it("a slow read of the messages does not wipe an answer that started meanwhile", async () => {
     const { api, store, send, texts } = await setup();
     await api.addMessage("a", "user", "older");
-    const listMessages = api.listMessages.bind(api);
+    // the open chat reads its last page (E26-C11)
+    const listPage = api.listMessagesPage.bind(api);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    api.listMessages = async (chatId) => {
-      const read = await listMessages(chatId);
-      api.listMessages = listMessages; // only the first read is slow
+    api.listMessagesPage = async (chatId, beforeId, limit) => {
+      const read = await listPage(chatId, beforeId, limit);
+      api.listMessagesPage = listPage; // only the first read is slow
       await held;
       return read;
     };
     store.getState().openChat("a");
     const loading = store.getState().loadMessages("a");
-    await vi.waitFor(() => expect(api.listMessages).toBe(listMessages));
+    await vi.waitFor(() => expect(api.listMessagesPage).toBe(listPage));
     const a = await send("a", "new");
     a.request.say("half");
     release();

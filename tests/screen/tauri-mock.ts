@@ -190,6 +190,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
     (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
+    // the reads of a chat's messages: a page (E26-C11) or the whole chat
+    const pageReads: { chatId: string; beforeId: number | null; limit: number }[] = [];
+    let fullReads = 0;
+    (window as unknown as Record<string, unknown>).__pageReads = pageReads;
+    (window as unknown as Record<string, unknown>).__fullReads = () => fullReads;
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
     let nextMessageId = 1000;
@@ -451,6 +456,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return created;
           }
           case "list_messages":
+            fullReads++;
             return messages.filter((item) => item.chatId === args.chatId);
           case "add_message": {
             const added = {
@@ -527,6 +533,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return { ...made, chatId: undefined, mergedInto: undefined };
           }
           case "list_messages_page": {
+            pageReads.push({
+              chatId: String(args.chatId),
+              beforeId: args.beforeId === null ? null : Number(args.beforeId),
+              limit: Number(args.limit),
+            });
             const before = args.beforeId === null ? Infinity : Number(args.beforeId);
             const older = messages.filter(
               (item) => item.chatId === args.chatId && item.id < before,

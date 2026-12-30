@@ -71,6 +71,10 @@ import {
 export const NO_MODEL = "";
 const NEW_CHAT_TITLE = "New chat";
 const NEW_PROJECT_NAME = "New project";
+/** How many messages a page of a chat holds (E26-C11). */
+export const PAGE_SIZE = 50;
+/** A window longer than this is cut back to its last page at the bottom of the list (E26-C12). */
+export const MAX_WINDOW = 300;
 
 /** Which providers have a credential: a signed-in account or a saved API key. */
 export interface Connections {
@@ -171,7 +175,10 @@ export interface AppState {
   exportTarget: ExportTarget | null;
   /** How far a running folder or project export is; null when none runs. */
   exportProgress: { done: number; total: number } | null;
+  /** The window of each open chat's messages: its last page, and the older pages scrolled to (E26-C11). */
   messagesByChat: Record<string, ChatMessage[]>;
+  /** Whether a chat has messages older than its window, by chat. */
+  hasOlderByChat: Record<string, boolean>;
   /** The files waiting to be sent with the next message, per chat. */
   attachmentsByChat: Record<string, Attachment[]>;
   /** Why files were refused in the last add, per chat (shown next to the chips). */
@@ -246,7 +253,12 @@ export interface AppState {
   toggleTagFilter(tagId: string): void;
   /** Clears the search text and the tag filter. */
   clearFilter(): Promise<void>;
+  /** Reads the last page of a chat's messages (E26-C11). */
   loadMessages(chatId: string): Promise<void>;
+  /** Adds the page before the window of a chat to its start (E26-C12). */
+  loadOlder(chatId: string): Promise<void>;
+  /** Cuts a window longer than `MAX_WINDOW` back to its last page (E26-C12). */
+  trimMessages(chatId: string): void;
   /**
    * Summarizes the older messages of a chat now, whatever the threshold (`/compact`, E26-C7); the
    * instructions are added to the summary request of this run only (E26-C8).
@@ -309,6 +321,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
     // the running answers by chat; a chat is in here from the moment its message is sent
     const answers = new Map<string, AbortController>();
+    // the chats whose older page is being read: one read at a time per chat
+    const readingOlder = new Set<string>();
     // how many messages were sent in a chat, so a read that began before a send can be told apart
     const turns = new Map<string, number>();
     // chats that are being deleted or are gone: their ending answer is not saved and not reported
@@ -370,6 +384,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
     function setMessages(chatId: string, messages: ChatMessage[]) {
       set({ messagesByChat: { ...get().messagesByChat, [chatId]: messages } });
+    }
+
+    function setHasOlder(chatId: string, hasOlder: boolean) {
+      set({ hasOlderByChat: { ...get().hasOlderByChat, [chatId]: hasOlder } });
     }
 
     function replaceDraft(chatId: string, replacement: ChatMessage | null) {
@@ -691,14 +709,15 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
     /** Sends the message and takes in the answer; a failure is thrown and becomes the chat's error. */
     async function answer(chatId: string, trimmed: string, controller: AbortController) {
-      // sent before the chat was read: the model still gets the whole conversation
+      // sent before the chat was read: its last page is shown; the model's history is read apart
       if (!get().messagesByChat[chatId]) {
-        const [messages, files] = await Promise.all([
-          api.listMessages(chatId),
+        const [page, files] = await Promise.all([
+          api.listMessagesPage(chatId, null, PAGE_SIZE),
           api.listAttachments(chatId),
         ]);
         set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
-        setMessages(chatId, messages);
+        setMessages(chatId, page.messages);
+        setHasOlder(chatId, page.hasOlder);
       }
 
       // the waiting files are checked and read before anything is saved or sent
@@ -909,6 +928,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       exportTarget: null,
       exportProgress: null,
       messagesByChat: {},
+      hasOlderByChat: {},
       attachmentsByChat: {},
       attachmentErrorsByChat: {},
       answeringChatIds: [],
@@ -1587,17 +1607,45 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         run(async () => {
           if (answers.has(chatId)) return;
           const turn = turns.get(chatId);
-          const [messages, files] = await Promise.all([
-            api.listMessages(chatId),
+          const [page, files] = await Promise.all([
+            api.listMessagesPage(chatId, null, PAGE_SIZE),
             api.listAttachments(chatId),
           ]);
           // a message was sent while this was read: what is shown is newer
           if (turns.get(chatId) !== turn) return;
           set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
-          setMessages(chatId, messages);
+          setMessages(chatId, page.messages);
+          setHasOlder(chatId, page.hasOlder);
           const segments = await api.listSummaries(chatId);
           set({ summariesByChat: { ...get().summariesByChat, [chatId]: segments } });
         }),
+
+      loadOlder: async (chatId) => {
+        const window = get().messagesByChat[chatId];
+        const first = window?.find((message) => message.id > 0);
+        if (!first || !get().hasOlderByChat[chatId] || readingOlder.has(chatId)) return;
+        readingOlder.add(chatId);
+        try {
+          const page = await api.listMessagesPage(chatId, first.id, PAGE_SIZE);
+          // the window may have changed meanwhile (an answer, a trim): the page goes before it
+          const current = get().messagesByChat[chatId] ?? [];
+          const start = current.find((message) => message.id > 0)?.id ?? Number.POSITIVE_INFINITY;
+          const older = page.messages.filter((message) => message.id < start);
+          setMessages(chatId, [...older, ...current]);
+          setHasOlder(chatId, page.hasOlder);
+        } catch (error) {
+          set({ error: messageOf(error) });
+        } finally {
+          readingOlder.delete(chatId);
+        }
+      },
+
+      trimMessages: (chatId) => {
+        const window = get().messagesByChat[chatId];
+        if (!window || window.length <= MAX_WINDOW) return;
+        setMessages(chatId, window.slice(-PAGE_SIZE));
+        setHasOlder(chatId, true);
+      },
 
       compactNow: (chatId, instructions) =>
         run(async () => {

@@ -2,7 +2,7 @@
 id: T04
 epic: E26
 title: General settings tab
-status: in_progress
+status: completed
 issue: 175
 branch: feature/175/general-settings
 pr:

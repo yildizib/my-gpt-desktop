@@ -7,7 +7,15 @@ import { MessageList } from "./MessageList";
 const NO_MESSAGES: never[] = [];
 
 // the actions never change; taking them here keeps this view still while other chats are answered
-const { loadMessages, loadVault, sendMessage, sendWithReview, stopStreaming } = appStore.getState();
+const {
+  loadMessages,
+  loadOlder,
+  loadVault,
+  sendMessage,
+  sendWithReview,
+  stopStreaming,
+  trimMessages,
+} = appStore.getState();
 
 export function ChatView() {
   const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
@@ -16,6 +24,9 @@ export function ChatView() {
   );
   const summaries = useAppStore((state) =>
     state.activeChatId ? state.summariesByChat[state.activeChatId] : undefined,
+  );
+  const hasOlder = useAppStore((state) =>
+    state.activeChatId ? (state.hasOlderByChat[state.activeChatId] ?? false) : false,
   );
   const streaming = useAppStore(
     (state) => state.activeChatId !== null && state.answeringChatIds.includes(state.activeChatId),
@@ -41,6 +52,9 @@ export function ChatView() {
           messages={messages}
           modelName={chat.model}
           summaries={summaries}
+          hasOlder={hasOlder}
+          onLoadOlder={() => void loadOlder(chat.id)}
+          onTrim={() => trimMessages(chat.id)}
         />
       )}
       <Composer
