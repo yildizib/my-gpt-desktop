@@ -23,22 +23,33 @@ async function open(
   await page.goto("/");
 }
 
-test("E25_C15 the header shows the context use and turns amber past 80 %", async ({ page }) => {
-  await open(page, [3500, 3500, 3500, 3500]);
-  const small = page.locator(".ctx-use");
-  await expect(small).toHaveText(/^\d+k? \/ 200k$/);
-  await expect(small).not.toHaveClass(/warn/);
-
-  const big = await page.context().newPage();
-  await open(big, [200_000, 200_000, 200_000, 200_000]); // about 230k tokens
-  await expect(big.locator(".ctx-use")).toHaveClass(/warn/);
-});
-
-test("E25_C16 Compact now summarizes and a marker opens the summary", async ({ page }) => {
+test("E26_C7 /compact summarizes, sends no message and notes the tokens", async ({ page }) => {
   // short messages, so the whole list is in view and the virtual list draws the marker
   await open(page, [60, 60, 60, 60, 60, 60, 60, 60, 60, 60]);
+  const box = page.getByPlaceholder(/Message/);
+  await box.fill("/compact");
+  await box.press("Enter");
+  await expect(box).toHaveValue("");
+  await expect(page.getByRole("status")).toHaveText(
+    /Earlier messages summarized · \d+k? → \d+k? tokens/,
+  );
+  // the command went to no chat turn and did not become a message
+  expect(
+    await page.evaluate(() => (window as never as { __sentRequests: unknown[] }).__sentRequests),
+  ).toHaveLength(0);
+  await expect(page.getByText("/compact", { exact: true })).toHaveCount(0);
+});
+
+test("E26_C9 the header has no token use or Compact now, and a marker opens its segment", async ({
+  page,
+}) => {
+  await open(page, [60, 60, 60, 60, 60, 60, 60, 60, 60, 60]);
+  await expect(page.locator(".ctx-use")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Compact now" })).toHaveCount(0);
   await expect(page.getByText("Earlier messages summarized")).toHaveCount(0);
-  await page.getByRole("button", { name: "Compact now" }).click();
+  const box = page.getByPlaceholder(/Message/);
+  await box.fill("/compact keep the names");
+  await box.press("Enter");
   const marker = page.getByRole("button", { name: "Earlier messages summarized" });
   await expect(marker).toBeVisible();
   await marker.click();

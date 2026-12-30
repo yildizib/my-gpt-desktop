@@ -1982,19 +1982,11 @@ table.map td {
   font: inherit;
 }
 
-/* context use in the chat header and the summary marker (E25-C15, C16) */
-.ctx-use {
+/* the note of /compact and the summary marker (E26-C7, C9) */
+.compact-note {
   font-size: 12px;
   color: var(--muted, #6b7280);
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line, #e5e7eb);
-  white-space: nowrap;
-}
-.ctx-use.warn {
-  color: #92400e;
-  background: #fef3c7;
-  border-color: #f59e0b;
+  padding: 4px 2px 0;
 }
 .summary-marker {
   margin: 12px auto;

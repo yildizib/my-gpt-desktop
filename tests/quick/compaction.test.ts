@@ -9,6 +9,7 @@ import {
   withSegments,
 } from "../../src/lifecycle/compaction";
 import { VaultRegistry, type VaultStorage } from "../../src/lifecycle/mask-vault";
+import { compactCommand } from "../../src/features/chat/composer-keys";
 import { createAppStore } from "../../src/store/app-store";
 import { chat, createMemoryChatApi } from "../fakes/memory-chat-api";
 
@@ -140,7 +141,7 @@ describe("E25_C14 masking and failure", () => {
   });
 });
 
-describe("E25_C16 Compact now summarizes at once and the marker data is kept", () => {
+describe("E26_C7 /compact summarizes at once and notes the tokens before and after", () => {
   it("summarizes without sending a turn and keeps the summary for the marker", async () => {
     const { store, requests } = await setup({ compaction: { auto: false, ratio: 0.8 } });
     await store.getState().loadMessages("c1");
@@ -148,6 +149,9 @@ describe("E25_C16 Compact now summarizes at once and the marker data is kept", (
     expect(summaries(requests)).toHaveLength(1);
     expect(turns(requests)).toHaveLength(0);
     expect(store.getState().summariesByChat.c1?.map((item) => item.text)).toEqual(["A summary."]);
+    expect(store.getState().compactNotes.c1).toMatch(
+      /^Earlier messages summarized · \d+k? → \d+k? tokens$/,
+    );
   });
 
   it("says so when there are too few messages", async () => {
@@ -305,5 +309,62 @@ describe("E26_C6 no compaction right after one, and a failure sends the request 
     expect((await api.listSummaries("c1")).map((s) => s.level)).toEqual([0, 0, 0, 0, 0]);
     expect(store.getState().answerErrors.c1).toMatch(/summarized/);
     expect(store.getState().summariesByChat.c1).toHaveLength(5);
+  });
+});
+
+describe("E26_C8 the words after /compact reach that run's request, masked", () => {
+  it("reads the command and its instructions, and nothing else", () => {
+    expect(compactCommand("/compact")).toBe("");
+    expect(compactCommand("  /compact keep the code\nand the plan ")).toBe(
+      "keep the code\nand the plan",
+    );
+    expect(compactCommand("/compactly")).toBeNull();
+    expect(compactCommand("please /compact")).toBeNull();
+  });
+
+  it("adds the instructions to the summary request of this run only, masked", async () => {
+    const { store, requests } = await setup({
+      compaction: { auto: false, ratio: 0.8 },
+      maskingEnabled: true,
+    });
+    await store.getState().loadMessages("c1");
+    await store.getState().compactNow("c1", "keep what bob@acme.example decided");
+    const asked = summaries(requests)[0]?.outbound?.messages ?? [];
+    const last = asked[asked.length - 1]?.content ?? "";
+    expect(last).toContain("The user asks: keep what");
+    expect(last).not.toContain("bob@acme.example");
+    await store.getState().compactNow("c1");
+    const next = summaries(requests)[1]?.outbound?.messages ?? [];
+    expect(JSON.stringify(next)).not.toContain("The user asks");
+  });
+
+  it("refuses while an answer streams, with a note", async () => {
+    let release = () => undefined as void;
+    const api = createMemoryChatApi({ chats: [chat("c1", "Busy", { model: "gpt-4" })] });
+    const streamer: ReplyStreamer = {
+      stream: (_request, _signal, onDelta) =>
+        new Promise<void>((resolve) => {
+          onDelta("…");
+          release = resolve;
+        }),
+    };
+    const store = createAppStore(api, streamer, {
+      registry: new VaultRegistry(noStorage),
+      maskingEnabled: false,
+    });
+    await store.getState().load();
+    const sending = store.getState().sendMessage("hi", "c1");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await store.getState().compactNow("c1");
+    expect(store.getState().compactNotes.c1).toMatch(/Wait until the answer is done/);
+    release();
+    await sending;
+    // the note stays until the next message is sent
+    expect(store.getState().compactNotes.c1).toBeDefined();
+    const next = store.getState().sendMessage("again", "c1");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(store.getState().compactNotes.c1).toBeUndefined();
+    release();
+    await next;
   });
 });

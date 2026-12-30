@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
 import { AttachmentChips } from "./AttachmentChips";
-import { composerKeyAction } from "./composer-keys";
+import { compactCommand, composerKeyAction } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
 import { ProjectPicker } from "./ProjectPicker";
 
@@ -26,8 +26,17 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const setMaskingEnabled = useAppStore((state) => state.setMaskingEnabled);
+  const compactNow = useAppStore((state) => state.compactNow);
+  const compactNote = useAppStore((state) => state.compactNotes[chatId]);
 
   async function send() {
+    // `/compact [instructions]` compacts the chat and sends nothing to the model as a message
+    const command = compactCommand(text);
+    if (command !== null && !noModel) {
+      setText("");
+      await compactNow(chatId, command);
+      return;
+    }
     if (noModel || streaming || text.trim() === "") return;
     // the waiting files are checked first; on Cancel the message and the files stay in the box
     if ((await reviewFiles(chatId)) === "cancel") return;
@@ -102,7 +111,7 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
             <ModelPicker />
             <ProjectPicker />
             <span className="sp" />
-            {streaming ? (
+            {streaming && compactCommand(text) === null ? (
               <button type="button" className="send stop" onClick={onStop}>
                 ■ Stop
               </button>
@@ -118,6 +127,11 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
             )}
           </div>
         </div>
+        {compactNote && (
+          <div className="compact-note" role="status">
+            {compactNote}
+          </div>
+        )}
         <div className="strip">
           <button
             type="button"
