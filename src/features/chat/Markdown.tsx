@@ -6,6 +6,7 @@ import {
   memo,
   type ReactNode,
   useContext,
+  useMemo,
 } from "react";
 import ReactMarkdown, { type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -15,7 +16,7 @@ import { BlockView, StreamingContext } from "./rich/BlockView";
 import { HtmlPreview } from "./rich/HtmlPreview";
 import { MathPreview } from "./rich/MathPreview";
 import { MermaidPreview } from "./rich/MermaidPreview";
-import { blockClosed } from "./rich/block-source";
+import { blockClosed, splitBlocks } from "./rich/block-source";
 import { prepareMath } from "./rich/math-source";
 
 /** The plain text inside rendered children (highlighted code is a tree of spans). */
@@ -132,11 +133,28 @@ function Link({ href, children }: ComponentProps<"a">) {
 
 const COMPONENTS = { pre: CodeBlock, code: InlineCode, a: Link };
 
+/** One part of an answer (see `splitBlocks`); a finished part is not parsed again. */
+const MarkdownPart = memo(function MarkdownPart({ text }: { text: string }) {
+  const source = prepareMath(text);
+  return (
+    <SourceContext.Provider value={source}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
+        components={COMPONENTS}
+      >
+        {source}
+      </ReactMarkdown>
+    </SourceContext.Provider>
+  );
+});
+
 /**
  * Renders assistant text as markdown with highlighted code, math, diagrams and previews. An
  * unfinished code fence (no closing ``` yet) is a code block that runs to the end of the text, so
  * partial streamed answers render safely; while `streaming`, a block shows its code only until its
- * closing fence has arrived (E27-C13).
+ * closing fence has arrived (E27-C13). The text is drawn in parts, so a growing answer only parses
+ * its last part again (E27-C15).
  */
 export const Markdown = memo(function Markdown({
   text,
@@ -145,20 +163,15 @@ export const Markdown = memo(function Markdown({
   text: string;
   streaming?: boolean;
 }) {
-  const source = prepareMath(text);
+  const parts = useMemo(() => splitBlocks(text), [text]);
   return (
     <StreamingContext.Provider value={streaming}>
-      <SourceContext.Provider value={source}>
-        <div className="md">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkMath]}
-            rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
-            components={COMPONENTS}
-          >
-            {source}
-          </ReactMarkdown>
-        </div>
-      </SourceContext.Provider>
+      <div className="md">
+        {parts.map((part, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: parts only grow at the end and never reorder
+          <MarkdownPart key={index} text={part} />
+        ))}
+      </div>
     </StreamingContext.Provider>
   );
 });
