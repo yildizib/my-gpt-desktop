@@ -8,7 +8,7 @@ import {
   saveRules,
 } from "../../lifecycle/masking-rules";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { OllamaTab } from "./OllamaTab";
+import { LocalModelSection } from "./LocalModelSection";
 import { RuleForm } from "./RuleForm";
 import { RuleList } from "./RuleList";
 import { RuleTester } from "./RuleTester";
@@ -85,7 +85,7 @@ export function MaskingTab() {
           <p>No rules: nothing is masked by pattern. Add a rule or restore the defaults.</p>
         </div>
       )}
-      <OllamaTab />
+      <LocalModelSection />
       {deleting && (
         <ConfirmDialog
           title="Delete this rule?"

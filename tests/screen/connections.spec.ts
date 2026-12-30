@@ -4,7 +4,6 @@ import { chooseKind, kindOptions } from "./provider-kind";
 
 test.beforeEach(async ({ page }) => {
   // Gemini and Claude are switched off by default (E07); these tests switch them on
-  await page.addInitScript(() => localStorage.setItem("enabledProviders", "openai,gemini,claude"));
   await installTauriMock(page, { chats: [chat("c1", "First chat")] });
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();

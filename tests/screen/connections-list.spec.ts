@@ -3,7 +3,6 @@ import { chat, installTauriMock, type MockOptions } from "./tauri-mock";
 import { chooseKind, kindOptions } from "./provider-kind";
 
 async function open(page: Page, options: MockOptions = {}) {
-  await page.addInitScript(() => localStorage.setItem("enabledProviders", "openai,gemini,claude"));
   await installTauriMock(page, { chats: [chat("c1", "First chat")], ...options });
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();

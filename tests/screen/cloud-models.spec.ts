@@ -1,7 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
 import { chat, installTauriMock } from "./tauri-mock";
 
+async function seedOllama(page: Page) {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("localModel") === null) {
+      localStorage.setItem(
+        "localModel",
+        JSON.stringify({ enabled: true, address: "http://127.0.0.1:11434", model: "" }),
+      );
+    }
+  });
+}
+
 async function openCard(page: Page) {
+  await seedOllama(page);
   await installTauriMock(page, {
     chats: [chat("c1", "First chat")],
     ollama: { running: true, models: ["gemma4:e2b", "gemma4:31b-cloud"] },
@@ -9,7 +21,6 @@ async function openCard(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();
   await page.getByRole("tab", { name: "Masking" }).click();
-  await page.getByRole("switch", { name: "Use a local model" }).click();
 }
 
 const cloudSwitch = (page: Page) => page.getByLabel(/Allow Ollama cloud models/);
