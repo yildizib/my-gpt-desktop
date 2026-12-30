@@ -5,7 +5,7 @@ title: General settings tab
 status: completed
 issue: 175
 branch: feature/175/general-settings
-pr:
+pr: 51
 ---
 ## Goal
 Settings has a General tab with the automatic compaction switch and the ratio.
