@@ -116,94 +116,89 @@ export function LocalModelSection() {
         the real text and stays on this machine. Without it, the built-in filter masks emails,
         addresses and hosts.
       </p>
-      <>
-        <fieldset className="setting-group">
-          <legend>Model</legend>
-          <div className="field">
-            <select
-              aria-label="Ollama model"
-              value={settings.model}
-              onChange={(event) => change({ model: event.target.value })}
-            >
-              <option value="">
-                {models.length === 0 ? "No installed models found" : "Choose a model"}
+      <fieldset className="setting-group">
+        <legend>Model</legend>
+        <div className="field">
+          <select
+            aria-label="Ollama model"
+            value={settings.model}
+            onChange={(event) => change({ model: event.target.value })}
+          >
+            <option value="">
+              {models.length === 0 ? "No installed models found" : "Choose a model"}
+            </option>
+            {models.map(({ name, cloud }) => (
+              <option key={name} value={name}>
+                {cloud ? `${name} (${CLOUD_LABEL})` : name}
               </option>
-              {models.map(({ name, cloud }) => (
-                <option key={name} value={name}>
-                  {cloud ? `${name} (${CLOUD_LABEL})` : name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field end">
-            <button type="button" className="btn" disabled={testing} onClick={() => void runTest()}>
-              {testing ? "Testing…" : "Test"}
-            </button>
-          </div>
-          {status !== null && !status.available && (
-            <p>
-              {status.detail ?? "Ollama is not available."} Masking works with the built-in filter
-              in the meantime.
-            </p>
-          )}
-          {testResult && <p role="status">{testResult}</p>}
-          {models.length === 0 && status?.available && (
-            <p>
-              Install a model with Ollama (for example, run “ollama pull llama3.2”), then test
-              again.
-            </p>
-          )}
-          {hiddenCloud > 0 && (
-            <p data-testid="cloud-hidden">
-              {hiddenCloud === 1
-                ? "1 model runs on Ollama's servers and is hidden."
-                : `${hiddenCloud} models run on Ollama's servers and are hidden.`}{" "}
-              They are not local: their text leaves this computer.
-            </p>
-          )}
-        </fieldset>
-        <fieldset className="setting-group">
-          <legend>Permissions</legend>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={settings.allowCloud}
-              onChange={(event) =>
-                change({
-                  allowCloud: event.target.checked,
-                  // a cloud model that was chosen stops being the helper when cloud models are off
-                  ...(!event.target.checked && isCloudModelName(settings.model)
-                    ? { model: "" }
-                    : {}),
-                })
-              }
-            />{" "}
-            Allow Ollama cloud models
-          </label>
-          <p className="warn-line">Your text leaves this computer.</p>
-        </fieldset>
-        <fieldset className="setting-group">
-          <legend>Masking rule text</legend>
-          <div className="field">
-            <textarea
-              aria-label="Masking rule text"
-              className="skill"
-              value={settings.skill === "" ? DEFAULT_MASKING_SKILL : settings.skill}
-              onChange={(event) => change({ skill: event.target.value })}
-            />
-          </div>
-          <div className="field end">
-            <button
-              type="button"
-              className="btn"
-              disabled={settings.skill === ""}
-              onClick={() => change({ skill: "" })}
-            >
-              Reset to default
-            </button>
-          </div>
-        </fieldset>
-      </>
+            ))}
+          </select>
+        </div>
+        <div className="field end">
+          <button type="button" className="btn" disabled={testing} onClick={() => void runTest()}>
+            {testing ? "Testing…" : "Test"}
+          </button>
+        </div>
+        {status !== null && !status.available && (
+          <p>
+            {status.detail ?? "Ollama is not available."} Masking works with the built-in filter in
+            the meantime.
+          </p>
+        )}
+        {testResult && <p role="status">{testResult}</p>}
+        {models.length === 0 && status?.available && (
+          <p>
+            Install a model with Ollama (for example, run “ollama pull llama3.2”), then test again.
+          </p>
+        )}
+        {hiddenCloud > 0 && (
+          <p data-testid="cloud-hidden">
+            {hiddenCloud === 1
+              ? "1 model runs on Ollama's servers and is hidden."
+              : `${hiddenCloud} models run on Ollama's servers and are hidden.`}{" "}
+            They are not local: their text leaves this computer.
+          </p>
+        )}
+      </fieldset>
+      <fieldset className="setting-group">
+        <legend>Permissions</legend>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={settings.allowCloud}
+            onChange={(event) =>
+              change({
+                allowCloud: event.target.checked,
+                // a cloud model that was chosen stops being the helper when cloud models are off
+                ...(!event.target.checked && isCloudModelName(settings.model) ? { model: "" } : {}),
+              })
+            }
+          />{" "}
+          Allow Ollama cloud models
+        </label>
+        <p className="warn-line">Your text leaves this computer.</p>
+      </fieldset>
+      <fieldset className="setting-group">
+        <legend>Masking rule text</legend>
+        <div className="field">
+          <textarea
+            aria-label="Masking rule text"
+            className="skill"
+            value={settings.skill === "" ? DEFAULT_MASKING_SKILL : settings.skill}
+            onChange={(event) => change({ skill: event.target.value })}
+          />
+        </div>
+        <div className="field end">
+          <button
+            type="button"
+            className="btn"
+            disabled={settings.skill === ""}
+            onClick={() => change({ skill: "" })}
+          >
+            Reset to default
+          </button>
+        </div>
+      </fieldset>
     </>
   );
 }
