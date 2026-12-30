@@ -100,7 +100,8 @@ export interface ToolApproval {
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
-export type SettingsTab = "connections" | "ollama" | "masking" | "tools" | "tags" | "appearance";
+export type SettingsTab =
+  "connections" | "ollama" | "masking" | "tools" | "tags" | "vault" | "appearance";
 
 /** The parts of the Tools settings tab. */
 export type ToolsTab = "ssh" | "mcp" | "web";

@@ -13,6 +13,13 @@ export const vaultApi = {
   unlock: (password: string) => invoke<void>("vault_unlock", { password }),
   unlockWithRecovery: (recoveryKey: string) =>
     invoke<void>("vault_unlock_with_recovery", { recoveryKey }),
+  /** Closes the vault now; the unlock screen comes back. */
+  lock: () => invoke<void>("vault_lock"),
+  changePassword: (password: string) => invoke<void>("vault_change_password", { password }),
+  /** Replaces the recovery key; returns the new one, to be shown once. */
+  newRecoveryKey: () => invoke<string>("vault_new_recovery_key"),
+  /** Deletes the vault and every secret in it. */
+  reset: () => invoke<void>("vault_reset"),
 };
 
 type Invoke = (...args: unknown[]) => Promise<unknown>;

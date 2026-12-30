@@ -27,7 +27,15 @@ test("E21_C22 Ollama has its own tab and nothing of it is left in Connections", 
 }) => {
   await open(page);
   const names = await page.getByRole("tab").allTextContents();
-  expect(names).toEqual(["Connections", "Ollama", "Masking", "Tools", "Tags", "Appearance"]);
+  expect(names).toEqual([
+    "Connections",
+    "Ollama",
+    "Masking",
+    "Tools",
+    "Tags",
+    "Vault",
+    "Appearance",
+  ]);
   await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveCount(0);
   await expect(page.locator(".wrap")).not.toContainText("Local model");
   await expect(page.getByLabel("Ollama address")).toHaveCount(0);

@@ -6,6 +6,7 @@ import { MaskingTab } from "./MaskingTab";
 import { OllamaTab } from "./OllamaTab";
 import { SettingsTabs } from "./SettingsTabs";
 import { TagsTab } from "./TagsTab";
+import { VaultTab } from "./VaultTab";
 import { ToolsTab } from "./ToolsTab";
 
 export function SettingsPage() {
@@ -27,6 +28,7 @@ export function SettingsPage() {
           {tab === "masking" && <MaskingTab />}
           {tab === "tools" && <ToolsTab />}
           {tab === "tags" && <TagsTab />}
+          {tab === "vault" && <VaultTab />}
           {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>

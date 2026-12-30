@@ -133,6 +133,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
       }
     };
+    (window as unknown as Record<string, unknown>).__notifyVault = () => {
+      for (const id of listeners.get("vault-locked") ?? []) {
+        callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
+      }
+    };
     const needVault = () => {
       if (vaultState !== "unlocked") throw "vault is locked";
     };
@@ -513,6 +518,21 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
           case "vault_unlock_with_recovery":
             if (args.recoveryKey !== vaultRecovery) throw "wrong password or recovery key";
             vaultState = "unlocked";
+            return null;
+          case "vault_lock":
+            (window as unknown as { __emitVaultLocked: () => void }).__emitVaultLocked();
+            return null;
+          case "vault_change_password":
+            needVault();
+            vaultPassword = String(args.password);
+            return null;
+          case "vault_new_recovery_key":
+            needVault();
+            return "EEEE5555-FFFF6666-1111AAAA-2222BBBB";
+          case "vault_reset":
+            vaultState = "none";
+            keys.clear();
+            (window as unknown as { __notifyVault: () => void }).__notifyVault();
             return null;
           case "has_api_key":
             return keys.has(String(args.provider));
