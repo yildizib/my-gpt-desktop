@@ -5,7 +5,7 @@ title: Answers in several chats at the same time
 status: done
 issue: 143
 branch: feature/143/parallel-chats
-pr:
+pr: 16
 ---
 ## Goal
 While one chat is being answered, the user works in any other chat as if it were the only one.
