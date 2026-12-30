@@ -20,28 +20,26 @@ async function open(page: Page, saved?: string) {
   await page.getByRole("button", { name: /Settings/ }).click();
 }
 
-const tab = (page: Page) => page.getByRole("tab", { name: "Ollama" });
+const tab = (page: Page) => page.getByRole("tab", { name: "Masking" });
 
-test("E21_C22 Ollama has its own tab and nothing of it is left in Connections", async ({
+test("E21_C22 the local model settings live in the Masking tab and nothing of them is in Providers", async ({
   page,
 }) => {
   await open(page);
   const names = await page.getByRole("tab").allTextContents();
-  expect(names).toEqual(["Connections", "Ollama", "Masking", "Tools", "Tags", "Appearance"]);
-  await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveCount(0);
-  await expect(page.locator(".wrap")).not.toContainText("Local model");
+  expect(names).toEqual(["Providers", "Masking", "Tools", "Tags", "Vault", "Appearance"]);
+  await expect(page.locator(".wrap")).not.toContainText("Mask with a local model");
   await expect(page.getByLabel("Ollama address")).toHaveCount(0);
   await tab(page).click();
-  await expect(page.getByRole("switch", { name: "Use a local model" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mask with a local model" })).toBeVisible();
 });
 
-test("E21_C22 the groups Server, Model, Permissions and Masking rule text come in this order, each with a border", async ({
+test("E21_C22 the groups Model, Permissions and Masking rule text come in this order, each with a border", async ({
   page,
 }) => {
-  await open(page);
+  await open(page, SAVED);
   await tab(page).click();
-  await page.getByRole("switch", { name: "Use a local model" }).click();
-  const names = ["Server", "Model", "Permissions", "Masking rule text"];
+  const names = ["Model", "Permissions", "Masking rule text"];
   let top = -1;
   for (const name of names) {
     const group = page.getByRole("group", { name, exact: true });
@@ -51,31 +49,24 @@ test("E21_C22 the groups Server, Model, Permissions and Masking rule text come i
     expect(y).toBeGreaterThan(top);
     top = y;
   }
-  const server = page.getByRole("group", { name: "Server", exact: true });
-  await expect(server.getByLabel("Ollama address")).toBeVisible();
-  await expect(server.getByRole("button", { name: "Test" })).toBeVisible();
-  await expect(
-    page.getByRole("group", { name: "Model", exact: true }).getByLabel("Ollama model"),
-  ).toBeVisible();
+  const model = page.getByRole("group", { name: "Model", exact: true });
+  await expect(model.getByLabel("Ollama model")).toBeVisible();
+  await expect(model.getByRole("button", { name: "Test" })).toBeVisible();
   const permissions = page.getByRole("group", { name: "Permissions", exact: true });
-  await expect(permissions.getByRole("checkbox")).toHaveCount(2);
+  await expect(permissions.getByRole("checkbox")).toHaveCount(1);
   await expect(permissions).toContainText("Your text leaves this computer.");
-  await expect(permissions).toContainText("It will see your real text.");
   const rule = page.getByRole("group", { name: "Masking rule text", exact: true });
   await expect(rule.getByRole("textbox")).toBeVisible();
   await expect(rule.getByRole("button", { name: "Reset to default" })).toBeVisible();
 });
 
-test("E21_C23 every Ollama setting saved before the update is kept and works", async ({ page }) => {
+test("E21_C23 E23_C8 every Ollama setting saved before the update is kept and works", async ({
+  page,
+}) => {
   await open(page, SAVED);
   await tab(page).click();
-  await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
   await expect(page.getByLabel("Ollama model")).toHaveValue("llama3.2:3b");
   await expect(page.getByLabel(/Allow Ollama cloud models/)).toBeChecked();
-  await expect(page.getByLabel(/Allow a server on another computer/)).toBeChecked();
   await expect(page.getByLabel("Masking rule text", { exact: true })).toHaveValue(
     "Mask every customer name.",
   );

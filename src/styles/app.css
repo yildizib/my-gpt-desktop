@@ -1744,6 +1744,71 @@ table.map td {
   border-color: var(--accent);
 }
 
+/* a select you can type into */
+.combo {
+  position: relative;
+}
+
+.combo input {
+  padding-right: 30px;
+  cursor: pointer;
+}
+
+.combo-caret {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.combo-option,
+.combo-empty {
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+
+.combo-option {
+  cursor: pointer;
+}
+
+.combo-option.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.combo-option.chosen {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.combo-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.combo-empty {
+  color: var(--muted);
+}
+
 /* the line is always there, so a problem that appears does not move the buttons below */
 .form-note {
   min-height: 18px;
@@ -1827,6 +1892,10 @@ table.map td {
   margin: 0;
 }
 
+.section-head {
+  margin: 22px 0 6px;
+}
+
 .tab-head .sp {
   flex: 1;
 }
@@ -1854,4 +1923,16 @@ table.map td {
   margin: 2px 0 8px 24px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.recovery-key {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  user-select: all;
 }

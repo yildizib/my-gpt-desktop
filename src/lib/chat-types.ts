@@ -1,5 +1,5 @@
 import type { OutboundMessage, OutboundToolCall } from "../lifecycle/outbound";
-import type { ProviderKey } from "./enabled-providers";
+import type { ProviderKey } from "./providers";
 
 export interface Project {
   id: string;
@@ -179,7 +179,7 @@ export interface ChatApi {
   /** Resolves to whether the sign-in was also revoked at the provider. */
   oauthSignOut(): Promise<boolean>;
   googleStatus(): Promise<GoogleStatus>;
-  /** Saves the user's own Google Cloud OAuth client in the keychain. */
+  /** Saves the user's own Google Cloud OAuth client in the vault. */
   googleSaveClient(clientId: string, clientSecret: string): Promise<void>;
   googleRemoveClient(): Promise<void>;
   googleSignIn(): Promise<GoogleStatus>;

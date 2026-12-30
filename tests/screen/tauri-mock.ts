@@ -74,8 +74,15 @@ export interface MockOptions {
   /** Saving an API key fails with this reason. */
   failKeySave?: string;
   ollama?: { running: boolean; models: string[]; answer?: string };
+  /** The models the core offers; the default is one OpenAI model. */
+  models?: { id: string; name: string }[];
   /** No model is offered (nothing is connected). */
   noModels?: boolean;
+  /**
+   * The vault at the start: "none" (first start), "locked" (needs `password`) or "unlocked" (the
+   * default, so the other screen tests do not meet the vault). `window.__lockVault()` closes it.
+   */
+  vault?: { state: "none" | "locked" | "unlocked"; password?: string; recoveryKey?: string };
   /** What the model answers when it is asked for a chat title (none when not given). */
   titleReply?: string;
 }
@@ -113,6 +120,38 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     let chatTags = [...(initial.chatTags ?? [])];
     let nextTag = 1;
     const keys = new Set<string>(initial.savedKeys ?? []);
+    const vaultSetup = initial.vault ?? { state: "unlocked" };
+    let vaultState: "none" | "locked" | "unlocked" = vaultSetup.state;
+    let vaultPassword = vaultSetup.password ?? "right-password";
+    const vaultRecovery = vaultSetup.recoveryKey ?? "AAAA1111-BBBB2222-CCCC3333-DDDD4444";
+    (window as unknown as Record<string, unknown>).__lockVault = () => {
+      vaultState = "locked";
+    };
+    const listeners = new Map<string, number[]>();
+    // closes the vault the way the core does when the screen locks, and tells the window
+    (window as unknown as Record<string, unknown>).__emitVaultLocked = () => {
+      vaultState = "locked";
+      for (const id of listeners.get("vault-locked") ?? []) {
+        callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
+      }
+    };
+    (window as unknown as Record<string, unknown>).__notifyVault = () => {
+      for (const id of listeners.get("vault-locked") ?? []) {
+        callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
+      }
+    };
+    // `window.__failCommand(name, message)` makes one command fail from now on
+    const failures = new Map<string, string>();
+    (window as unknown as Record<string, unknown>).__failCommand = (name: string, text: string) => {
+      failures.set(name, text);
+    };
+    const needVault = () => {
+      if (vaultState !== "unlocked") {
+        // the core tells the window when a secret is asked for while the vault is closed
+        (window as unknown as { __notifyVault: () => void }).__notifyVault();
+        throw "vault is locked";
+      }
+    };
     let chatgptEmail: string | null = initial.chatgptEmail ?? null;
     (window as never as { __oauthSignIns: number }).__oauthSignIns = 0;
     const ollama = initial.ollama ?? { running: false, models: [] };
@@ -193,7 +232,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       send?.({ index: index++, message: { type: "done" } });
     }
 
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+    const internals = {
       transformCallback(callback: (raw: unknown) => void) {
         const id = nextCallback++;
         callbacks.set(id, callback);
@@ -207,6 +246,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         args: Record<string, unknown>,
         options?: { headers?: Record<string, string> },
       ) {
+        const failure = failures.get(command);
+        if (failure !== undefined) throw failure;
         switch (command) {
           case "add_attachment": {
             const bytes = args as unknown as ArrayBuffer;
@@ -450,7 +491,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             );
             return null;
           case "list_models":
-            return initial.noModels ? [] : [{ id: "gpt-5", name: "GPT-5" }];
+            return initial.noModels ? [] : (initial.models ?? [{ id: "gpt-5", name: "GPT-5" }]);
           case "oauth_status":
             return { signedIn: chatgptEmail !== null, email: chatgptEmail };
           case "oauth_sign_in":
@@ -477,9 +518,39 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return ollama.running
               ? { text: ollama.answer ?? "ok", error: null }
               : { text: null, error: "Ollama is not running at this address." };
+          case "vault_status":
+            return vaultState;
+          case "vault_create":
+            vaultPassword = String(args.password);
+            vaultState = "unlocked";
+            return vaultRecovery;
+          case "vault_unlock":
+            if (args.password !== vaultPassword) throw "wrong password or recovery key";
+            vaultState = "unlocked";
+            return null;
+          case "vault_unlock_with_recovery":
+            if (args.recoveryKey !== vaultRecovery) throw "wrong password or recovery key";
+            vaultState = "unlocked";
+            return null;
+          case "vault_lock":
+            (window as unknown as { __emitVaultLocked: () => void }).__emitVaultLocked();
+            return null;
+          case "vault_change_password":
+            needVault();
+            vaultPassword = String(args.password);
+            return null;
+          case "vault_new_recovery_key":
+            needVault();
+            return "EEEE5555-FFFF6666-1111AAAA-2222BBBB";
+          case "vault_reset":
+            vaultState = "none";
+            keys.clear();
+            (window as unknown as { __notifyVault: () => void }).__notifyVault();
+            return null;
           case "has_api_key":
             return keys.has(String(args.provider));
           case "save_api_key":
+            needVault();
             if (initial.failKeySave) throw initial.failKeySave;
             keys.add(String(args.provider));
             return null;
@@ -563,6 +634,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             if (!Array.isArray(tools)) throw tools.error;
             return tools;
           }
+          case "plugin:event|listen": {
+            const handler = args.handler as number;
+            listeners.set(args.event as string, [
+              ...(listeners.get(args.event as string) ?? []),
+              handler,
+            ]);
+            return handler;
+          }
+          case "plugin:event|unlisten":
+            return null;
           case "plugin:dialog|save":
             return "/tmp/test-export.md";
           case "export_write":
@@ -590,5 +671,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         }
       },
     };
+    // The real Tauri freezes `invoke`: code that tries to replace it throws, as in the app.
+    Object.defineProperty(internals, "invoke", { writable: false, configurable: false });
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = internals;
   }, options);
 }

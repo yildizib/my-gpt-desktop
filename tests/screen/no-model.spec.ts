@@ -11,6 +11,6 @@ test("E12_C26 with no model the picker and the composer say so and sending is of
   await expect(page.getByRole("button", { name: /Send/ })).toBeDisabled();
   await page.getByRole("button", { name: /No model available/ }).click();
   await expect(
-    page.getByRole("tab", { name: /Connections/i }).or(page.getByText("Connections").first()),
+    page.getByRole("tab", { name: /Providers/i }).or(page.getByText("Providers").first()),
   ).toBeVisible();
 });

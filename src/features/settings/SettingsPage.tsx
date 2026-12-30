@@ -1,11 +1,11 @@
 import { useAppStore } from "../../store/use-app-store";
 import { AppearanceTab } from "./AppearanceTab";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ConnectionsTab } from "./ConnectionsTab";
 import { MaskingTab } from "./MaskingTab";
-import { OllamaTab } from "./OllamaTab";
+import { ProvidersTab } from "./ProvidersTab";
 import { SettingsTabs } from "./SettingsTabs";
 import { TagsTab } from "./TagsTab";
+import { VaultTab } from "./VaultTab";
 import { ToolsTab } from "./ToolsTab";
 
 export function SettingsPage() {
@@ -22,11 +22,11 @@ export function SettingsPage() {
       <div className="page">
         <div className="wrap">
           <SettingsTabs active={tab} onSelect={setSettingsTab} />
-          {tab === "connections" && <ConnectionsTab />}
-          {tab === "ollama" && <OllamaTab />}
+          {tab === "providers" && <ProvidersTab />}
           {tab === "masking" && <MaskingTab />}
           {tab === "tools" && <ToolsTab />}
           {tab === "tags" && <TagsTab />}
+          {tab === "vault" && <VaultTab />}
           {tab === "appearance" && <AppearanceTab />}
         </div>
       </div>

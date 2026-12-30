@@ -1,7 +1,8 @@
+import { groupModels } from "../../lib/providers";
 import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
 
-/** Chooses the model of the open chat. */
+/** Chooses the model of the open chat; the models are grouped by provider. */
 export function ModelPicker() {
   const models = useAppStore((state) => state.models);
   const chat = useAppStore((state) => state.chats.find((item) => item.id === state.activeChatId));
@@ -16,7 +17,7 @@ export function ModelPicker() {
         type="button"
         className="pill-select"
         onClick={() => {
-          setSettingsTab("connections");
+          setSettingsTab("providers");
           openSettings();
         }}
       >
@@ -37,10 +38,14 @@ export function ModelPicker() {
       value={chat.model}
       onChange={(event) => void setModel(chat.id, event.target.value)}
     >
-      {options.map((model) => (
-        <option key={model.id} value={model.id}>
-          {model.name}
-        </option>
+      {groupModels(options).map((group) => (
+        <optgroup key={group.id} label={group.label}>
+          {group.models.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.name}
+            </option>
+          ))}
+        </optgroup>
       ))}
     </select>
   );

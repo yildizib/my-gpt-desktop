@@ -228,7 +228,7 @@ export function SshHostForm({
                   {...control}
                   type="password"
                   autoComplete="new-password"
-                  placeholder={secretSaved ? "Saved in the keychain" : ""}
+                  placeholder={secretSaved ? "Saved in the vault" : ""}
                   value={secret}
                   onChange={(event) => {
                     setSecret(event.target.value);
@@ -243,8 +243,8 @@ export function SshHostForm({
         {draft.auth !== "agent" && (
           <p className="form-text">
             {secretSaved
-              ? "A secret is saved in the system keychain. Type a new one to replace it."
-              : "It is saved in the system keychain, never in a file, and the model never sees it."}
+              ? "A secret is saved in the encrypted vault. Type a new one to replace it."
+              : "It is saved in the encrypted vault, never in a file, and the model never sees it."}
             {secretSaved && saved && (
               <button
                 type="button"

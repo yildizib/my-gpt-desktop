@@ -1,6 +1,4 @@
-//! API keys live in the macOS Keychain only: never in the database, the settings or the logs.
-
-const SERVICE: &str = "app.mygpt.desktop";
+//! Secrets live in the encrypted vault only: never in the database, the settings or the logs.
 
 pub trait SecretStore: Send + Sync {
     fn get(&self, account: &str) -> Result<Option<String>, String>;
@@ -8,38 +6,49 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, account: &str) -> Result<(), String>;
 }
 
-pub struct Keychain;
+/// The secret store of the app: every secret goes through the one shared vault. When a secret is
+/// asked for while the vault is closed, `on_locked` runs so the window can show the unlock screen.
+pub struct VaultStore {
+    vault: std::sync::Arc<vault::Vault>,
+    on_locked: Box<dyn Fn() + Send + Sync>,
+}
 
-impl Keychain {
-    fn entry(account: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, account).map_err(|_| "the keychain is unavailable".to_owned())
+impl VaultStore {
+    pub fn new(
+        vault: std::sync::Arc<vault::Vault>,
+        on_locked: impl Fn() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            vault,
+            on_locked: Box::new(on_locked),
+        }
+    }
+
+    fn report<T>(&self, result: Result<T, vault::VaultError>) -> Result<T, String> {
+        result.map_err(|e| {
+            if e == vault::VaultError::Locked {
+                (self.on_locked)();
+            }
+            e.to_string()
+        })
     }
 }
 
-impl SecretStore for Keychain {
+impl SecretStore for VaultStore {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        match Self::entry(account)?.get_password() {
-            Ok(secret) => Ok(Some(secret)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err("the key could not be read from the keychain".to_owned()),
-        }
+        self.report(self.vault.get(account))
     }
 
     fn set(&self, account: &str, secret: &str) -> Result<(), String> {
-        Self::entry(account)?
-            .set_password(secret)
-            .map_err(|_| "the key could not be saved to the keychain".to_owned())
+        self.report(self.vault.set(account, secret))
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
-        match Self::entry(account)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => Err("the key could not be removed from the keychain".to_owned()),
-        }
+        self.report(self.vault.delete(account))
     }
 }
 
-/// Keeps secrets in memory; used by tests so they never touch the real keychain.
+/// Keeps secrets in memory; used by tests so they never touch the real vault file.
 #[cfg(test)]
 #[derive(Default)]
 pub struct MemorySecrets(std::sync::Mutex<std::collections::HashMap<String, String>>);
@@ -88,6 +97,85 @@ mod tests {
     }
 
     #[test]
+    fn E22_C9_a_locked_vault_says_so_and_an_unlocked_one_keeps_secrets() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = std::sync::Arc::new(vault::Vault::with_params(
+            directory.path().join("vault.bin"),
+            vault::KdfParams {
+                memory_kib: 8,
+                iterations: 1,
+                lanes: 1,
+            },
+        ));
+        let store = VaultStore::new(std::sync::Arc::clone(&vault), || {});
+        let account = api_key_account("openai");
+
+        vault.create("a long password").unwrap();
+        store.set(&account, "sk-test").unwrap();
+        assert_eq!(store.get(&account), Ok(Some("sk-test".to_owned())));
+        vault.lock();
+        assert_eq!(store.get(&account), Err("vault is locked".to_owned()));
+        assert_eq!(store.set(&account, "x"), Err("vault is locked".to_owned()));
+        assert_eq!(store.delete(&account), Err("vault is locked".to_owned()));
+        vault.unlock("a long password").unwrap();
+        store.delete(&account).unwrap();
+        assert_eq!(store.get(&account), Ok(None));
+    }
+
+    #[test]
+    fn E22_C24_a_secret_asked_for_while_locked_tells_the_window() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = std::sync::Arc::new(vault::Vault::with_params(
+            directory.path().join("vault.bin"),
+            vault::KdfParams {
+                memory_kib: 8,
+                iterations: 1,
+                lanes: 1,
+            },
+        ));
+        let told = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = std::sync::Arc::clone(&told);
+        let store = VaultStore::new(std::sync::Arc::clone(&vault), move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let account = api_key_account("openai");
+
+        vault.create("a long password").unwrap();
+        store.set(&account, "sk-test").unwrap();
+        assert_eq!(told.load(std::sync::atomic::Ordering::SeqCst), 0);
+        vault.lock();
+        assert!(store.get(&account).is_err());
+        assert!(store.set(&account, "x").is_err());
+        assert_eq!(told.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn E22_C7_only_the_secret_store_and_the_unlock_commands_touch_the_vault() {
+        let allowed = ["secrets.rs", "commands.rs", "lib.rs", "lock_watch.rs"];
+        let mut stack = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let mut offenders = Vec::new();
+        while let Some(path) = stack.pop() {
+            for entry in std::fs::read_dir(&path).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                let top = path.parent().unwrap().ends_with("src");
+                if !name.ends_with(".rs") || (top && allowed.contains(&name.as_str())) {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                if text.contains("vault::") || text.contains("VaultState") {
+                    offenders.push(name);
+                }
+            }
+        }
+        assert_eq!(offenders, Vec::<String>::new());
+    }
+
+    #[test]
     fn E04_C6_no_secret_is_written_to_the_database() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("chats.db");
@@ -102,36 +190,5 @@ mod tests {
 
         let bytes = std::fs::read(&path).unwrap();
         assert!(!String::from_utf8_lossy(&bytes).contains(key));
-    }
-
-    /// Touches the real keychain, so it only runs on request: `cargo test -- --ignored keychain`.
-    #[test]
-    #[ignore = "uses the real macOS Keychain"]
-    fn E04_C5_keychain_round_trip() {
-        let account = "e02-test-account";
-        Keychain.set(account, "secret").unwrap();
-        assert_eq!(Keychain.get(account), Ok(Some("secret".to_owned())));
-        Keychain.delete(account).unwrap();
-        assert_eq!(Keychain.get(account), Ok(None));
-    }
-
-    /// A secret that an older build saved is found, replaced and removed. The account and the
-    /// secret come from the environment (a gate test seeds them with `security`); touches the real
-    /// keychain, so it only runs on request.
-    #[test]
-    #[ignore = "uses the real macOS Keychain"]
-    fn E21_C7_a_secret_saved_by_keyring_3_is_read_replaced_and_removed() {
-        let account =
-            std::env::var("E21_C7_ACCOUNT").unwrap_or_else(|_| "e21-c7-throwaway".to_owned());
-        let old = std::env::var("E21_C7_SECRET").unwrap_or_else(|_| "written-by-v3".to_owned());
-
-        assert_eq!(Keychain.get(&account), Ok(Some(old)));
-        Keychain.set(&account, "replaced-by-v4").unwrap();
-        assert_eq!(
-            Keychain.get(&account),
-            Ok(Some("replaced-by-v4".to_owned()))
-        );
-        Keychain.delete(&account).unwrap();
-        assert_eq!(Keychain.get(&account), Ok(None));
     }
 }

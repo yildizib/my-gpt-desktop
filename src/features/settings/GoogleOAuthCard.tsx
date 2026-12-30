@@ -5,7 +5,7 @@ import { useAppStore } from "../../store/use-app-store";
 
 /**
  * Google sign-in for Gemini. The user brings their own Google Cloud "Desktop" OAuth client; the
- * client and the tokens stay in the system keychain, and only the email is shown.
+ * client and the tokens stay in the encrypted vault, and only the email is shown.
  */
 export function GoogleOAuthCard() {
   const refreshModels = useAppStore((state) => state.refreshModels);
