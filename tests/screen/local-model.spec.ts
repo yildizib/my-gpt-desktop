@@ -134,7 +134,8 @@ test.describe("a local chat", () => {
       ollama: { running, models: ["llama3.2:3b"] },
     });
     await page.goto("/");
-    await page.getByLabel("Model").selectOption({ label: "llama3.2:3b (local)" });
+    await page.getByRole("combobox", { name: "Model" }).click();
+    await page.getByRole("option", { name: "llama3.2:3b (local)" }).click();
   }
 
   test("E08_C17 choosing an installed model makes the chat local and its message goes as typed", async ({
@@ -155,7 +156,7 @@ test.describe("a local chat", () => {
   test("E08_C20 a local chat is recognisable on screen", async ({ page }) => {
     await openLocalChat(page);
     await expect(page.getByText("🏠 Local only")).toBeVisible();
-    await expect(page.getByLabel("Model")).toContainText("llama3.2:3b (local)");
+    await expect(page.getByRole("combobox", { name: "Model" })).toHaveValue("llama3.2:3b (local)");
   });
 
   test("E08_C19 when Ollama is missing the chat keeps its local model and says why nothing came", async ({
@@ -168,6 +169,6 @@ test.describe("a local chat", () => {
     });
     await page.goto("/");
     await expect(page.getByText("🏠 Local only")).toBeVisible();
-    await expect(page.getByLabel("Model")).toHaveValue("ollama:llama3.2:3b");
+    await expect(page.getByRole("combobox", { name: "Model" })).toHaveValue("ollama:llama3.2:3b");
   });
 });

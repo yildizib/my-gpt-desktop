@@ -1,4 +1,5 @@
 import { groupModels } from "../../lib/providers";
+import { SearchableSelect } from "../settings/SearchableSelect";
 import { NO_MODEL } from "../../store/app-store";
 import { useAppStore } from "../../store/use-app-store";
 
@@ -31,22 +32,19 @@ export function ModelPicker() {
     ? models
     : [...models, { id: chat.model, name: chat.model }];
 
+  const items = groupModels(options).flatMap((group) =>
+    group.models.map((model) => ({ id: model.id, title: model.name, group: group.label })),
+  );
+
   return (
-    <select
-      className="pill-select"
-      aria-label="Model"
+    <SearchableSelect
+      id="chat-model"
+      label="Models"
+      inputLabel="Model"
+      variant="pill"
+      items={items}
       value={chat.model}
-      onChange={(event) => void setModel(chat.id, event.target.value)}
-    >
-      {groupModels(options).map((group) => (
-        <optgroup key={group.id} label={group.label}>
-          {group.models.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.name}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+      onChange={(id) => void setModel(chat.id, id)}
+    />
   );
 }

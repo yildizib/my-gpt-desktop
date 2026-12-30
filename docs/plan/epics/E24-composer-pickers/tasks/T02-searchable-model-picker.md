@@ -2,7 +2,7 @@
 id: T02
 epic: E24
 title: Searchable, styled model picker
-status: created
+status: in_progress
 issue: 162
 branch: feature/162/searchable-model-picker
 pr:
