@@ -207,7 +207,6 @@ export function McpServersSection({ api }: { api: ToolsApi }) {
 
   return (
     <>
-      <div className="group-title">MCP servers</div>
       <p className="sub">
         The tools of a server that is switched on are offered to the model, and each call still
         needs your approval. A server starts only when a message is sent.

@@ -59,6 +59,8 @@ export interface MockOptions {
   /** What "Test" says for an SSH host (status and message) and which tools an MCP server lists. */
   hostTest?: { status: string; message: string };
   mcpTools?: string[] | { error: string };
+  /** The first try to save an SSH password fails, as with a locked keychain. */
+  secretFailsOnce?: boolean;
   ollama?: { running: boolean; models: string[]; answer?: string };
   /** No model is offered (nothing is connected). */
   noModels?: boolean;
@@ -500,6 +502,10 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
               Number,
             );
           case "set_ssh_secret": {
+            if (initial.secretFailsOnce) {
+              initial.secretFailsOnce = false;
+              throw "The keychain is locked.";
+            }
             const secrets = JSON.parse(localStorage.getItem("mock.sshSecrets") ?? "{}");
             secrets[String(args.id)] = args.secret;
             localStorage.setItem("mock.sshSecrets", JSON.stringify(secrets));
