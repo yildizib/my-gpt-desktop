@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { chat, installTauriMock, type MockOptions } from "./tauri-mock";
+import { chooseKind, kindOptions } from "./provider-kind";
 
 async function open(page: Page, options: MockOptions = {}) {
   await installTauriMock(page, {
@@ -24,7 +25,7 @@ test("E23_C1 the Add menu lists the five kinds and disables the ones already add
 }) => {
   await open(page, { savedKeys: ["anthropic"] });
   await openAddMenu(page);
-  const options = form(page).getByLabel("Kind").locator("option");
+  const options = await kindOptions(form(page));
   expect(await options.allTextContents()).toEqual([
     "OpenAI OAuth",
     "OpenAI API",
@@ -41,7 +42,7 @@ test("E23_C2 an API key provider is added, listed, edited and deleted from its o
 }) => {
   await open(page);
   await openAddMenu(page);
-  await form(page).getByLabel("Kind").selectOption({ label: "OpenAI API" });
+  await chooseKind(form(page), "OpenAI API");
   await form(page).getByLabel("API key").fill("sk-test-value");
   await page.getByRole("button", { name: "Save key" }).click();
   await expect(row(page, "OpenAI API")).toContainText("Saved in the vault");
@@ -58,12 +59,12 @@ test("E23_C2 OAuth sign-in and an Ollama address are added with their own forms"
 }) => {
   await open(page);
   await openAddMenu(page);
-  await form(page).getByLabel("Kind").selectOption({ label: "OpenAI OAuth" });
+  await chooseKind(form(page), "OpenAI OAuth");
   await page.getByRole("button", { name: "Continue with ChatGPT" }).click();
   await expect(row(page, "OpenAI OAuth")).toContainText("Connected");
 
   await openAddMenu(page);
-  await form(page).getByLabel("Kind").selectOption({ label: "Ollama API" });
+  await chooseKind(form(page), "Ollama API");
   await expect(form(page).getByLabel("Address")).toHaveValue("http://127.0.0.1:11434");
   await form(page).getByLabel("Address").fill("http://127.0.0.1:11500");
   await page.getByRole("button", { name: "Save address" }).click();

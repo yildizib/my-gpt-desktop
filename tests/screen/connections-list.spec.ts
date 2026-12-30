@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { chat, installTauriMock, type MockOptions } from "./tauri-mock";
+import { chooseKind, kindOptions } from "./provider-kind";
 
 async function open(page: Page, options: MockOptions = {}) {
   await page.addInitScript(() => localStorage.setItem("enabledProviders", "openai,gemini,claude"));
@@ -47,7 +48,7 @@ test("E21_C20 Add provider opens a form where kinds already connected cannot be 
   await addButton(page).click();
   await expect(form(page)).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
-  const options = form(page).getByLabel("Kind").locator("option");
+  const options = await kindOptions(form(page));
   await expect(options.filter({ hasText: "OpenAI OAuth" })).toBeEnabled();
   await expect(options.filter({ hasText: "Claude API" })).toBeEnabled();
   await expect(options.filter({ hasText: "OpenAI API" })).toBeDisabled();
@@ -56,7 +57,7 @@ test("E21_C20 Add provider opens a form where kinds already connected cannot be 
 test("E21_C20 a new key is saved, listed and never shown again", async ({ page }) => {
   await open(page);
   await addButton(page).click();
-  await form(page).getByLabel("Kind").selectOption({ label: "Claude API" });
+  await chooseKind(form(page), "Claude API");
   await form(page).getByLabel("API key").fill("super-secret-value");
   await form(page).getByRole("button", { name: "Save key" }).click();
   await expect(form(page)).toHaveCount(0);

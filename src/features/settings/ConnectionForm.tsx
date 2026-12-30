@@ -5,6 +5,7 @@ import type { ConnectionKind } from "./connections";
 import { FormField } from "./FormField";
 import { FormShell } from "./FormShell";
 import { GoogleOAuthCard } from "./GoogleOAuthCard";
+import { SearchableSelect } from "./SearchableSelect";
 
 /** Adds a connection or replaces one. A saved key is never shown: the field starts empty. */
 export function ConnectionForm({
@@ -86,21 +87,23 @@ export function ConnectionForm({
       {mode === "add" && (
         <FormField label="Kind" hint="A kind that is already added cannot be added again.">
           {(control) => (
-            <select
-              {...control}
+            <SearchableSelect
+              id={control.id}
+              label="Kind"
+              items={kinds.map((item) => ({
+                id: item.id,
+                title: item.title,
+                disabled: added.includes(item.id),
+              }))}
               value={kind.id}
-              onChange={(event) => {
-                setKindId(event.target.value as ConnectionKind["id"]);
+              onBlur={control.onBlur}
+              onInput={control.onInput}
+              onChange={(id) => {
+                setKindId(id as ConnectionKind["id"]);
                 setKey("");
                 setError(null);
               }}
-            >
-              {kinds.map((item) => (
-                <option key={item.id} value={item.id} disabled={added.includes(item.id)}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
+            />
           )}
         </FormField>
       )}
