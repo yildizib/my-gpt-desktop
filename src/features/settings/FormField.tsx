@@ -14,11 +14,14 @@ export function FormField({
   label,
   hint,
   problem,
+  showProblem = false,
   children,
 }: {
   label: string;
   hint?: string;
   problem?: string;
+  /** Shows the problem from the start, for something saved that cannot be used. */
+  showProblem?: boolean;
   /** Renders the control with these properties. */
   children(control: ControlProps): ReactNode;
 }) {
@@ -30,7 +33,7 @@ export function FormField({
     <div className="form-field">
       <label htmlFor={id}>{label}</label>
       {children({ id, onBlur: touch, onInput: touch })}
-      {touched && problem ? (
+      {(touched || showProblem) && problem ? (
         <span className="form-note problem" role="alert">
           {problem}
         </span>

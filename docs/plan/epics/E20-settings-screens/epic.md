@@ -10,8 +10,9 @@ The owner can add an SSH host, an MCP server or a masking rule without looking f
 ## Design (approved by the owner on 2026-12-30)
 Problem: every saved item is an always-open form, SSH, MCP and web access are stacked in one long tab, "Add" is below the list, masking rules save while typing but the others need Save, and Delete does not ask.
 
-- **Sub-tabs.** Tools: "SSH hosts", "MCP servers", "Web access". Masking: "Rules", "Try it". The chosen sub-tab is remembered until the app closes.
+- **Sub-tabs.** Tools: "SSH hosts", "MCP servers", "Web access". The chosen sub-tab is remembered until the app closes.
 - **List.** One line per item with its main facts and its switch. The "Add" button is above the list.
+- **Masking (changed by the owner on 2026-12-30).** No sub-tabs: the pattern test is on top, the rule list is under it with "Add rule" at its head, and each line has a description, the shortened pattern, Edit and Delete.
 - **Form.** Opening a line or "Add" replaces the list with a form that has "‹ Back" on top.
 - **Same rules in all three forms.** "Save" returns to the list. "Cancel" drops the changes. "‹ Back" and every other way out ask first when there are unsaved changes. The reason for a problem is shown under its field. Delete asks first.
 
@@ -23,7 +24,8 @@ Problem: every saved item is an always-open form, SSH, MCP and web access are st
 ### Decisions left to the builder, made in this plan
 - An SSH test needs a saved host, so the button reads "Save and test" while there are changes; it saves and stays in the form. Otherwise it reads "Test".
 - A new form shows a field's problem only after the field was left or changed, so an empty form is not full of red text. Save stays disabled until the form is valid.
-- The preview in the rule form uses only the rule being edited; "Try it" uses all saved rules.
+- The preview in the rule form uses only the rule being edited; the test above the list uses all saved rules.
+- The description in a rule's line is the rule's name; the saved format gets no new field.
 
 ## Global constraints
 - The interface stays in English.
