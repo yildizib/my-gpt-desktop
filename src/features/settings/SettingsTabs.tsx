@@ -6,6 +6,7 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
   { id: "masking", label: "Masking" },
   { id: "tools", label: "Tools" },
   { id: "tags", label: "Tags" },
+  { id: "vault", label: "Vault" },
   { id: "appearance", label: "Appearance" },
 ];
 

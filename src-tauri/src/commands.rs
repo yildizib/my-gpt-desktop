@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use tauri::State;
 use tauri::ipc::Channel;
+use tauri::{Emitter, State};
 
 use crate::attachments;
 use crate::db::{Attachment, Chat, ChatTag, Folder, Message, Project, Store, Tag};
@@ -1025,6 +1025,45 @@ pub async fn vault_unlock(vault: State<'_, VaultState>, password: String) -> Res
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
+}
+
+/// Closes the vault now and tells the window, so the unlock screen comes back.
+#[tauri::command]
+pub fn vault_lock(app: tauri::AppHandle, vault: State<'_, VaultState>) -> Result<(), String> {
+    vault.0.lock();
+    app.emit("vault-locked", ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn vault_change_password(
+    vault: State<'_, VaultState>,
+    password: String,
+) -> Result<(), String> {
+    if password.chars().count() < 8 {
+        return Err("The password needs at least 8 characters.".to_owned());
+    }
+    let vault = Arc::clone(&vault.0);
+    tauri::async_runtime::spawn_blocking(move || vault.change_password(&password))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Makes a new recovery key; the old one stops working. It is returned to be shown once.
+#[tauri::command]
+pub async fn vault_new_recovery_key(vault: State<'_, VaultState>) -> Result<String, String> {
+    let vault = Arc::clone(&vault.0);
+    tauri::async_runtime::spawn_blocking(move || vault.new_recovery_key())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Deletes the vault and every secret in it; the window goes back to the create screen.
+#[tauri::command]
+pub fn vault_reset(app: tauri::AppHandle, vault: State<'_, VaultState>) -> Result<(), String> {
+    vault.0.reset().map_err(|e| e.to_string())?;
+    app.emit("vault-locked", ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
