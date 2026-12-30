@@ -2,9 +2,9 @@
 id: T04
 epic: E26
 title: General settings tab
-status: created
+status: in_progress
 issue: 175
-branch:
+branch: feature/175/general-settings
 pr:
 ---
 ## Goal
