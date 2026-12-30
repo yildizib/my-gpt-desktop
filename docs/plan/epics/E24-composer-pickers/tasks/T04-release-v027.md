@@ -16,3 +16,6 @@ v0.2.7 is built and published with E24.
 
 ## Out of scope
 - New features.
+
+## Order note (2026-12-30)
+E25 (long chats) also ships in v0.2.7, so this release runs after E25 is done.

@@ -459,6 +459,30 @@ mod tests {
         assert_eq!(texts, ["one", "two", "three"]);
     }
 
+    /// E25-C2: how long the core takes to read a big chat. Run by hand, it prints the time:
+    /// `cargo test E25_C2 -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn E25_C2_reading_a_big_chat_is_timed() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Big", None, "GPT-5").unwrap();
+        for index in 0..2000 {
+            let text = if index % 50 == 49 {
+                "x".repeat(50_000)
+            } else {
+                format!("Message {index}")
+            };
+            store.add_message(&chat.id, "user", &text).unwrap();
+        }
+        let started = std::time::Instant::now();
+        let messages = store.list_messages(&chat.id).unwrap();
+        println!(
+            "E25 list_messages: {} messages in {:?}",
+            messages.len(),
+            started.elapsed()
+        );
+    }
+
     #[test]
     fn E18_C1_a_project_with_chats_is_not_deleted_and_keeps_them() {
         let store = Store::open_in_memory().unwrap();
