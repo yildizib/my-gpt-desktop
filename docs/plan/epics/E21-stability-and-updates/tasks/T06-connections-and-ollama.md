@@ -5,7 +5,7 @@ title: Connections as a list, Ollama in its own tab
 status: done
 issue: 144
 branch: feature/144/connections-and-ollama
-pr:
+pr: 17
 ---
 ## Goal
 The user sees at a glance which accounts and keys are connected, adds, updates and deletes them like SSH hosts, MCP servers, masking rules and tags, and finds everything about Ollama in one ordered tab.
