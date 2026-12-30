@@ -33,6 +33,12 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const projects = useAppStore((state) => state.projects);
   const chats = useAppStore((state) => state.chats);
   const connections = useAppStore((state) => state.connections);
+  const models = useAppStore((state) => state.models);
+  const ollamaOn = models.some((model) => model.id.startsWith("ollama:"));
+  const connected = [
+    ...CONNECTION_LABELS.filter(([key]) => connections[key]),
+    ...(ollamaOn ? ([["ollama", "Ollama"]] as const) : []),
+  ];
   const activeChatId = useAppStore((state) => state.activeChatId);
   const expandedProjectIds = useAppStore((state) => state.expandedProjectIds);
   const expandedFolderIds = useAppStore((state) => state.expandedFolderIds);
@@ -300,14 +306,16 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
         <button type="button" className="link-btn" onClick={openSettings}>
           ⚙ Settings
         </button>
-        <div className="conn">
-          {CONNECTION_LABELS.map(([key, label]) => (
-            <span key={key} data-testid={`conn-${key}`} data-on={connections[key]}>
-              <i className={connections[key] ? "dot on" : "dot"} />
-              {label}
-            </span>
-          ))}
-        </div>
+        {connected.length > 0 && (
+          <div className="conn">
+            {connected.map(([key, label]) => (
+              <span key={key} data-testid={`conn-${key}`} data-on="true">
+                <i className="dot on" />
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </aside>
   );

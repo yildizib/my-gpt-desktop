@@ -106,7 +106,7 @@ test("E21_C21 Delete asks first, then removes the key; the list and the sidebar 
   await row(page, "Gemini API key").getByRole("button", { name: "Delete" }).click();
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.getByTestId("conn-gemini")).toHaveAttribute("data-on", "false");
+  await expect(page.getByTestId("conn-gemini")).toHaveCount(0);
 });
 
 test("E21_C21 Delete of the OpenAI OAuth signs out", async ({ page }) => {
@@ -117,5 +117,5 @@ test("E21_C21 Delete of the OpenAI OAuth signs out", async ({ page }) => {
     .getByRole("button", { name: "Delete" })
     .click();
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.getByTestId("conn-openai")).toHaveAttribute("data-on", "false");
+  await expect(page.getByTestId("conn-openai")).toHaveCount(0);
 });
