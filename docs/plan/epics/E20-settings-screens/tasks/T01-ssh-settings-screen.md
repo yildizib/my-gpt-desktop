@@ -2,10 +2,10 @@
 id: T01
 epic: E20
 title: Build the sub-tabs, the shared form parts and the SSH screen
-status: in_progress
+status: completed
 issue: 132
 branch: feature/132/ssh-settings-screen
-pr:
+pr: 7
 ---
 ## Goal
 The Tools tab is split into sub-tabs, and SSH hosts are a short list with a separate form.
