@@ -2,7 +2,7 @@
 id: T04
 epic: E20
 title: Release v0.2.4
-status: created
+status: in_progress
 issue: 135
 branch: feature/135/release-0-2-4
 pr:
