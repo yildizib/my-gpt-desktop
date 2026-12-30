@@ -1,7 +1,5 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { isLocalModel } from "../../lib/local-models";
-import { withSegments } from "../../lifecycle/compaction";
-import { contextUse, formatTokens } from "../../lifecycle/context-budget";
 import { useAppStore } from "../../store/use-app-store";
 import { ChatTags } from "../tags/ChatTags";
 
@@ -11,29 +9,7 @@ export function ChatHeader() {
   const renameChat = useAppStore((state) => state.renameChat);
   const deleteChat = useAppStore((state) => state.deleteChat);
   const openExport = useAppStore((state) => state.openExport);
-  const compactNow = useAppStore((state) => state.compactNow);
-  const messages = useAppStore((state) =>
-    state.activeChatId ? state.messagesByChat[state.activeChatId] : undefined,
-  );
-  const summaries = useAppStore((state) =>
-    state.activeChatId ? state.summariesByChat[state.activeChatId] : undefined,
-  );
-  const busy = useAppStore(
-    (state) => state.activeChatId !== null && state.answeringChatIds.includes(state.activeChatId),
-  );
   const [draft, setDraft] = useState<string | null>(null);
-  const model = chat?.model ?? "";
-  const use = useMemo(() => {
-    const sent = withSegments(
-      summaries ?? [],
-      (messages ?? []).filter((message) => message.id > 0 || message.text !== ""),
-    );
-    return contextUse(
-      sent.map((message) => ({ role: message.role, content: message.text })),
-      model,
-    );
-  }, [messages, summaries, model]);
-
   if (!chat) return <div className="head" />;
   const chatId = chat.id;
 
@@ -81,25 +57,6 @@ export function ChatHeader() {
         />
       )}
       <ChatTags chatId={chatId} />
-      {(messages?.length ?? 0) > 0 && (
-        <span
-          className={`ctx-use ${use.needsCompaction ? "warn" : ""}`}
-          title="How much of the model's context this chat uses (an estimate)"
-        >
-          {formatTokens(use.tokens)} / {formatTokens(use.limit)}
-        </span>
-      )}
-      {(messages?.length ?? 0) > 6 && (
-        <button
-          type="button"
-          className="btn ghost small"
-          disabled={busy}
-          title="Summarize the older messages now"
-          onClick={() => void compactNow(chatId)}
-        >
-          Compact now
-        </button>
-      )}
       <button
         type="button"
         className="icon-btn"

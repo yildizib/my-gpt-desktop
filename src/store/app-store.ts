@@ -35,7 +35,12 @@ import {
 } from "../lifecycle/compaction";
 import type { CompactionSettings } from "../lifecycle/compaction-settings";
 import { DEFAULT_COMPACTION } from "../lifecycle/compaction-settings";
-import { contextLimit, contextUse } from "../lifecycle/context-budget";
+import {
+  contextLimit,
+  contextUse,
+  estimateRequestTokens,
+  formatTokens,
+} from "../lifecycle/context-budget";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
 import { buildTreeExport } from "../lifecycle/export-tree";
 import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
@@ -177,6 +182,8 @@ export interface AppState {
   /** The saved summary of the older messages, by chat. */
   /** The active summary segments of each chat read so far, oldest first (E26-C3). */
   summariesByChat: Record<string, SummarySegment[]>;
+  /** What the last `/compact` of a chat did, or why it did not run (E26-C7). */
+  compactNotes: Record<string, string>;
   /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
   approvals: ToolApproval[];
   /** The first of them: the one the dialog shows. */
@@ -239,8 +246,11 @@ export interface AppState {
   /** Clears the search text and the tag filter. */
   clearFilter(): Promise<void>;
   loadMessages(chatId: string): Promise<void>;
-  /** Summarizes the older messages of a chat now, whatever the threshold (E25-C16). */
-  compactNow(chatId: string): Promise<void>;
+  /**
+   * Summarizes the older messages of a chat now, whatever the threshold (`/compact`, E26-C7); the
+   * instructions are added to the summary request of this run only (E26-C8).
+   */
+  compactNow(chatId: string, instructions?: string): Promise<void>;
   /** Attaches files to the open chat; a refused file adds its reason, the others still attach. */
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
@@ -903,6 +913,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       answeringChatIds: [],
       answerErrors: {},
       summariesByChat: {},
+      compactNotes: {},
       approvals: [],
       pendingApproval: null,
       reviewByChat: {},
@@ -1587,16 +1598,41 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           set({ summariesByChat: { ...get().summariesByChat, [chatId]: segments } });
         }),
 
-      compactNow: (chatId) =>
+      compactNow: (chatId, instructions) =>
         run(async () => {
-          if (answers.has(chatId)) return;
+          const note = (text: string) =>
+            set({ compactNotes: { ...get().compactNotes, [chatId]: text } });
+          if (answers.has(chatId)) {
+            note("Wait until the answer is done, then compact.");
+            return;
+          }
           const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
           if (!vault) return;
           const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
           set({ answerErrors: without(get().answerErrors, chatId) });
-          await historyToSend(chatId, vault, isLocalModel(model), new AbortController().signal, {
-            force: true,
-          });
+          const tokensOf = (entries: Pick<ChatMessage, "role" | "text">[]) =>
+            estimateRequestTokens(entries.map((item) => ({ role: item.role, content: item.text })));
+          const segments = await api.listSummaries(chatId);
+          const newest = segments[segments.length - 1]?.upto ?? 0;
+          const before = tokensOf(
+            withSegments(segments, await api.listMessagesAfter(chatId, newest)),
+          );
+          note("Summarizing the earlier messages…");
+          const sent = await historyToSend(
+            chatId,
+            vault,
+            isLocalModel(model),
+            new AbortController().signal,
+            { force: true, ...(instructions?.trim() ? { instructions } : {}) },
+          );
+          const now = get().summariesByChat[chatId] ?? [];
+          if ((now[now.length - 1]?.upto ?? 0) === newest) {
+            set({ compactNotes: without(get().compactNotes, chatId) }); // the error says why
+            return;
+          }
+          note(
+            `Earlier messages summarized · ${formatTokens(before)} → ${formatTokens(tokensOf(sent))} tokens`,
+          );
         }),
 
       sendMessage: async (text, chatId = get().activeChatId) => {
@@ -1607,6 +1643,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
         // from here on the chat counts as being answered, so a second Enter sends nothing
         const controller = startAnswer(chatId);
+        set({ compactNotes: without(get().compactNotes, chatId) }); // the note was about before
         try {
           await answer(chatId, trimmed, controller);
         } catch (error) {
