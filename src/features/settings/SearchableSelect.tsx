@@ -1,10 +1,12 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 
 export interface SelectItem {
   id: string;
   title: string;
   /** Shown but cannot be chosen. */
   disabled?: boolean;
+  /** A heading shown above the first item of each run of items with the same group. */
+  group?: string;
 }
 
 /**
@@ -19,6 +21,8 @@ export function SearchableSelect({
   onChange,
   onBlur,
   onInput,
+  inputLabel,
+  variant,
 }: {
   id: string;
   label: string;
@@ -27,6 +31,10 @@ export function SearchableSelect({
   onChange(id: string): void;
   onBlur?(): void;
   onInput?(): void;
+  /** The accessible name of the text box, when no <label> points at it. */
+  inputLabel?: string;
+  /** "pill": a compact rounded box whose list opens upwards (the composer). */
+  variant?: "pill";
 }) {
   const listId = useId();
   const chosen = items.find((item) => item.id === value);
@@ -86,10 +94,11 @@ export function SearchableSelect({
   }
 
   return (
-    <div className="combo">
+    <div className={variant === "pill" ? "combo pill up" : "combo"}>
       <input
         id={id}
         role="combobox"
+        aria-label={inputLabel}
         aria-expanded={open}
         aria-controls={listId}
         aria-activedescendant={open && shown[active] ? `${listId}-${shown[active].id}` : undefined}
@@ -117,23 +126,29 @@ export function SearchableSelect({
         <div className="combo-list" id={listId} role="listbox" aria-label={label}>
           {shown.length === 0 && <div className="combo-empty">No match</div>}
           {shown.map((item, index) => (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard works from the text box
-            <div
-              key={item.id}
-              id={`${listId}-${item.id}`}
-              role="option"
-              tabIndex={-1}
-              aria-selected={item.id === value}
-              aria-disabled={item.disabled ? "true" : undefined}
-              className={`combo-option${index === active ? " active" : ""}${
-                item.id === value ? " chosen" : ""
-              }`}
-              onMouseEnter={() => !item.disabled && setActive(index)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(item)}
-            >
-              {item.title}
-            </div>
+            <Fragment key={item.id}>
+              {item.group && item.group !== shown[index - 1]?.group && (
+                <div className="combo-group" role="presentation">
+                  {item.group}
+                </div>
+              )}
+              {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard works from the text box */}
+              <div
+                id={`${listId}-${item.id}`}
+                role="option"
+                tabIndex={-1}
+                aria-selected={item.id === value}
+                aria-disabled={item.disabled ? "true" : undefined}
+                className={`combo-option${index === active ? " active" : ""}${
+                  item.id === value ? " chosen" : ""
+                }`}
+                onMouseEnter={() => !item.disabled && setActive(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(item)}
+              >
+                {item.title}
+              </div>
+            </Fragment>
           ))}
         </div>
       )}

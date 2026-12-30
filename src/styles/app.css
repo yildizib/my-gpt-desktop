@@ -1809,6 +1809,44 @@ table.map td {
   color: var(--muted);
 }
 
+.combo-group {
+  padding: 8px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* the composer's compact box: a rounded pill whose list opens upwards */
+.combo.pill {
+  display: inline-block;
+  width: 230px;
+}
+
+.combo.pill input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 5px 28px 5px 12px;
+  text-overflow: ellipsis;
+  outline: 0;
+}
+
+.combo.pill input:focus {
+  border-color: var(--accent);
+}
+
+.combo.up .combo-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 340px;
+}
+
 /* the line is always there, so a problem that appears does not move the buttons below */
 .form-note {
   min-height: 18px;
