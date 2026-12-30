@@ -2,7 +2,7 @@
 id: T03
 epic: E22
 title: Lock the vault on screen lock and sleep
-status: created
+status: in_progress
 issue: 150
 branch: feature/150/auto-lock
 pr:

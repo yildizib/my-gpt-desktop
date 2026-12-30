@@ -77,3 +77,20 @@ test("E22_C9 a secret read that finds the vault locked shows the unlock screen",
   await dialog(page).getByRole("button", { name: "Unlock" }).click();
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test("E22_C10 a screen lock event brings back the unlock screen", async ({ page }) => {
+  await installTauriMock(page, {
+    chats: [chat("c1", "First chat")],
+    vault: { state: "unlocked", password: "right-password" },
+  });
+  await page.goto("/");
+  await expect(dialog(page)).toHaveCount(0);
+
+  await page.evaluate(() =>
+    (window as unknown as { __emitVaultLocked: () => void }).__emitVaultLocked(),
+  );
+  await expect(dialog(page).getByText("Unlock your vault")).toBeVisible();
+  await dialog(page).getByLabel("Password").fill("right-password");
+  await dialog(page).getByRole("button", { name: "Unlock" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+});

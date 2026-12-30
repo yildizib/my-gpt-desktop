@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn E22_C7_only_the_secret_store_and_the_unlock_commands_touch_the_vault() {
-        let allowed = ["secrets.rs", "commands.rs", "lib.rs"];
+        let allowed = ["secrets.rs", "commands.rs", "lib.rs", "lock_watch.rs"];
         let mut stack = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
         let mut offenders = Vec::new();
         while let Some(path) = stack.pop() {
