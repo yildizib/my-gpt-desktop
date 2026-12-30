@@ -8,9 +8,9 @@ import { AppearanceTab } from "./AppearanceTab";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { connectionCards } from "./connections";
 import { GoogleOAuthCard } from "./GoogleOAuthCard";
-import { LocalModelCard } from "./LocalModelCard";
 import { MaskingTab } from "./MaskingTab";
 import { OAuthCard } from "./OAuthCard";
+import { OllamaTab } from "./OllamaTab";
 import { SettingsTabs } from "./SettingsTabs";
 import { TagsTab } from "./TagsTab";
 import { ToolsTab } from "./ToolsTab";
@@ -88,8 +88,6 @@ function ConnectionsTab() {
       {PROVIDERS.filter((provider) => enabledProviders().includes(provider.key)).map((provider) => (
         <ProviderConnections key={provider.id} provider={provider} />
       ))}
-      <div className="group-title flush">Local model</div>
-      <LocalModelCard />
     </>
   );
 }
@@ -109,6 +107,7 @@ export function SettingsPage() {
         <div className="wrap">
           <SettingsTabs active={tab} onSelect={setSettingsTab} />
           {tab === "connections" && <ConnectionsTab />}
+          {tab === "ollama" && <OllamaTab />}
           {tab === "masking" && <MaskingTab />}
           {tab === "tools" && <ToolsTab />}
           {tab === "tags" && <TagsTab />}
