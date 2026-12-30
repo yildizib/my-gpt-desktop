@@ -1,18 +1,32 @@
+import { groupOf, RULE_GROUPS } from "../../lifecycle/default-rules";
 import { type MaskingRule, validateRule } from "../../lifecycle/masking-rules";
 
-/** The saved rules, one line each. */
-export function RuleList({
-  rules,
-  onSwitch,
-  onEdit,
-  onDelete,
-}: {
-  rules: MaskingRule[];
+/** The saved rules in their groups, one line each. A group without rules is not shown. */
+export function RuleList({ rules, ...actions }: RuleActions & { rules: MaskingRule[] }) {
+  return RULE_GROUPS.map((group) => {
+    const members = rules.filter((rule) => groupOf(rule) === group);
+    if (members.length === 0) return null;
+    return (
+      <section key={group} aria-label={group}>
+        <h4 className="rule-group">
+          {group}
+          <span className="item-kind">
+            {members.filter((rule) => rule.enabled).length} of {members.length} on
+          </span>
+        </h4>
+        <RuleRows rules={members} {...actions} />
+      </section>
+    );
+  });
+}
+
+interface RuleActions {
   onSwitch(rule: MaskingRule): void;
   onEdit(rule: MaskingRule): void;
   onDelete(rule: MaskingRule): void;
-}) {
-  if (rules.length === 0) return null;
+}
+
+function RuleRows({ rules, onSwitch, onEdit, onDelete }: RuleActions & { rules: MaskingRule[] }) {
   return (
     <div className="items">
       {rules.map((rule) => (

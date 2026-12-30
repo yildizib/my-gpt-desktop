@@ -58,9 +58,9 @@ describe("E09_C2 saving and loading the rules", () => {
 
   it("keeps a list the user emptied empty, and drops entries of the wrong shape", () => {
     expect(loadRules(memoryStorage("[]"))).toEqual([]);
-    expect(loadRules(memoryStorage(JSON.stringify([custom(), { id: 1 }, null])))).toEqual([
-      custom(),
-    ]);
+    const storage = memoryStorage();
+    saveRules([custom(), { id: 1 }, null] as MaskingRule[], storage);
+    expect(loadRules(storage)).toEqual([custom()]);
   });
 });
 

@@ -30,6 +30,7 @@ Problem: every saved item is an always-open form, SSH, MCP and web access are st
 
 ## Global constraints
 - The interface stays in English.
+- T06 adds default masking rules and the `(?<value>…)` group (asked for by the owner on 2026-12-30).
 - No change in the Rust core, the `ToolsApi` interface, the saved formats, the keychain entries or the tool approvals.
 - No new dependency. Colours and sizes come from the existing variables in `src/styles/app.css`; light and dark themes both work.
 - Existing screen tests (E06, E09, E12, E18_C7) get new steps to reach the form. Their assertions stay, none is deleted, skipped or loosened.
@@ -45,6 +46,7 @@ Problem: every saved item is an always-open form, SSH, MCP and web access are st
 - T02 MCP screen (#133)
 - T03 Masking screen (#134)
 - T05 Tags screen (#136)
+- T06 More default masking rules, in groups (#137)
 - T04 Release v0.2.4 (#135)
 
 T01 comes first; T02, T03 and T05 use its shared parts; T04 is last. Sub-task files with acceptance criteria are in `tasks/`.

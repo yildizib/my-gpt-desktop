@@ -93,7 +93,7 @@ export function RuleForm({
         </div>
         <FormField
           label="Pattern"
-          hint="A regular expression; capital and small letters are the same."
+          hint="A regular expression; capital and small letters are the same. To mask only a part of the match, write that part as (?<value>…)."
           problem={problems.pattern}
           showProblem={saved !== null}
         >

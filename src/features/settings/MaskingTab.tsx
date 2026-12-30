@@ -100,7 +100,7 @@ export function MaskingTab() {
       {restoring && (
         <ConfirmDialog
           title="Restore the default rules?"
-          text="The rules you added or changed are removed, and the three default rules come back."
+          text="The rules you added or changed are removed, and the default rules come back."
           confirmLabel="Restore defaults"
           cancelLabel="Cancel"
           onCancel={() => setRestoring(false)}
