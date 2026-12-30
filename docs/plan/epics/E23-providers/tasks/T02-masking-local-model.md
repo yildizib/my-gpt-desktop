@@ -2,7 +2,7 @@
 id: T02
 epic: E23
 title: Local model section in the Masking tab
-status: in_progress
+status: completed
 issue: 155
 branch: feature/155/masking-local-model
 pr:

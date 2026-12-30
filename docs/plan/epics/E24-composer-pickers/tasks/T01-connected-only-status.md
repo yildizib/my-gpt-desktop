@@ -2,7 +2,7 @@
 id: T01
 epic: E24
 title: Show only connected providers in the sidebar status
-status: in_progress
+status: completed
 issue: 161
 branch: feature/161/connected-only-status
 pr:

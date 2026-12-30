@@ -2,7 +2,7 @@
 id: T03
 epic: E23
 title: Grouped model picker
-status: in_progress
+status: completed
 issue: 156
 branch: feature/156/grouped-picker
 pr:
