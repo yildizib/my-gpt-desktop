@@ -18,6 +18,7 @@ describe("E20_C21 the version is 0.2.4 everywhere and the release notes describe
     expect(notes).toContain("MCP servers");
     expect(notes).toContain("Masking rules");
     expect(notes).toContain("Add tag");
+    expect(notes).toContain("More default masking rules");
     expect(notes).toContain("## What to check on a real machine");
   });
 });
