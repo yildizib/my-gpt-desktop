@@ -27,6 +27,7 @@ export function createMemoryChatApi(
   let chatTags: ChatTag[] = [...(seed.chatTags ?? [])];
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
+  const summaries = new Map<string, { text: string; upto: number }>();
   let nextId = 1;
   let attachments: Attachment[] = [];
   let nextAttachment = 1;
@@ -143,6 +144,12 @@ export function createMemoryChatApi(
       chats = chats.map((chat) =>
         chat.id === id ? { ...chat, title, titleSource: "user" } : chat,
       );
+    },
+    async setSummary(chatId, text, upto) {
+      summaries.set(chatId, { text, upto });
+    },
+    async getSummary(chatId) {
+      return summaries.get(chatId) ?? null;
     },
     async setAutoTitle(id, title) {
       const target = chats.find((chat) => chat.id === id);

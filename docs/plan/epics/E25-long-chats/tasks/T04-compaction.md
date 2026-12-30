@@ -2,7 +2,7 @@
 id: T04
 epic: E25
 title: Compact the older history
-status: created
+status: in_progress
 issue: 169
 branch: feature/169/compaction
 pr:

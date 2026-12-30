@@ -140,6 +140,10 @@ export interface ChatApi {
   renameChat(id: string, title: string): Promise<void>;
   /** Gives a chat the title the AI made; false when the title is not the starting one any more. */
   setAutoTitle(id: string, title: string): Promise<boolean>;
+  /** Saves the summary of the older messages and the id of the last message it covers (E25-C12). */
+  setSummary(chatId: string, text: string, upto: number): Promise<void>;
+  /** The saved summary of a chat, if there is one. */
+  getSummary(chatId: string): Promise<{ text: string; upto: number } | null>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   /** Copies a file under the chat; rejects with the reason when the file is refused. */
