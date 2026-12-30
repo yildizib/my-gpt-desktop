@@ -32,11 +32,15 @@ async function longestFreezeDuring(page: Page, action: () => Promise<void>) {
     requestAnimationFrame(tick);
   });
   await action();
-  return page.evaluate(() => {
-    const state = (window as unknown as Record<string, { worst: number; stop: boolean }>).__frames;
+  const gaps = await page.evaluate(() => {
+    const state = (
+      window as unknown as Record<string, { worst: number; stop: boolean; send: number }>
+    ).__frames;
     state.stop = true;
-    return state.worst;
+    return { send: state.send, stream: state.worst };
   });
+  console.log(`E25 gaps ${JSON.stringify(gaps)}`);
+  return Math.max(gaps.send, gaps.stream);
 }
 
 /** Sends a message; returns how long the first streamed text took to show. */
@@ -46,6 +50,12 @@ async function streamOneAnswer(page: Page) {
   await page.keyboard.press("Enter");
   await expect(page.getByText("streamed line 0")).toBeVisible({ timeout: 30_000 });
   const firstText = Date.now() - sent;
+  // the gap seen until now belongs to sending; the rest is the streaming itself
+  await page.evaluate(() => {
+    const state = (window as unknown as Record<string, { worst: number; send: number }>).__frames;
+    state.send = state.worst;
+    state.worst = 0;
+  });
   await expect(page.getByText("streamed line 39")).toBeVisible({ timeout: 30_000 });
   return firstText;
 }
@@ -72,7 +82,7 @@ test("E25_C2 the open and stream times of the big chat are measured and recorded
   expect(opened).toBeGreaterThan(0);
 });
 
-test("E25_C3 the big chat opens in under 1 s and does not freeze while streaming", async ({
+test("E25_C3 E25_C7 the big chat opens in under 1 s and does not freeze while streaming", async ({
   page,
 }) => {
   const opened = await openBigChat(page);

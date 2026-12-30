@@ -29,6 +29,28 @@ export class OutboundBlockedError extends Error {
   }
 }
 
+/** How many messages are masked before the screen gets a turn (E25-C5): a long chat must not freeze it. */
+const YIELD_EVERY = 25;
+
+/**
+ * Masked text by original text, per vault. The same text masks to the same output as long as the
+ * vault and the rules are the same, so a long chat does not mask its whole history on every request.
+ * A new value in the vault (or other rules) starts the cache again.
+ */
+const maskedCache = new WeakMap<
+  MaskVault,
+  { size: number; rules: readonly MaskingRule[] | undefined; texts: Map<string, string> }
+>();
+
+function cacheFor(vault: MaskVault, rules: readonly MaskingRule[] | undefined) {
+  const size = vault.entries().length;
+  const found = maskedCache.get(vault);
+  if (found && found.size === size && found.rules === rules) return found.texts;
+  const texts = new Map<string, string>();
+  maskedCache.set(vault, { size, rules, texts });
+  return texts;
+}
+
 /**
  * The messages that leave the machine. With masking on, the whole history is masked again on every
  * request (ADR 0002); with it off, the messages go as typed. Gates may still refuse the request.
@@ -57,12 +79,20 @@ export async function buildOutbound(options: {
     }
   }
 
+  // only the built-in masking is cached; a custom pipeline may do anything
+  const cache =
+    options.maskingEnabled && !options.pipeline ? cacheFor(options.vault, options.rules) : null;
   const messages: OutboundMessage[] = [];
+  let transformed = 0;
   for (const message of options.history) {
-    messages.push({
-      role: message.role,
-      content: await pipeline.runTransform("input:transform", message.text),
-    });
+    let content = cache?.get(message.text);
+    if (content === undefined) {
+      if (transformed++ % YIELD_EVERY === YIELD_EVERY - 1) await new Promise((r) => setTimeout(r));
+      content = await pipeline.runTransform("input:transform", message.text);
+      // a value found while masking changes the vault, which starts the cache again at the next request
+      cache?.set(message.text, content);
+    }
+    messages.push({ role: message.role, content });
   }
   const outcome = await pipeline.runGate("request:before", messages);
   if (!outcome.allowed) throw new OutboundBlockedError(outcome.reason, outcome.hookId);
