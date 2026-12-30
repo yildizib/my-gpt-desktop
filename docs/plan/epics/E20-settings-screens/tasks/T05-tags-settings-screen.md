@@ -2,10 +2,10 @@
 id: T05
 epic: E20
 title: Build the Tags screen as a list with a separate form
-status: in_progress
+status: completed
 issue: 136
 branch: feature/136/tags-settings-screen
-pr:
+pr: 10
 ---
 ## Goal
 Tags are managed the same way as hosts, servers and rules, and none is changed or deleted by accident.
