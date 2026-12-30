@@ -1892,6 +1892,10 @@ table.map td {
   margin: 0;
 }
 
+.section-head {
+  margin: 22px 0 6px;
+}
+
 .tab-head .sp {
   flex: 1;
 }
