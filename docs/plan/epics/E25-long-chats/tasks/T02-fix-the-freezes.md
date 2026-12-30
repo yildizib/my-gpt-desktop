@@ -2,7 +2,7 @@
 id: T02
 epic: E25
 title: Fix the freezes in big chats
-status: in_progress
+status: completed
 issue: 167
 branch: feature/167/fix-the-freezes
 pr:

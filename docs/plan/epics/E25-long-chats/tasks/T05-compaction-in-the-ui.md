@@ -2,7 +2,7 @@
 id: T05
 epic: E25
 title: Compaction in the UI
-status: created
+status: completed
 issue: 170
 branch: feature/170/compaction-ui
 pr:

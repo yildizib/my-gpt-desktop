@@ -2,7 +2,7 @@
 id: T01
 epic: E25
 title: Reproduce and measure the freeze
-status: in_progress
+status: completed
 issue: 166
 branch: feature/166/reproduce-and-measure
 pr:
