@@ -141,6 +141,10 @@ pub fn limit_text(text: String) -> ExtractedText {
 
 /// The text of a PDF, page by page in order, each page marked. A PDF with no text at all (a scan)
 /// comes back with a note; a password-protected or damaged one is refused with the reason.
+pub fn read_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
+    extract_pdf(bytes)
+}
+
 fn extract_pdf(bytes: &[u8]) -> Result<ExtractedText, String> {
     // a damaged file can make the reader panic; that is a refusal, not a crash
     let pages = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem_by_pages(bytes))
