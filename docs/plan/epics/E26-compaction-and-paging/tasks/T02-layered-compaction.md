@@ -5,7 +5,7 @@ title: Layered compaction from the delta
 status: in_progress
 issue: 173
 branch: feature/173/layered-compaction
-pr:
+pr: 49
 ---
 ## Goal
 The request carries the active segments and the messages after them, and a compaction summarizes only the delta.
