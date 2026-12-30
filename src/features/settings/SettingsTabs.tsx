@@ -1,8 +1,7 @@
 import type { SettingsTab } from "../../store/app-store";
 
 const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
-  { id: "connections", label: "Connections" },
-  { id: "ollama", label: "Ollama" },
+  { id: "providers", label: "Providers" },
   { id: "masking", label: "Masking" },
   { id: "tools", label: "Tools" },
   { id: "tags", label: "Tags" },

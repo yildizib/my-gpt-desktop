@@ -16,7 +16,7 @@ export function ModelPicker() {
         type="button"
         className="pill-select"
         onClick={() => {
-          setSettingsTab("connections");
+          setSettingsTab("providers");
           openSettings();
         }}
       >

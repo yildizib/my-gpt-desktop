@@ -74,6 +74,8 @@ export interface MockOptions {
   /** Saving an API key fails with this reason. */
   failKeySave?: string;
   ollama?: { running: boolean; models: string[]; answer?: string };
+  /** The models the core offers; the default is one OpenAI model. */
+  models?: { id: string; name: string }[];
   /** No model is offered (nothing is connected). */
   noModels?: boolean;
   /**
@@ -489,7 +491,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             );
             return null;
           case "list_models":
-            return initial.noModels ? [] : [{ id: "gpt-5", name: "GPT-5" }];
+            return initial.noModels ? [] : (initial.models ?? [{ id: "gpt-5", name: "GPT-5" }]);
           case "oauth_status":
             return { signedIn: chatgptEmail !== null, email: chatgptEmail };
           case "oauth_sign_in":

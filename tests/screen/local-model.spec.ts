@@ -8,7 +8,7 @@ async function openCard(
   await installTauriMock(page, { chats: [chat("c1", "First chat")], ollama });
   await page.goto("/");
   await page.getByRole("button", { name: /Settings/ }).click();
-  await page.getByRole("tab", { name: "Ollama" }).click();
+  await page.getByRole("tab", { name: "Masking" }).click();
 }
 
 test("E08_C6 the Settings panel has a local model card with a switch, an address and a model picker", async ({
@@ -68,7 +68,7 @@ test("E08_C9 the choices are restored after a restart", async ({ page }) => {
 
   await page.reload();
   await page.getByRole("button", { name: /Settings/ }).click();
-  await page.getByRole("tab", { name: "Ollama" }).click();
+  await page.getByRole("tab", { name: "Masking" }).click();
   await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -95,7 +95,7 @@ test("E08_C22 the edited skill is restored after a restart and can be reset", as
 
   await page.reload();
   await page.getByRole("button", { name: /Settings/ }).click();
-  await page.getByRole("tab", { name: "Ollama" }).click();
+  await page.getByRole("tab", { name: "Masking" }).click();
   await expect(page.getByLabel("Masking rule text", { exact: true })).toHaveValue(
     "Mask only customer names.",
   );

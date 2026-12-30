@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { loadLocalModelSettings, saveLocalModelSettings } from "../../lib/local-model-settings";
 import { tauriChatApi } from "../../lib/tauri-chat-api";
 import type { ConnectionKind } from "./connections";
 import { FormField } from "./FormField";
@@ -9,19 +10,26 @@ import { GoogleOAuthCard } from "./GoogleOAuthCard";
 export function ConnectionForm({
   mode,
   kinds,
+  added = [],
   onDone,
   onClose,
 }: {
   mode: "add" | "update";
   kinds: ConnectionKind[];
+  /** The kinds that already exist; the Add menu shows them, but they cannot be chosen again. */
+  added?: ConnectionKind["id"][];
   /** The connection was made or replaced. */
   onDone(): void;
   /** The form was left without a change. */
   onClose(): void;
 }) {
-  const [kindId, setKindId] = useState(kinds[0]?.id ?? "");
+  const [kindId, setKindId] = useState(
+    (kinds.find((item) => !added.includes(item.id)) ?? kinds[0])?.id ?? "",
+  );
   const kind = kinds.find((item) => item.id === kindId) ?? kinds[0];
   const [key, setKey] = useState("");
+  const [address, setAddress] = useState(() => loadLocalModelSettings().address);
+  const [allowRemote, setAllowRemote] = useState(() => loadLocalModelSettings().allowRemote);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
@@ -49,7 +57,7 @@ export function ConnectionForm({
   }, []);
 
   async function saveKey() {
-    if (!kind) return;
+    if (!kind || kind.provider === "ollama") return;
     setError(null);
     try {
       await tauriChatApi.saveApiKey(kind.provider, key);
@@ -60,13 +68,23 @@ export function ConnectionForm({
     }
   }
 
+  function saveAddress() {
+    saveLocalModelSettings({
+      ...loadLocalModelSettings(),
+      enabled: true,
+      address: address.trim(),
+      allowRemote,
+    });
+    onDone();
+  }
+
   if (!kind) return null;
-  const title = mode === "add" ? "Add connection" : `Update ${kind.title}`;
+  const title = mode === "add" ? "Add provider" : `Edit ${kind.title}`;
 
   return (
     <FormShell title={title} dirty={key !== ""} testId="connection-form" onBack={onClose}>
       {mode === "add" && (
-        <FormField label="Kind" hint="Only what is not connected yet is offered.">
+        <FormField label="Kind" hint="A kind that is already added cannot be added again.">
           {(control) => (
             <select
               {...control}
@@ -78,7 +96,7 @@ export function ConnectionForm({
               }}
             >
               {kinds.map((item) => (
-                <option key={item.id} value={item.id}>
+                <option key={item.id} value={item.id} disabled={added.includes(item.id)}>
                   {item.title}
                 </option>
               ))}
@@ -89,6 +107,38 @@ export function ConnectionForm({
       <p className="sub">{kind.description}</p>
       {kind.id === "google" ? (
         <GoogleOAuthCard />
+      ) : kind.method === "address" ? (
+        <>
+          <FormField label="Address" hint="Where Ollama listens. The default is this computer.">
+            {(control) => (
+              <input
+                {...control}
+                autoComplete="off"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+              />
+            )}
+          </FormField>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={allowRemote}
+              onChange={(event) => setAllowRemote(event.target.checked)}
+            />{" "}
+            Allow a server on another computer
+          </label>
+          <p className="warn-line">It will see your real text.</p>
+          <div className="field end">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={address.trim() === ""}
+              onClick={saveAddress}
+            >
+              Save address
+            </button>
+          </div>
+        </>
       ) : kind.method === "oauth" ? (
         <div className="field end">
           {waiting ? (

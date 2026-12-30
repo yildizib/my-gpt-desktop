@@ -20,22 +20,14 @@ async function open(page: Page, saved?: string) {
   await page.getByRole("button", { name: /Settings/ }).click();
 }
 
-const tab = (page: Page) => page.getByRole("tab", { name: "Ollama" });
+const tab = (page: Page) => page.getByRole("tab", { name: "Masking" });
 
-test("E21_C22 Ollama has its own tab and nothing of it is left in Connections", async ({
+test("E21_C22 the local model settings live in the Masking tab and nothing of them is in Providers", async ({
   page,
 }) => {
   await open(page);
   const names = await page.getByRole("tab").allTextContents();
-  expect(names).toEqual([
-    "Connections",
-    "Ollama",
-    "Masking",
-    "Tools",
-    "Tags",
-    "Vault",
-    "Appearance",
-  ]);
+  expect(names).toEqual(["Providers", "Masking", "Tools", "Tags", "Vault", "Appearance"]);
   await expect(page.getByRole("switch", { name: "Use a local model" })).toHaveCount(0);
   await expect(page.locator(".wrap")).not.toContainText("Local model");
   await expect(page.getByLabel("Ollama address")).toHaveCount(0);
