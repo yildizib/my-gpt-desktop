@@ -2,7 +2,7 @@
 id: T03
 epic: E26
 title: /compact in the chat and the header cleanup
-status: in_progress
+status: completed
 issue: 174
 branch: feature/174/compact-command
 pr: 50

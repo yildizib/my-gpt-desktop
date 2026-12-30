@@ -124,7 +124,8 @@ export interface ToolApproval {
 
 const DEFAULT_MAX_TOOL_ROUNDS = 8;
 
-export type SettingsTab = "providers" | "masking" | "tools" | "tags" | "vault" | "appearance";
+export type SettingsTab =
+  "general" | "providers" | "masking" | "tools" | "tags" | "vault" | "appearance";
 
 /** The parts of the Tools settings tab. */
 export type ToolsTab = "ssh" | "mcp" | "web";

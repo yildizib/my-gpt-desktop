@@ -1,5 +1,6 @@
 import { useAppStore } from "../../store/use-app-store";
 import { AppearanceTab } from "./AppearanceTab";
+import { GeneralTab } from "./GeneralTab";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MaskingTab } from "./MaskingTab";
 import { ProvidersTab } from "./ProvidersTab";
@@ -22,6 +23,7 @@ export function SettingsPage() {
       <div className="page">
         <div className="wrap">
           <SettingsTabs active={tab} onSelect={setSettingsTab} />
+          {tab === "general" && <GeneralTab />}
           {tab === "providers" && <ProvidersTab />}
           {tab === "masking" && <MaskingTab />}
           {tab === "tools" && <ToolsTab />}

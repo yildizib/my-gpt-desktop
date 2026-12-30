@@ -61,17 +61,35 @@ test("E25_C17 Settings has the automatic switch and the threshold, and they are 
 }) => {
   await open(page, [100]);
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("tab", { name: "General" }).click();
   const auto = page.getByRole("switch", { name: "Compact long chats automatically" });
   await expect(auto).toHaveAttribute("aria-checked", "true");
   await auto.click();
   await expect(auto).toHaveAttribute("aria-checked", "false");
   await page.reload();
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("tab", { name: "General" }).click();
   await expect(
     page.getByRole("switch", { name: "Compact long chats automatically" }),
   ).toHaveAttribute("aria-checked", "false");
   const threshold = page.getByLabel("Compaction threshold (percent of the context)");
   await expect(threshold).toBeDisabled();
+});
+
+test("E26_C10 the compaction settings sit in General, not in Appearance", async ({ page }) => {
+  await open(page, [100]);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Appearance" }).click();
+  await expect(page.getByRole("switch", { name: "Dark theme" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Compact long chats automatically" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("tab", { name: "General" }).click();
+  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  const threshold = page.getByLabel("Compaction threshold (percent of the context)");
+  await threshold.fill("70");
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "General" }).click();
+  await expect(page.getByLabel("Compaction threshold (percent of the context)")).toHaveValue("70");
 });
