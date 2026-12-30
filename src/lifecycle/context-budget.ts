@@ -61,8 +61,16 @@ export function contextUse(
   messages: readonly OutboundMessage[],
   modelId: string,
   images = 0,
+  ratio = COMPACTION_RATIO,
 ): ContextUse {
   const tokens = estimateRequestTokens(messages, images);
   const limit = contextLimit(modelId);
-  return { tokens, limit, needsCompaction: tokens > limit * COMPACTION_RATIO };
+  return { tokens, limit, needsCompaction: tokens > limit * ratio };
+}
+
+/** Tokens as a short label: "950", "42k", "1M". */
+export function formatTokens(tokens: number): string {
+  if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`.replace(".0M", "M");
+  if (tokens >= 1000) return `${Math.round(tokens / 1000)}k`;
+  return String(tokens);
 }

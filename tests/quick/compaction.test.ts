@@ -10,7 +10,13 @@ const BIG = "lorem ipsum ".repeat(8_400); // four of these pass 80 % of a 128k-t
 
 type Request = Parameters<ReplyStreamer["stream"]>[0];
 
-async function setup(options: { summary?: string | Error; maskingEnabled?: boolean } = {}) {
+async function setup(
+  options: {
+    summary?: string | Error;
+    maskingEnabled?: boolean;
+    compaction?: { auto: boolean; ratio: number };
+  } = {},
+) {
   const requests: Request[] = [];
   const streamer: ReplyStreamer = {
     async stream(request, _signal, onDelta) {
@@ -34,6 +40,7 @@ async function setup(options: { summary?: string | Error; maskingEnabled?: boole
   const store = createAppStore(api, streamer, {
     registry: new VaultRegistry(noStorage),
     maskingEnabled: options.maskingEnabled ?? false,
+    compaction: () => options.compaction ?? { auto: true, ratio: 0.8 },
   });
   await store.getState().load();
   return { api, store, requests };
@@ -117,5 +124,39 @@ describe("E25_C14 masking and failure", () => {
     const sent = JSON.stringify(turns(requests)[0]?.outbound?.messages);
     expect(sent).toContain("lorem ipsum"); // the whole history went
     expect(store.getState().answerErrors.c1).toMatch(/summar/i);
+  });
+});
+
+describe("E25_C16 Compact now summarizes at once and the marker data is kept", () => {
+  it("summarizes without sending a turn and keeps the summary for the marker", async () => {
+    const { store, requests } = await setup({ compaction: { auto: false, ratio: 0.8 } });
+    await store.getState().loadMessages("c1");
+    await store.getState().compactNow("c1");
+    expect(summaries(requests)).toHaveLength(1);
+    expect(turns(requests)).toHaveLength(0);
+    expect(store.getState().summaryByChat.c1?.text).toBe("A summary.");
+  });
+
+  it("says so when there are too few messages", async () => {
+    const api = createMemoryChatApi({ chats: [chat("c1", "Short", { model: "gpt-4" })] });
+    await api.addMessage("c1", "user", "hi");
+    const streamer: ReplyStreamer = { stream: async () => undefined };
+    const store = createAppStore(api, streamer, {
+      registry: new VaultRegistry(noStorage),
+      maskingEnabled: false,
+    });
+    await store.getState().load();
+    await store.getState().loadMessages("c1");
+    await store.getState().compactNow("c1");
+    expect(store.getState().answerErrors.c1).toContain("too few messages");
+  });
+});
+
+describe("E25_C17 the automatic switch is respected", () => {
+  it("sends the whole chat when it is off", async () => {
+    const { store, requests } = await setup({ compaction: { auto: false, ratio: 0.8 } });
+    await store.getState().sendMessage("and now?");
+    expect(summaries(requests)).toHaveLength(0);
+    expect(JSON.stringify(turns(requests)[0]?.outbound?.messages)).toContain("lorem ipsum");
   });
 });

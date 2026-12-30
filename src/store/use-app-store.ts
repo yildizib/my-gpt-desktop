@@ -1,3 +1,4 @@
+import { loadCompaction } from "../lifecycle/compaction-settings";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useStore } from "zustand";
@@ -89,6 +90,7 @@ export const appStore = createAppStore(tauriChatApi, tauriReplyStreamer, {
   maskingEnabled: savedMasking(),
   localModel: savedLocalModel,
   maskingRules: () => loadRules(),
+  compaction: () => loadCompaction(localStorage),
   choosePath: async (suggestedName) =>
     save({
       defaultPath: suggestedName,

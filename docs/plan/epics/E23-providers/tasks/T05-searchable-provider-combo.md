@@ -2,7 +2,7 @@
 id: T05
 epic: E23
 title: Searchable, styled provider combo
-status: in_progress
+status: completed
 issue: 159
 branch: feature/159/provider-combo
 pr:

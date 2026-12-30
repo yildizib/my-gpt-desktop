@@ -19,6 +19,8 @@ import {
   requestFilesTooBig,
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
+import type { CompactionSettings } from "../lifecycle/compaction-settings";
+import { DEFAULT_COMPACTION } from "../lifecycle/compaction-settings";
 import { applySummary, olderPart, SUMMARY_INSTRUCTION } from "../lifecycle/compaction";
 import { contextUse } from "../lifecycle/context-budget";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
@@ -82,6 +84,8 @@ export interface Lifecycle {
   maskingRules?(): readonly MaskingRule[];
   /** Runs a built-in tool with the real arguments (JSON text). Only called after approval. */
   runTool?(name: string, argumentsJson: string): Promise<string>;
+  /** The automatic compaction switch and its threshold, read on every send. */
+  compaction?(): CompactionSettings;
   /** How many model calls one answer may take before the tool loop stops. */
   maxToolRounds?: number;
   /** Asks where to save an export (the system save window); null when the user cancels. */
@@ -157,6 +161,8 @@ export interface AppState {
   answeringChatIds: string[];
   /** Why the last answer of a chat failed, by chat; kept until its next message or a dismissal. */
   answerErrors: Record<string, string>;
+  /** The saved summary of the older messages, by chat. */
+  summaryByChat: Record<string, { text: string; upto: number }>;
   /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
   approvals: ToolApproval[];
   /** The first of them: the one the dialog shows. */
@@ -219,6 +225,8 @@ export interface AppState {
   /** Clears the search text and the tag filter. */
   clearFilter(): Promise<void>;
   loadMessages(chatId: string): Promise<void>;
+  /** Summarizes the older messages of a chat now, whatever the threshold (E25-C16). */
+  compactNow(chatId: string): Promise<void>;
   /** Attaches files to the open chat; a refused file adds its reason, the others still attach. */
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
@@ -435,15 +443,29 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       vault: MaskVault,
       local: boolean,
       signal: AbortSignal,
+      force = false,
     ) {
+      const settings = lifecycle?.compaction?.() ?? DEFAULT_COMPACTION;
       const saved = await api.getSummary(chatId);
+      if (saved) set({ summaryByChat: { ...get().summaryByChat, [chatId]: saved } });
       let current = applySummary(history, saved);
       const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
       const asOutbound = (items: typeof current) =>
         items.map((item) => ({ role: item.role, content: item.text }));
-      if (!contextUse(asOutbound(current), model).needsCompaction) return current;
+      const over = contextUse(asOutbound(current), model, 0, settings.ratio).needsCompaction;
+      if (!force && !(settings.auto && over)) return current;
       const part = olderPart(current);
-      if (!part) return current;
+      if (!part) {
+        if (force) {
+          set({
+            answerErrors: {
+              ...get().answerErrors,
+              [chatId]: "There are too few messages to summarize yet.",
+            },
+          });
+        }
+        return current;
+      }
       try {
         const messages = await buildOutbound({
           history: part.older,
@@ -464,6 +486,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         reply += unmasker.end();
         if (reply.trim() === "") throw new Error("the model sent an empty summary");
         await api.setSummary(chatId, reply.trim(), part.upto);
+        set({
+          summaryByChat: {
+            ...get().summaryByChat,
+            [chatId]: { text: reply.trim(), upto: part.upto },
+          },
+        });
         current = applySummary(history, { text: reply.trim(), upto: part.upto });
       } catch (error) {
         if (signal.aborted) return current;
@@ -808,6 +836,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       attachmentErrorsByChat: {},
       answeringChatIds: [],
       answerErrors: {},
+      summaryByChat: {},
       approvals: [],
       pendingApproval: null,
       reviewByChat: {},
@@ -1488,6 +1517,26 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           if (turns.get(chatId) !== turn) return;
           set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
           setMessages(chatId, messages);
+          const summary = await api.getSummary(chatId);
+          if (summary) set({ summaryByChat: { ...get().summaryByChat, [chatId]: summary } });
+        }),
+
+      compactNow: (chatId) =>
+        run(async () => {
+          if (answers.has(chatId)) return;
+          const history = get().messagesByChat[chatId] ?? (await api.listMessages(chatId));
+          const vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+          if (!vault) return;
+          const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
+          set({ answerErrors: without(get().answerErrors, chatId) });
+          await historyToSend(
+            chatId,
+            history.filter((message) => message.id > 0),
+            vault,
+            isLocalModel(model),
+            new AbortController().signal,
+            true,
+          );
         }),
 
       sendMessage: async (text, chatId = get().activeChatId) => {

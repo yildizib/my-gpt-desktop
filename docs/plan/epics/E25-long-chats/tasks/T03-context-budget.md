@@ -2,7 +2,7 @@
 id: T03
 epic: E25
 title: Context budget for each request
-status: in_progress
+status: completed
 issue: 168
 branch: feature/168/context-budget
 pr:
