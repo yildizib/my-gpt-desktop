@@ -2,9 +2,9 @@
 id: T05
 epic: E27
 title: The "Compacting" line and the summary card
-status: created
+status: completed
 issue: 183
-branch:
+branch: feature/183/compacting-line-and-card
 pr:
 ---
 ## Goal
