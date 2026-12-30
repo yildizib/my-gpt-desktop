@@ -5,7 +5,7 @@ title: Token use in the strip and the info panel
 status: completed
 issue: 181
 branch: feature/181/usage-strip-and-panel
-pr:
+pr: 55
 ---
 ## Goal
 The strip under the message box shows the last answer's sent and received tokens, and an ⓘ icon opens the details.

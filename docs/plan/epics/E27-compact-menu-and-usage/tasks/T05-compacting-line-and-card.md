@@ -5,7 +5,7 @@ title: The "Compacting" line and the summary card
 status: completed
 issue: 183
 branch: feature/183/compacting-line-and-card
-pr:
+pr: 57
 ---
 ## Goal
 A compaction shows its progress at the end of the chat and leaves a summary card there.

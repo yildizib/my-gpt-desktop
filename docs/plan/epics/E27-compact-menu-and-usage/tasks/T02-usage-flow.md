@@ -5,7 +5,7 @@ title: The provider's token use reaches the store
 status: completed
 issue: 180
 branch: feature/180/usage-flow
-pr:
+pr: 54
 ---
 ## Goal
 The token use the provider reports is kept for every answer and every compaction.

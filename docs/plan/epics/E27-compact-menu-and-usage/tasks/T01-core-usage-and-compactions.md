@@ -5,7 +5,7 @@ title: Core token use, compaction records and usage totals
 status: completed
 issue: 179
 branch: feature/179/core-usage-and-compactions
-pr:
+pr: 53
 ---
 ## Goal
 The core keeps the provider's token use of an answer and a record of each compaction, and gives a chat's usage totals without reading its messages.
