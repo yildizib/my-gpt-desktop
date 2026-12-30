@@ -2,10 +2,10 @@
 id: T04
 epic: E20
 title: Release v0.2.4
-status: in_progress
+status: completed
 issue: 135
 branch: feature/135/release-0-2-4
-pr:
+pr: 12
 ---
 ## Goal
 Publish the clearer settings screens as v0.2.4.
