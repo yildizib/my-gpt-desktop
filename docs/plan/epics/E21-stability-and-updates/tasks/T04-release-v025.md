@@ -2,10 +2,10 @@
 id: T04
 epic: E21
 title: Release v0.2.5
-status: created
+status: done
 issue: 142
 branch: feature/142/release-0-2-5
-pr:
+pr: 20
 ---
 ## Goal
 Publish parallel chats, the new connection settings, the crash fix and the updates as v0.2.5.
