@@ -1,12 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
+import { DEFAULT_RULES } from "../../src/lifecycle/default-rules";
 import { chat, installTauriMock } from "./tauri-mock";
 
 async function open(page: Page, saved?: unknown[]) {
   await installTauriMock(page, { chats: [chat("c1", "First chat")] });
   if (saved) {
     await page.addInitScript(
-      (rules) => localStorage.setItem("maskingRules", JSON.stringify(rules)),
-      saved,
+      ([rules, known]) => {
+        localStorage.setItem("maskingRules", JSON.stringify(rules));
+        localStorage.setItem("maskingRulesKnown", JSON.stringify(known));
+      },
+      [saved, DEFAULT_RULES.map((rule) => rule.id)] as const,
     );
   }
   await page.goto("/");
@@ -14,6 +18,7 @@ async function open(page: Page, saved?: unknown[]) {
   await page.getByRole("tab", { name: "Masking" }).click();
 }
 
+const ALL = DEFAULT_RULES.length;
 const form = (page: Page) => page.getByTestId("rule-form");
 const rows = (page: Page) => page.getByTestId("rule");
 const storedRules = (page: Page) =>
@@ -84,7 +89,7 @@ test("E20_C17 a rule is saved only by Save, and problems are under their field",
   await fillRule(page);
   expect(await storedRules(page)).toBeNull();
   await form(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(ALL);
   expect(await storedRules(page)).toBeNull();
 
   await fillRule(page);
@@ -102,8 +107,8 @@ test("E20_C17 a rule is saved only by Save, and problems are under their field",
   await form(page).getByLabel("Placeholder kind").fill("PROJECT");
   await form(page).getByLabel("Pattern").fill("Mavi Kartal");
   await form(page).getByRole("button", { name: "Save" }).click();
-  await expect(rows(page)).toHaveCount(4);
-  expect(await storedRules(page)).toHaveLength(4);
+  await expect(rows(page)).toHaveCount(ALL + 1);
+  expect(await storedRules(page)).toHaveLength(ALL + 1);
 });
 
 test("E20_C18 a saved rule that cannot be used is marked and Edit shows why", async ({ page }) => {
@@ -119,18 +124,18 @@ test("E20_C19 Delete, Restore defaults and leaving with changes ask first", asyn
   const deleting = page.getByRole("dialog", { name: "Delete this rule?" });
   await expect(deleting).toContainText("Email address");
   await deleting.getByRole("button", { name: "Cancel" }).click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(ALL);
   await rows(page).first().getByRole("button", { name: "Delete" }).click();
   await deleting.getByRole("button", { name: "Delete rule" }).click();
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(ALL - 1);
 
   await page.getByRole("button", { name: "Restore defaults" }).click();
   const restoring = page.getByRole("dialog", { name: "Restore the default rules?" });
   await restoring.getByRole("button", { name: "Cancel" }).click();
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(ALL - 1);
   await page.getByRole("button", { name: "Restore defaults" }).click();
   await restoring.getByRole("button", { name: "Restore defaults" }).click();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(ALL);
 
   await fillRule(page);
   await form(page).getByRole("button", { name: "Back" }).click();
@@ -148,7 +153,7 @@ test("E20_C20 the test above the list uses every saved rule that is switched on"
   await page.getByLabel("Sample text").fill("dana@acme.example at 10.2.3.4");
   const preview = page.getByTestId("rule-preview");
   await expect(preview).toHaveText("<EMAIL_1> at <IP_1>");
-  await rows(page).first().getByRole("switch").click();
+  await page.getByRole("switch", { name: "Use rule Email address" }).click();
   await expect(preview).toHaveText("dana@acme.example at <IP_1>");
 });
 
@@ -159,4 +164,47 @@ test("E20_C15 the sample text is readable in the dark theme", async ({ page }) =
     .getByText("What the model would receive")
     .evaluate((element) => getComputedStyle(element).color);
   await expect(page.getByLabel("Sample text")).toHaveCSS("color", color);
+});
+
+test("E20_C31 the rules are shown in groups, with the user's own at the top", async ({ page }) => {
+  await open(page);
+  const groups = page.locator(".rule-group");
+  await expect(groups).toHaveText([
+    /^Personal/,
+    /^Finance/,
+    /^Business/,
+    /^Messages/,
+    /^Passwords and keys/,
+    /^Engineering/,
+  ]);
+  const finance = page.getByRole("region", { name: "Finance" });
+  await expect(finance).toContainText("IBAN");
+  await expect(
+    finance.getByRole("switch", { name: "Use rule Amount (TL, USD, EUR, GBP, AED)" }),
+  ).toHaveAttribute("aria-checked", "false");
+
+  await fillRule(page);
+  await form(page).getByRole("button", { name: "Save" }).click();
+  await expect(groups.first()).toHaveText(/^My rules/);
+  await expect(rows(page).first()).toContainText("Mavi Kartal");
+});
+
+test("E20_C30 rules saved with v0.2.3 stay and the new defaults join them", async ({ page }) => {
+  await installTauriMock(page, { chats: [chat("c1", "First chat")] });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "maskingRules",
+      JSON.stringify([
+        { id: "email", name: "Email address", kind: "EMAIL", pattern: "x@y", enabled: false },
+        { id: "u1", name: "Mine", kind: "MINE", pattern: "abc", enabled: true },
+      ]),
+    ),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /Settings/ }).click();
+  await page.getByRole("tab", { name: "Masking" }).click();
+  await expect(rows(page).first()).toContainText("Mine");
+  await expect(rows(page).filter({ hasText: "x@y" })).toHaveCount(1);
+  await page.getByLabel("Sample text").fill("0532 123 45 67, 34 ABC 123, abc");
+  await expect(page.getByTestId("rule-preview")).toHaveText("<PHONE_1>, <PLATE_1>, <MINE_1>");
 });

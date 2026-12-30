@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { DEFAULT_RULES } from "../../src/lifecycle/default-rules";
 import { chat, installTauriMock } from "./tauri-mock";
 
 async function openMasking(page: import("@playwright/test").Page) {
@@ -19,8 +20,8 @@ async function editRule(page: Page, index = 0) {
   return page.getByTestId("rule-form");
 }
 
-async function deleteFirstRule(page: Page) {
-  await page.getByTestId("rule").first().getByRole("button", { name: "Delete" }).click();
+async function deleteEmailRule(page: Page) {
+  await page.getByRole("button", { name: "Delete Email address" }).click();
   await page.getByRole("button", { name: "Delete rule", exact: true }).click();
 }
 
@@ -38,7 +39,7 @@ test("E09_C8 the Masking tab lists the rules with name, kind, pattern and a swit
   page,
 }) => {
   await openMasking(page);
-  await expect(page.getByTestId("rule")).toHaveCount(3);
+  await expect(page.getByTestId("rule")).toHaveCount(DEFAULT_RULES.length);
   await expect(page.getByTestId("rule").first().getByRole("switch")).toHaveAttribute(
     "aria-checked",
     "true",
@@ -52,11 +53,16 @@ test("E09_C8 the Masking tab lists the rules with name, kind, pattern and a swit
 test("E09_C9 a rule can be added, edited and deleted, also a default one", async ({ page }) => {
   await openMasking(page);
   await addProjectRule(page);
-  await expect(page.getByTestId("rule").nth(3)).toContainText("Mavi Kartal");
+  await expect(page.getByTestId("rule").first()).toContainText("Mavi Kartal");
 
-  await deleteFirstRule(page);
-  await expect(page.getByTestId("rule")).toHaveCount(3);
-  await expect((await editRule(page)).getByLabel("Rule name")).toHaveValue("IPv4 address");
+  await deleteEmailRule(page);
+  await expect(page.getByTestId("rule")).toHaveCount(DEFAULT_RULES.length);
+  await expect(page.getByRole("button", { name: "Edit Email address" })).toHaveCount(0);
+  const project = await editRule(page);
+  await expect(project.getByLabel("Rule name")).toHaveValue("Project");
+  await project.getByLabel("Pattern").fill("Kara Kartal");
+  await project.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("rule").first()).toContainText("Kara Kartal");
 });
 
 test("E09_C10 an invalid pattern or kind shows the reason and is not saved", async ({ page }) => {
@@ -74,15 +80,15 @@ test("E09_C10 an invalid pattern or kind shows the reason and is not saved", asy
   await expect((await editRule(page)).getByLabel("Pattern")).toHaveValue(/@/);
 });
 
-test("E09_C11 Restore defaults brings back the three default rules", async ({ page }) => {
+test("E09_C11 Restore defaults brings back the default rules", async ({ page }) => {
   await openMasking(page);
-  await deleteFirstRule(page);
+  await deleteEmailRule(page);
   await addProjectRule(page);
-  await expect(page.getByTestId("rule")).toHaveCount(3);
+  await expect(page.getByTestId("rule")).toHaveCount(DEFAULT_RULES.length);
 
   await page.getByRole("button", { name: "Restore defaults" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Restore defaults" }).click();
-  await expect(page.getByTestId("rule")).toHaveCount(3);
+  await expect(page.getByTestId("rule")).toHaveCount(DEFAULT_RULES.length);
   await expect((await editRule(page)).getByLabel("Rule name")).toHaveValue("Email address");
 });
 
@@ -106,7 +112,7 @@ test("E09_C13 a rule added in Settings is restored after a restart and masks the
   await page.reload();
   await page.getByRole("button", { name: /Settings/ }).click();
   await page.getByRole("tab", { name: "Masking" }).click();
-  await expect(page.getByTestId("rule")).toHaveCount(4);
+  await expect(page.getByTestId("rule")).toHaveCount(DEFAULT_RULES.length + 1);
 
   await page.getByRole("button", { name: /First chat/ }).click();
   await page.getByPlaceholder(/Message/).fill("status of Mavi Kartal please");
