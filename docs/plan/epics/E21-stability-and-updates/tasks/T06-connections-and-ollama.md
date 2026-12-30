@@ -2,7 +2,7 @@
 id: T06
 epic: E21
 title: Connections as a list, Ollama in its own tab
-status: created
+status: done
 issue: 144
 branch: feature/144/connections-and-ollama
 pr:

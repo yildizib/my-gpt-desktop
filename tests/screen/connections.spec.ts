@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { chat, installTauriMock } from "./tauri-mock";
 
 test.beforeEach(async ({ page }) => {
@@ -9,48 +9,59 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: /Settings/ }).click();
 });
 
-test("E04_C19 the Connections tab shows the cards with their status", async ({ page }) => {
-  for (const title of [
+const row = (page: Page, title: string) =>
+  page.getByTestId("connection-row").filter({ hasText: title });
+
+async function addKey(page: Page, kind: string, key: string) {
+  await page.getByRole("button", { name: "Add connection" }).click();
+  await page.getByLabel("Kind").selectOption({ label: kind });
+  await page.getByLabel("API key").fill(key);
+  await page.getByRole("button", { name: "Save key" }).click();
+}
+
+test("E04_C19 the Connections tab offers every kind and shows what is connected", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Add connection" }).click();
+  const kinds = await page.getByLabel("Kind").locator("option").allTextContents();
+  expect(kinds).toEqual([
     "ChatGPT account",
     "OpenAI API key",
     "Google account",
     "Gemini API key",
     "Claude API key",
-  ]) {
-    await expect(page.getByRole("heading", { name: new RegExp(title, "i") })).toBeVisible();
-  }
+  ]);
+  await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator(".badge.ok")).toHaveCount(0);
 });
 
-test("E04_C30 the Claude API key card and the sidebar dot are offered", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: /Claude API key/ })).toBeVisible();
+test("E04_C30 the Claude API key is offered and the sidebar dot follows it", async ({ page }) => {
   const dot = page.getByTestId("conn-claude");
   await expect(dot).toHaveAttribute("data-on", "false");
-  await page.getByLabel("Claude API key").fill("sk-ant-test-value");
-  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
+  await addKey(page, "Claude API key", "sk-ant-test-value");
   await expect(dot).toHaveAttribute("data-on", "true");
 });
 
-test("E04_C20 saving and removing a key updates the card and the sidebar dot", async ({ page }) => {
+test("E04_C20 saving and removing a key updates the list and the sidebar dot", async ({ page }) => {
   const dot = page.getByTestId("conn-gemini");
   await expect(dot).toHaveAttribute("data-on", "false");
 
-  await page.getByLabel("Gemini API key").fill("test-key-value");
-  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
+  await addKey(page, "Gemini API key", "test-key-value");
   await expect(page.locator(".badge.ok")).toHaveCount(1);
   await expect(dot).toHaveAttribute("data-on", "true");
 
-  await page.getByRole("button", { name: "Disconnect" }).click();
+  await row(page, "Gemini API key").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).last().click();
   await expect(page.locator(".badge.ok")).toHaveCount(0);
   await expect(dot).toHaveAttribute("data-on", "false");
 });
 
 test("E04_C21 a saved API key is never shown again", async ({ page }) => {
-  await page.getByLabel("Gemini API key").fill("super-secret-value");
-  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
-  const input = page.getByLabel("Gemini API key");
-  await expect(input).toBeDisabled();
-  await expect(input).not.toHaveValue(/super-secret-value/);
+  await addKey(page, "Gemini API key", "super-secret-value");
+  await expect(row(page, "Gemini API key")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("super-secret-value");
+  await row(page, "Gemini API key").getByRole("button", { name: "Update" }).click();
+  await expect(page.getByLabel("API key")).not.toHaveValue(/super-secret-value/);
   await expect(page.locator("body")).not.toContainText("super-secret-value");
 });
 
@@ -61,8 +72,7 @@ test("E04_C20 a connected dot is green and a disconnected one is grey", async ({
       .locator("i")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
   const grey = await dotColor("gemini");
-  await page.getByLabel("Gemini API key").fill("test-key-value");
-  await page.getByRole("button", { name: "Save key" }).and(page.locator(":enabled")).click();
+  await addKey(page, "Gemini API key", "test-key-value");
   await expect(page.getByTestId("conn-gemini")).toHaveAttribute("data-on", "true");
   const green = await dotColor("gemini");
   expect(green).not.toBe(grey);
