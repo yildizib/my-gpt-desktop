@@ -76,6 +76,11 @@ export interface MockOptions {
   ollama?: { running: boolean; models: string[]; answer?: string };
   /** No model is offered (nothing is connected). */
   noModels?: boolean;
+  /**
+   * The vault at the start: "none" (first start), "locked" (needs `password`) or "unlocked" (the
+   * default, so the other screen tests do not meet the vault). `window.__lockVault()` closes it.
+   */
+  vault?: { state: "none" | "locked" | "unlocked"; password?: string; recoveryKey?: string };
   /** What the model answers when it is asked for a chat title (none when not given). */
   titleReply?: string;
 }
@@ -113,6 +118,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     let chatTags = [...(initial.chatTags ?? [])];
     let nextTag = 1;
     const keys = new Set<string>(initial.savedKeys ?? []);
+    const vaultSetup = initial.vault ?? { state: "unlocked" };
+    let vaultState: "none" | "locked" | "unlocked" = vaultSetup.state;
+    let vaultPassword = vaultSetup.password ?? "right-password";
+    const vaultRecovery = vaultSetup.recoveryKey ?? "AAAA1111-BBBB2222-CCCC3333-DDDD4444";
+    (window as unknown as Record<string, unknown>).__lockVault = () => {
+      vaultState = "locked";
+    };
+    const needVault = () => {
+      if (vaultState !== "unlocked") throw "vault is locked";
+    };
     let chatgptEmail: string | null = initial.chatgptEmail ?? null;
     (window as never as { __oauthSignIns: number }).__oauthSignIns = 0;
     const ollama = initial.ollama ?? { running: false, models: [] };
@@ -477,9 +492,24 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return ollama.running
               ? { text: ollama.answer ?? "ok", error: null }
               : { text: null, error: "Ollama is not running at this address." };
+          case "vault_status":
+            return vaultState;
+          case "vault_create":
+            vaultPassword = String(args.password);
+            vaultState = "unlocked";
+            return vaultRecovery;
+          case "vault_unlock":
+            if (args.password !== vaultPassword) throw "wrong password or recovery key";
+            vaultState = "unlocked";
+            return null;
+          case "vault_unlock_with_recovery":
+            if (args.recoveryKey !== vaultRecovery) throw "wrong password or recovery key";
+            vaultState = "unlocked";
+            return null;
           case "has_api_key":
             return keys.has(String(args.provider));
           case "save_api_key":
+            needVault();
             if (initial.failKeySave) throw initial.failKeySave;
             keys.add(String(args.provider));
             return null;

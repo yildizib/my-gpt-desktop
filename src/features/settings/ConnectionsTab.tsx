@@ -109,7 +109,7 @@ export function ConnectionsTab() {
     <>
       <div className="list-head">
         <p className="sub">
-          API keys are stored in the system keychain, never in the chat database.
+          API keys are stored in the encrypted vault, never in the chat database.
         </p>
         <button
           type="button"
@@ -132,8 +132,7 @@ export function ConnectionsTab() {
             <div className="item" key={kind.id} data-testid="connection-row">
               <span className="item-name">{kind.title}</span>
               <span className="item-facts">
-                {status.account ??
-                  (kind.method === "apiKey" ? "Saved in the keychain" : "Signed in")}
+                {status.account ?? (kind.method === "apiKey" ? "Saved in the vault" : "Signed in")}
               </span>
               <span className="sp" />
               <span className="badge ok">Connected</span>
@@ -167,7 +166,7 @@ export function ConnectionsTab() {
           title={`Delete ${deleting.title}?`}
           text={
             deleting.method === "apiKey"
-              ? "The saved key is removed from the keychain. Chats that use it cannot be answered until you add it again."
+              ? "The saved key is removed from the vault. Chats that use it cannot be answered until you add it again."
               : "You are signed out. Chats that use this account cannot be answered until you sign in again."
           }
           confirmLabel="Delete"

@@ -117,12 +117,12 @@ test("E06_C35_C36 a password is saved apart from the host, never shown again and
   const saved = await openHost(page);
   await expect(saved).toContainText("#1 db1");
   await expect(saved.getByLabel("Password")).toHaveValue("");
-  await expect(saved.getByLabel("Password")).toHaveAttribute("placeholder", /keychain/);
+  await expect(saved.getByLabel("Password")).toHaveAttribute("placeholder", /vault/);
   const hostsFile = await page.evaluate(() => localStorage.getItem("mock.sshHosts"));
   expect(hostsFile).not.toContain("hunter2-secret");
 
   await saved.getByRole("button", { name: "Remove saved secret" }).click();
-  await expect(saved.getByLabel("Password")).not.toHaveAttribute("placeholder", /keychain/);
+  await expect(saved.getByLabel("Password")).not.toHaveAttribute("placeholder", /vault/);
 });
 
 test("E06_C35 a key file login asks for the key path", async ({ page }) => {

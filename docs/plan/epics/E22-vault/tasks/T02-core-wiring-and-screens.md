@@ -2,10 +2,10 @@
 id: T02
 epic: E22
 title: Wire the core to the vault and add create and unlock screens
-status: created
+status: completed
 issue: 149
 branch: feature/149/vault-wiring
-pr:
+pr: 26
 ---
 ## Goal
 `SecretStore` is backed by one shared vault, and the user creates or unlocks it at start.

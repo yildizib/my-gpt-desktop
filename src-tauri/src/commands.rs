@@ -21,7 +21,10 @@ use crate::secrets::{SecretStore, api_key_account};
 
 pub struct AppState(pub Mutex<Store>);
 
-/// The API keys, held by the OS keychain.
+/// The encrypted vault that holds every secret.
+pub struct VaultState(pub Arc<vault::Vault>);
+
+/// The API keys and other secrets, kept in the vault.
 pub struct Secrets(pub Arc<dyn SecretStore>);
 
 /// The built-in tools the model can call.
@@ -980,4 +983,58 @@ mod model_list_tests {
         let chat = store.create_chat("After the panic", None, "").unwrap();
         assert_eq!(store.list_chats().unwrap()[0].id, chat.id);
     }
+}
+
+/// Whether the vault must be created, unlocked, or is open: "none", "locked" or "unlocked".
+#[tauri::command]
+pub fn vault_status(vault: State<'_, VaultState>) -> &'static str {
+    vault_state_name(&vault.0)
+}
+
+fn vault_state_name(vault: &vault::Vault) -> &'static str {
+    if vault.is_unlocked() {
+        "unlocked"
+    } else if vault.exists() {
+        "locked"
+    } else {
+        "none"
+    }
+}
+
+/// Creates the vault and returns its recovery key, to be shown once.
+#[tauri::command]
+pub async fn vault_create(
+    vault: State<'_, VaultState>,
+    password: String,
+) -> Result<String, String> {
+    if password.chars().count() < 8 {
+        return Err("The password needs at least 8 characters.".to_owned());
+    }
+    let vault = Arc::clone(&vault.0);
+    // Argon2 takes a moment: keep it off the thread that serves the window.
+    tauri::async_runtime::spawn_blocking(move || vault.create(&password))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn vault_unlock(vault: State<'_, VaultState>, password: String) -> Result<(), String> {
+    let vault = Arc::clone(&vault.0);
+    tauri::async_runtime::spawn_blocking(move || vault.unlock(&password))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn vault_unlock_with_recovery(
+    vault: State<'_, VaultState>,
+    recovery_key: String,
+) -> Result<(), String> {
+    let vault = Arc::clone(&vault.0);
+    tauri::async_runtime::spawn_blocking(move || vault.unlock_with_recovery(&recovery_key))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }

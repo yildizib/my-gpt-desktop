@@ -31,11 +31,15 @@ pub fn run() {
             let store = db::Store::open(&directory.join("chats.db"))?;
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::AttachmentRoot(directory.join("attachments")));
-            app.manage(commands::Secrets(Arc::new(secrets::Keychain)));
+            let vault = Arc::new(vault::Vault::new(directory.join("vault.bin")));
+            let secret_store: Arc<dyn secrets::SecretStore> =
+                Arc::new(secrets::VaultStore(Arc::clone(&vault)));
+            app.manage(commands::VaultState(vault));
+            app.manage(commands::Secrets(Arc::clone(&secret_store)));
             app.manage(commands::Streams::default());
             let hosts = Arc::new(ssh::HostStore::open(
                 directory.join("ssh-hosts.json"),
-                Arc::new(secrets::Keychain),
+                secret_store,
             ));
             let mut registry = tools::Registry::default();
             registry.register(Box::new(ssh::SshTool::new(
@@ -54,6 +58,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::vault_status,
+            commands::vault_create,
+            commands::vault_unlock,
+            commands::vault_unlock_with_recovery,
             commands::list_projects,
             commands::export_write,
             commands::list_chats,
