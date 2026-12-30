@@ -210,6 +210,26 @@ pub fn set_auto_title(
     with_store(&state, |store| store.set_auto_title(&id, &title))
 }
 
+/// Saves the summary of the older messages of a chat and the id of the last message it covers.
+#[tauri::command]
+pub fn set_summary(
+    state: State<'_, AppState>,
+    chat_id: String,
+    text: String,
+    upto: i64,
+) -> Result<(), String> {
+    with_store(&state, |store| store.set_summary(&chat_id, &text, upto))
+}
+
+/// The saved summary of a chat as `[text, upto]`, or nothing.
+#[tauri::command]
+pub fn get_summary(
+    state: State<'_, AppState>,
+    chat_id: String,
+) -> Result<Option<(String, i64)>, String> {
+    with_store(&state, |store| store.get_summary(&chat_id))
+}
+
 #[tauri::command]
 pub fn rename_chat(state: State<'_, AppState>, id: String, title: String) -> Result<(), String> {
     with_store(&state, |store| store.rename_chat(&id, &title))

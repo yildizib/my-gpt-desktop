@@ -19,6 +19,8 @@ import {
   requestFilesTooBig,
 } from "../lifecycle/attachments-outbound";
 import { cleanTitle, TITLE_INSTRUCTION } from "../lifecycle/chat-title";
+import { applySummary, olderPart, SUMMARY_INSTRUCTION } from "../lifecycle/compaction";
+import { contextUse } from "../lifecycle/context-budget";
 import { buildChatExport, type ExportOptions } from "../lifecycle/export-chat";
 import { buildTreeExport } from "../lifecycle/export-tree";
 import { MAX_IMAGES_CHECKED, readImageText } from "../lifecycle/image-check";
@@ -421,6 +423,60 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       }
     }
 
+    /**
+     * The history the model gets (E25-C11): the saved summary and the messages it does not cover.
+     * When that is still over the context budget, the older part is summarized by the chat's model
+     * and saved on the chat. The messages themselves are never changed. A failed summary leaves the
+     * request as it was and shows an error.
+     */
+    async function historyToSend(
+      chatId: string,
+      history: Pick<ChatMessage, "id" | "role" | "text">[],
+      vault: MaskVault,
+      local: boolean,
+      signal: AbortSignal,
+    ) {
+      const saved = await api.getSummary(chatId);
+      let current = applySummary(history, saved);
+      const model = get().chats.find((chat) => chat.id === chatId)?.model ?? "";
+      const asOutbound = (items: typeof current) =>
+        items.map((item) => ({ role: item.role, content: item.text }));
+      if (!contextUse(asOutbound(current), model).needsCompaction) return current;
+      const part = olderPart(current);
+      if (!part) return current;
+      try {
+        const messages = await buildOutbound({
+          history: part.older,
+          vault,
+          maskingEnabled: get().maskingEnabled && !local,
+          rules: lifecycle?.maskingRules?.(),
+        });
+        messages.push({ role: "user", content: SUMMARY_INSTRUCTION });
+        const unmasker = new StreamUnmasker(vault);
+        let reply = "";
+        await streamer.stream(
+          { chatId, history: [], outbound: { messages, withoutTools: true } },
+          signal,
+          (delta) => {
+            reply += unmasker.push(delta);
+          },
+        );
+        reply += unmasker.end();
+        if (reply.trim() === "") throw new Error("the model sent an empty summary");
+        await api.setSummary(chatId, reply.trim(), part.upto);
+        current = applySummary(history, { text: reply.trim(), upto: part.upto });
+      } catch (error) {
+        if (signal.aborted) return current;
+        set({
+          answerErrors: {
+            ...get().answerErrors,
+            [chatId]: `The older messages could not be summarized, so the whole chat was sent: ${messageOf(error)}`,
+          },
+        });
+      }
+      return current;
+    }
+
     // what the user chose for a file that was checked: send it as it is, or (the default) masked
     const fileMode = new Map<string, "raw" | "masked">();
     const fileFindings = new Map<string, ScanFinding[]>();
@@ -606,8 +662,9 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
         if (vault) {
           const filesByMessage = await filesOfHistory(chatId, history);
+          const sendHistory = await historyToSend(chatId, history, vault, local, controller.signal);
           const building = buildOutbound({
-            history,
+            history: sendHistory,
             vault,
             maskingEnabled: get().maskingEnabled && !local,
             localModel: local ? null : (lifecycle?.localModel?.() ?? null),
@@ -619,7 +676,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           if (messages) {
             const masking = get().maskingEnabled && !local;
             const rules = lifecycle?.maskingRules?.() ?? DEFAULT_RULES;
-            const withFiles = appendFiles(messages, history, filesByMessage, (file) =>
+            const withFiles = appendFiles(messages, sendHistory, filesByMessage, (file) =>
               !masking || fileMode.get(file.id) === "raw" || file.text === undefined
                 ? (file.text ?? "")
                 : maskFileText(
