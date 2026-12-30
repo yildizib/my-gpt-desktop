@@ -5,7 +5,7 @@ title: Paged message list
 status: in_progress
 issue: 176
 branch: feature/176/paged-message-list
-pr:
+pr: 52
 ---
 ## Goal
 An open chat keeps only a window of its messages in memory and loads older ones when the user scrolls up.
