@@ -2,7 +2,7 @@
 id: T05
 epic: E22
 title: Remove keyring and the Keychain store
-status: created
+status: in_progress
 issue: 152
 branch: feature/152/remove-keyring
 pr:
