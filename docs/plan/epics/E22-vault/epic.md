@@ -14,7 +14,7 @@ Secrets live in our own encrypted vault, opened once with a master password, so 
 - macOS, Windows and Linux.
 
 ## Order
-T01 vault crate, T02 core wiring and screens, T03 auto lock, T04 Vault settings tab, T05 remove `keyring`. Starts after v0.2.5 and the E21 closing. Code starts only when the owner says so.
+T01 vault crate, T02 core wiring and screens, T03 auto lock, T04 Vault settings tab, T05 remove `keyring`, T06 Windows and Linux lock listeners (added 2026-12-30 by the owner; part of v0.2.6). Starts after v0.2.5 and the E21 closing. Code starts only when the owner says so.
 
 ## Urgent items carried alongside (2026-12-30)
 - v0.2.5 Mac builds were cancelled by the runner queue and rerun (run 52799178899): when both `.dmg` files are on the release, tell the owner. The owner installs 0.2.5 and does the manual checks E21-C5, C8, C10, C18, C24 and E20-C22.

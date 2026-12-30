@@ -13,10 +13,10 @@ The vault locks itself when the screen locks or the computer sleeps.
 ## Acceptance criteria
 - E22-C10: Screen lock locks the vault and the UI receives a `vault-locked` event.
 - E22-C11: Sleep locks the vault the same way.
-- E22-C12 [manual]: On macOS, Windows and Linux (as far as available) the lock happens on a real screen lock and sleep.
+- E22-C12 [manual]: On macOS the lock happens on a real screen lock and sleep.
 
 ## Out of scope
 - An idle timer.
 
 ## Notes
-- `src/lock_watch.rs` calls `vault.lock()`. Listeners: objc2 (macOS), windows (Windows), zbus/logind (Linux); all are already in the dependency tree. The event source is behind a small trait so the lock rule is unit tested without a real screen lock.
+- `src/lock_watch.rs` calls `vault.lock()`. Only the macOS listener (objc2) is written here; the Windows and Linux listeners are T06. The event source is behind a small trait so the lock rule is unit tested without a real screen lock.

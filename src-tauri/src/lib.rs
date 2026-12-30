@@ -33,9 +33,12 @@ pub fn run() {
             app.manage(commands::AppState(Mutex::new(store)));
             app.manage(commands::AttachmentRoot(directory.join("attachments")));
             let vault = Arc::new(vault::Vault::new(directory.join("vault.bin")));
-            let secret_store: Arc<dyn secrets::SecretStore> =
-                Arc::new(secrets::VaultStore(Arc::clone(&vault)));
             let handle = app.handle().clone();
+            let on_locked = handle.clone();
+            let secret_store: Arc<dyn secrets::SecretStore> =
+                Arc::new(secrets::VaultStore::new(Arc::clone(&vault), move || {
+                    let _ = on_locked.emit("vault-locked", ());
+                }));
             lock_watch::watch(
                 lock_watch::system_source().as_ref(),
                 Arc::clone(&vault),

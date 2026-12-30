@@ -138,8 +138,17 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         callbacks.get(id)?.({ event: "vault-locked", id, payload: null });
       }
     };
+    // `window.__failCommand(name, message)` makes one command fail from now on
+    const failures = new Map<string, string>();
+    (window as unknown as Record<string, unknown>).__failCommand = (name: string, text: string) => {
+      failures.set(name, text);
+    };
     const needVault = () => {
-      if (vaultState !== "unlocked") throw "vault is locked";
+      if (vaultState !== "unlocked") {
+        // the core tells the window when a secret is asked for while the vault is closed
+        (window as unknown as { __notifyVault: () => void }).__notifyVault();
+        throw "vault is locked";
+      }
     };
     let chatgptEmail: string | null = initial.chatgptEmail ?? null;
     (window as never as { __oauthSignIns: number }).__oauthSignIns = 0;
@@ -221,7 +230,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       send?.({ index: index++, message: { type: "done" } });
     }
 
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+    const internals = {
       transformCallback(callback: (raw: unknown) => void) {
         const id = nextCallback++;
         callbacks.set(id, callback);
@@ -235,6 +244,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         args: Record<string, unknown>,
         options?: { headers?: Record<string, string> },
       ) {
+        const failure = failures.get(command);
+        if (failure !== undefined) throw failure;
         switch (command) {
           case "add_attachment": {
             const bytes = args as unknown as ArrayBuffer;
@@ -658,5 +669,8 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         }
       },
     };
+    // The real Tauri freezes `invoke`: code that tries to replace it throws, as in the app.
+    Object.defineProperty(internals, "invoke", { writable: false, configurable: false });
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = internals;
   }, options);
 }
