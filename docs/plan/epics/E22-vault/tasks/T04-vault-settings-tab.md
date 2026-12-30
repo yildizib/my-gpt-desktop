@@ -2,10 +2,10 @@
 id: T04
 epic: E22
 title: Vault tab in Settings
-status: created
+status: completed
 issue: 151
 branch: feature/151/vault-tab
-pr:
+pr: 28
 ---
 ## Goal
 The user manages the vault from Settings.
