@@ -2,9 +2,9 @@
 id: T02
 epic: E27
 title: The provider's token use reaches the store
-status: created
+status: completed
 issue: 180
-branch:
+branch: feature/180/usage-flow
 pr:
 ---
 ## Goal

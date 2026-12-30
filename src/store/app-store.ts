@@ -5,12 +5,14 @@ import type {
   ChatApi,
   ChatMessage,
   ChatTag,
+  ChatUsage,
   Folder,
   Model,
   Project,
   ReplyStreamer,
   SummarySegment,
   Tag,
+  TokenUse,
 } from "../lib/chat-types";
 import { isLocalModel } from "../lib/local-models";
 import { ALL_PROVIDERS } from "../lib/providers";
@@ -190,6 +192,8 @@ export interface AppState {
   /** The saved summary of the older messages, by chat. */
   /** The active summary segments of each chat read so far, oldest first (E26-C3). */
   summariesByChat: Record<string, SummarySegment[]>;
+  /** The token use the provider reported, by chat: answers and compactions apart (E27-C3). */
+  usageByChat: Record<string, ChatUsage>;
   /** What the last `/compact` of a chat did, or why it did not run (E26-C7). */
   compactNotes: Record<string, string>;
   /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
@@ -297,6 +301,11 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
+/** Two token uses added; the first may be missing. */
+function addUse(total: TokenUse | null, usage: TokenUse): TokenUse {
+  return { input: (total?.input ?? 0) + usage.input, output: (total?.output ?? 0) + usage.output };
+}
+
 export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?: Lifecycle) {
   return createStore<AppState>()((set, get) => {
     /** Answers whether the action succeeded; the reason for a failure goes to the error bar. */
@@ -481,6 +490,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       vault: MaskVault,
       local: boolean,
       signal: AbortSignal,
+      onUsage?: (usage: TokenUse) => void,
     ): Promise<string> {
       // the instruction goes through the masking too: the user's own words may be in it
       const messages = await buildOutbound({
@@ -497,6 +507,8 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         (delta) => {
           reply += unmasker.push(delta);
         },
+        undefined,
+        onUsage,
       );
       reply += unmasker.end();
       if (reply.trim() === "") throw new Error("the model sent an empty summary");
@@ -551,6 +563,12 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         role: "user" as const,
         text: withCap(instruction, cap, options.instructions),
       });
+      // the use of every summary request of this compaction, summed (E27-C4)
+      let used: TokenUse | null = null;
+      const onUsage = (usage: TokenUse) => {
+        used = addUse(used, usage);
+      };
+      let added = false;
       try {
         // only the delta is summarized; the last segment carries the names and threads over
         const last = segments[segments.length - 1];
@@ -561,8 +579,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           vault,
           local,
           signal,
+          onUsage,
         );
         await api.addSummary(chatId, part.fromId, part.upto, text);
+        added = true;
         segments = await api.listSummaries(chatId);
         // a crowded level merges its oldest segments one level up, from their texts only
         for (let round = 0; round < 16; round++) {
@@ -575,6 +595,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             vault,
             local,
             signal,
+            onUsage,
           );
           await api.mergeSummaries(
             chatId,
@@ -596,7 +617,46 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         segments = await api.listSummaries(chatId).catch(() => segments);
       }
       keepSegments(segments);
-      return withSegments(segments, delta);
+      const sent = withSegments(segments, delta);
+      if (added) await recordCompaction(chatId, delta, current, sent, segments, part.upto, used);
+      return sent;
+    }
+
+    /**
+     * Keeps a record of a compaction (E27-C4): it follows the newest message, and holds the size
+     * before and after, the summary that now covers the compacted messages and the summed use.
+     */
+    async function recordCompaction(
+      chatId: string,
+      delta: Pick<ChatMessage, "id">[],
+      before: Pick<ChatMessage, "role" | "text">[],
+      after: Pick<ChatMessage, "role" | "text">[],
+      segments: SummarySegment[],
+      upto: number,
+      usage: TokenUse | null,
+    ) {
+      const tokensOf = (entries: Pick<ChatMessage, "role" | "text">[]) =>
+        estimateRequestTokens(entries.map((item) => ({ role: item.role, content: item.text })));
+      const covering = segments.find((item) => item.fromId <= upto && upto <= item.upto);
+      try {
+        await api.addCompaction(
+          chatId,
+          delta[delta.length - 1]?.id ?? upto,
+          tokensOf(before),
+          tokensOf(after),
+          covering?.text ?? "",
+          usage,
+        );
+        await refreshUsage(chatId);
+      } catch {
+        // the summary is saved and used; only its record is missing
+      }
+    }
+
+    /** Reads a chat's token use again after a new report was saved. */
+    async function refreshUsage(chatId: string) {
+      const usage = await api.chatUsage(chatId);
+      set({ usageByChat: { ...get().usageByChat, [chatId]: usage } });
     }
 
     // what the user chose for a file that was checked: send it as it is, or (the default) masked
@@ -829,6 +889,11 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       const unmasker = vault ? new StreamUnmasker(vault) : null;
 
       let received = "";
+      // the use of every request of this answer (one per tool round), summed (E27-C3)
+      let used: TokenUse | null = null;
+      const onUsage = (usage: TokenUse) => {
+        if (!deletedChats.has(chatId)) used = addUse(used, usage);
+      };
       const onDelta = (delta: string) => {
         if (controller.signal.aborted) return;
         received += unmasker ? unmasker.push(delta) : delta;
@@ -854,6 +919,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           onDelta,
           (call) =>
             toolCalls.push({ id: call.id, name: call.name, arguments: parseArguments(call) }),
+          onUsage,
         );
         return { text: "", toolCalls };
       };
@@ -892,7 +958,17 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       // Keep and save whatever arrived, also after Stop or a failure.
       if (received === "" || deletedChats.has(chatId)) replaceDraft(chatId, null);
-      else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
+      else {
+        const saved = await api.addMessage(chatId, "assistant", received);
+        replaceDraft(chatId, saved);
+        if (used) {
+          const usage: TokenUse = used;
+          await api
+            .setMessageUsage(chatId, saved.id, usage)
+            .then(() => refreshUsage(chatId))
+            .catch(() => undefined); // the answer is saved; only its use is missing
+        }
+      }
       // the first answer names the chat, as long as the title is still the starting one
       if (!streamError && !controller.signal.aborted && received !== "") {
         void makeTitle(chatId, trimmed, received);
@@ -934,6 +1010,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       answeringChatIds: [],
       answerErrors: {},
       summariesByChat: {},
+      usageByChat: {},
       compactNotes: {},
       approvals: [],
       pendingApproval: null,
@@ -1618,6 +1695,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           setHasOlder(chatId, page.hasOlder);
           const segments = await api.listSummaries(chatId);
           set({ summariesByChat: { ...get().summariesByChat, [chatId]: segments } });
+          await refreshUsage(chatId);
         }),
 
       loadOlder: async (chatId) => {

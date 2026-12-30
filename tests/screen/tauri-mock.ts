@@ -198,6 +198,18 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
     let nextMessageId = 1000;
+    // the provider's token use of the answers and the compaction records (E27)
+    type Use = { input: number; output: number };
+    const messageUsage = new Map<number, Use>();
+    let compactions: {
+      id: number;
+      chatId: string;
+      afterId: number;
+      beforeTokens: number;
+      afterTokens: number;
+      text: string;
+      usage: Use | null;
+    }[] = [];
     const callbacks = new Map<number, (raw: unknown) => void>();
     let nextCallback = 1;
 
@@ -313,6 +325,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return projects;
           case "delete_chat":
             chats = chats.filter((item) => item.id !== args.id);
+            compactions = compactions.filter((item) => item.chatId !== args.id);
             chatTags = chatTags.filter((item) => item.chatId !== args.id);
             return null;
           case "delete_project": {
@@ -545,6 +558,51 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             const limit = Number(args.limit);
             return { messages: older.slice(-limit), hasOlder: older.length > limit };
           }
+          case "set_message_usage": {
+            const found = messages.find(
+              (item) => item.id === Number(args.messageId) && item.chatId === args.chatId,
+            );
+            if (!found) throw "no such message in this chat";
+            messageUsage.set(found.id, args.usage as Use);
+            return null;
+          }
+          case "chat_usage": {
+            const sum = (uses: Use[]) =>
+              uses.reduce(
+                (total, use) => ({
+                  input: total.input + use.input,
+                  output: total.output + use.output,
+                }),
+                { input: 0, output: 0 },
+              );
+            const answers = messages
+              .filter((item) => item.chatId === args.chatId && messageUsage.has(item.id))
+              .map((item) => messageUsage.get(item.id) as Use);
+            const own = compactions.filter((item) => item.chatId === args.chatId);
+            return {
+              answers: sum(answers),
+              compactions: sum(own.flatMap((item) => (item.usage ? [item.usage] : []))),
+              last: answers[answers.length - 1] ?? null,
+            };
+          }
+          case "add_compaction": {
+            const made = {
+              id: compactions.length + 1,
+              chatId: String(args.chatId),
+              afterId: Number(args.afterId),
+              beforeTokens: Number(args.beforeTokens),
+              afterTokens: Number(args.afterTokens),
+              text: String(args.text),
+              usage: (args.usage as Use | null) ?? null,
+            };
+            compactions.push(made);
+            return { ...made, chatId: undefined };
+          }
+          case "list_compactions":
+            return compactions
+              .filter((item) => item.chatId === args.chatId && item.afterId >= Number(args.fromId))
+              .sort((a, b) => a.afterId - b.afterId || a.id - b.id)
+              .map((item) => ({ ...item, chatId: undefined }));
           case "list_messages_after":
             return messages.filter(
               (item) => item.chatId === args.chatId && item.id > Number(args.afterId),
