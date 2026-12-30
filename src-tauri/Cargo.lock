@@ -2406,6 +2406,7 @@ dependencies = [
  "ureq",
  "url",
  "uuid",
+ "vault",
  "zip",
 ]
 

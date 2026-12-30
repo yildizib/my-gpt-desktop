@@ -115,7 +115,7 @@ export function ConnectionForm({
             hint={
               mode === "update"
                 ? "The saved key is not shown. A new key replaces it."
-                : "It goes to the system keychain and is not shown again."
+                : "It goes to the encrypted vault and is not shown again."
             }
           >
             {(control) => (

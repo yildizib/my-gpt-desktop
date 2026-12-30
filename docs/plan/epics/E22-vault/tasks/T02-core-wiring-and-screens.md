@@ -2,7 +2,7 @@
 id: T02
 epic: E22
 title: Wire the core to the vault and add create and unlock screens
-status: created
+status: in_progress
 issue: 149
 branch: feature/149/vault-wiring
 pr:

@@ -29,7 +29,7 @@ test("E21_C19 only what is connected is listed, with its kind, account and statu
   await expect(rows(page)).toHaveCount(2);
   await expect(row(page, "ChatGPT account")).toContainText("dana@acme.example");
   await expect(row(page, "ChatGPT account")).toContainText("Connected");
-  await expect(row(page, "Claude API key")).toContainText("Saved in the keychain");
+  await expect(row(page, "Claude API key")).toContainText("Saved in the vault");
   for (const name of ["ChatGPT account", "Claude API key"]) {
     await expect(row(page, name).getByRole("button", { name: "Update" })).toBeVisible();
     await expect(row(page, name).getByRole("button", { name: "Delete" })).toBeVisible();
