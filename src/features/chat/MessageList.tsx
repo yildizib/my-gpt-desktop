@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VList, type VListHandle } from "virtua";
-import type { ChatMessage, SummarySegment } from "../../lib/chat-types";
+import type { ChatMessage, Compaction, SummarySegment } from "../../lib/chat-types";
+import { formatTokens } from "../../lifecycle/context-budget";
+import type { CompactingState } from "../../store/app-store";
 import { MessageItem } from "./MessageItem";
 import { isNearBottom } from "./scroll";
 
@@ -17,6 +19,11 @@ interface MessageListProps {
   onLoadOlder?: () => void;
   /** Asks for a long list to be cut to its last page; called when the view follows the bottom. */
   onTrim?: () => void;
+  /** The chat's compactions, each a card after the newest message it saw (E27-C10). */
+  compactions?: readonly Compaction[];
+  /** The running compaction, shown as the last line with its progress (E27-C9). */
+  compacting?: CompactingState;
+  onStopCompacting?: () => void;
 }
 
 /** How close to the top, in pixels, the older page is asked for. */
@@ -31,6 +38,9 @@ export function MessageList({
   hasOlder = false,
   onLoadOlder,
   onTrim,
+  compactions = [],
+  compacting,
+  onStopCompacting,
 }: MessageListProps) {
   const listRef = useRef<VListHandle>(null);
   // Whether the view follows the newest text. Scrolling up by hand turns it off at once: the
@@ -80,15 +90,36 @@ export function MessageList({
     return () => cancelAnimationFrame(frame);
   }, [messages.length, hasOlder]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when a message is added or its text grows
+  // a segment's marker and a compaction's card stand right after the last message they cover
+  const items = messages.flatMap((message, index) => {
+    const next = messages[index + 1];
+    const endsAt = (id: number) =>
+      message.id > 0 && message.id <= id && (!next || next.id > id || next.id < 0);
+    return [
+      <MessageItem key={message.id} message={message} modelName={modelName} />,
+      ...summaries
+        .filter((segment) => endsAt(segment.upto))
+        .map((segment) => <SummaryMarker key={`summary-${segment.id}`} text={segment.text} />),
+      ...compactions
+        .filter((item) => endsAt(item.afterId))
+        .map((item) => <CompactionCard key={`compaction-${item.id}`} compaction={item} />),
+    ];
+  });
+  if (compacting) {
+    items.push(
+      <CompactingLine key="compacting" state={compacting} onStop={() => onStopCompacting?.()} />,
+    );
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when an item is added or its text grows
   useEffect(() => {
     // sending a message always brings the conversation back to the bottom
     if (last?.role === "user") following.current = true;
     if (following.current) {
-      listRef.current?.scrollToIndex(messages.length - 1, { align: "end" });
+      listRef.current?.scrollToIndex(items.length - 1, { align: "end" });
       if (last?.role === "user") atBottom();
     }
-  }, [messages.length, last?.text]);
+  }, [items.length, last?.text, compacting?.percent]);
 
   useEffect(() => {
     const insideList = (event: Event) =>
@@ -137,23 +168,7 @@ export function MessageList({
         }
       }}
     >
-      {messages.flatMap((message, index) => {
-        const item = <MessageItem key={message.id} message={message} modelName={modelName} />;
-        // a segment's marker stands right after the last message it covers
-        const next = messages[index + 1];
-        const ending = summaries.filter(
-          (segment) =>
-            message.id > 0 &&
-            message.id <= segment.upto &&
-            (!next || next.id > segment.upto || next.id < 0),
-        );
-        return [
-          item,
-          ...ending.map((segment) => (
-            <SummaryMarker key={`summary-${segment.id}`} text={segment.text} />
-          )),
-        ];
-      })}
+      {items}
     </VList>
   );
 }
@@ -173,5 +188,41 @@ function SummaryMarker({ text }: { text: string }) {
       </button>
       {open && <pre className="summary-text">{text}</pre>}
     </div>
+  );
+}
+
+/** The last line while a chat compacts: the step, an estimated percentage and Stop (E27-C9). */
+function CompactingLine({ state, onStop }: { state: CompactingState; onStop: () => void }) {
+  const label = state.phase === "merge" ? "Merging summaries…" : "Compacting…";
+  return (
+    <div className="compacting-line" role="status" aria-label="Compacting">
+      <span className="compacting-spin" aria-hidden="true" />
+      <span className="compacting-label">{label}</span>
+      <span className="compacting-percent">{state.percent}%</span>
+      <span className="compacting-bar" aria-hidden="true">
+        <span style={{ width: `${state.percent}%` }} />
+      </span>
+      <button type="button" className="compacting-stop" onClick={onStop}>
+        ■ Stop
+      </button>
+    </div>
+  );
+}
+
+/**
+ * What a compaction left (E27-C10): the tokens before and after and the summary, shown in the
+ * chat as if it had been sent. It is only shown; the model gets the summary segments instead.
+ */
+function CompactionCard({ compaction }: { compaction: Compaction }) {
+  return (
+    <article className="compaction-card" aria-label="Compacted">
+      <header className="compaction-head">
+        <span className="compaction-title">Chat compacted</span>
+        <span className="compaction-tokens">
+          {formatTokens(compaction.beforeTokens)} → {formatTokens(compaction.afterTokens)} tokens
+        </span>
+      </header>
+      <div className="compaction-text">{compaction.text}</div>
+    </article>
   );
 }

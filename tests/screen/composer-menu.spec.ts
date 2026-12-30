@@ -38,7 +38,7 @@ test("E27_C7 the + menu holds Attach files and Compact, and Compact compacts at 
 
   await page.getByRole("button", { name: "More actions" }).click();
   await menu.getByRole("menuitem", { name: /Compact/ }).click();
-  await expect(page.getByRole("status")).toHaveText(/Earlier messages summarized/);
+  await expect(page.getByRole("article", { name: "Compacted" })).toBeVisible();
   expect(
     await page.evaluate(() => (window as never as { __sentRequests: unknown[] }).__sentRequests),
   ).toHaveLength(0);
@@ -90,7 +90,7 @@ test("E27_C8 '/' opens the command list; Enter picks /compact and its text still
   await box.pressSequentially("keep the decisions");
   await box.press("Enter");
   await expect(box).toHaveValue("");
-  await expect(page.getByRole("status")).toHaveText(/Earlier messages summarized/);
+  await expect(page.getByRole("article", { name: "Compacted" })).toBeVisible();
   const requests = await summaryRequests(page);
   expect(JSON.stringify(requests)).toContain("keep the decisions");
 });

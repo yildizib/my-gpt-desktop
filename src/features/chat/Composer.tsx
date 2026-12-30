@@ -36,11 +36,14 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const commands = dismissedFor === text ? [] : matchingCommands(text);
   const selected = Math.min(commandIndex, Math.max(commands.length - 1, 0));
+  const compactingNow = useAppStore((state) => state.compactingByChat[chatId] !== undefined);
   const compactBlocked = noModel
     ? "No model available"
     : streaming
       ? "Wait until the answer is done"
-      : null;
+      : compactingNow
+        ? "The chat is compacting"
+        : null;
 
   function pickCommand(index: number) {
     const command = commands[index];

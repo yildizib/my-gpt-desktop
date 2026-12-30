@@ -87,6 +87,9 @@ export interface MockOptions {
   titleReply?: string;
   /** The token use the provider reports at the end of each answer (none when not given). */
   streamUsage?: { input: number; output: number };
+  /** A summary streamed in these parts, one every `summaryDelayMs`, instead of `titleReply`. */
+  summaryChunks?: string[];
+  summaryDelayMs?: number;
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -216,9 +219,12 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     let nextCallback = 1;
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // the streams a stop cancelled; a cancelled summary sends nothing more
+    const cancelled = new Set<string>();
 
     async function streamReply(args: {
       chatId: string;
+      streamId: string;
       outbound?: { messages: unknown[]; turnMessageId?: number; withoutTools?: boolean };
       onEvent: { id: number };
     }) {
@@ -226,6 +232,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         // the request for a title: answered with the scripted title, not counted as a message sent
         const send = callbacks.get(args.onEvent.id);
         titleRequests.push(args.outbound.messages);
+        if (initial.summaryChunks) {
+          let part = 0;
+          for (const text of initial.summaryChunks) {
+            await wait(initial.summaryDelayMs ?? 20);
+            if (cancelled.has(args.streamId)) break;
+            send?.({ index: part++, message: { type: "text_delta", text } });
+          }
+          send?.({ index: part, message: { type: "done" } });
+          return;
+        }
         if (initial.titleReply) {
           send?.({ index: 0, message: { type: "text_delta", text: initial.titleReply } });
         }
@@ -812,6 +828,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return "ran";
           case "stream_reply":
             return streamReply(args as never);
+          case "cancel_stream":
+            cancelled.add(String(args.streamId));
+            return null;
           default:
             return null;
         }

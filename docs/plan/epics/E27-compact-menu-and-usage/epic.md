@@ -18,7 +18,7 @@ Compaction can be started from the message box, shows its progress in the chat a
 - Typing "/" at the start of the box opens a list of commands (today only `/compact`).
 - The tokens show at the right end of the strip under the message box (the last answer's sent and received tokens) with an ⓘ icon; the panel holds the details. Tokens are not shown under each answer.
 - v0.2.8 ships E26 and E27 together: the release task moves from E26 to this epic (T06, issue #177, criterion E26-C15 becomes E27-C12).
-- The success note above the message box (E26-C7) is replaced by the summary card in the chat; its test is replaced by E27-C10, not loosened. The refusal note while an answer streams (E26-C8) stays.
+- The success note above the message box (E26-C7) is replaced by the summary card in the chat; the E26-C7 tests check the tokens on the card instead, and E27-C10 covers the card; nothing is loosened. The refusal note while an answer streams (E26-C8) stays.
 
 ## Sub-tasks
 - T01 core: token use on messages, compaction records, usage totals (#179)

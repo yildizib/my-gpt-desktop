@@ -141,7 +141,7 @@ describe("E25_C14 masking and failure", () => {
   });
 });
 
-describe("E26_C7 /compact summarizes at once and notes the tokens before and after", () => {
+describe("E26_C7 /compact summarizes at once and keeps the tokens before and after", () => {
   it("summarizes without sending a turn and keeps the summary for the marker", async () => {
     const { store, requests } = await setup({ compaction: { auto: false, ratio: 0.8 } });
     await store.getState().loadMessages("c1");
@@ -149,9 +149,11 @@ describe("E26_C7 /compact summarizes at once and notes the tokens before and aft
     expect(summaries(requests)).toHaveLength(1);
     expect(turns(requests)).toHaveLength(0);
     expect(store.getState().summariesByChat.c1?.map((item) => item.text)).toEqual(["A summary."]);
-    expect(store.getState().compactNotes.c1).toMatch(
-      /^Earlier messages summarized · \d+k? → \d+k? tokens$/,
-    );
+    // since E27 the tokens before and after are on the compaction's card, not in a note
+    const [card] = store.getState().compactionsByChat.c1 ?? [];
+    expect(card?.text).toBe("A summary.");
+    expect(card?.beforeTokens).toBeGreaterThan(card?.afterTokens ?? Number.POSITIVE_INFINITY);
+    expect(store.getState().compactNotes.c1).toBeUndefined();
   });
 
   it("says so when there are too few messages", async () => {
