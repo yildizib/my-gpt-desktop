@@ -5,12 +5,12 @@ import { repoRoot } from "../helpers";
 const cargo = readFileSync(`${repoRoot}/src-tauri/Cargo.toml`, "utf8");
 
 describe("E11_C1 the secret store of each system", () => {
-  it("chooses the keyring backend per target and has no backend for all systems", () => {
-    const common = cargo.split("[target.")[0] ?? "";
-    expect(common).not.toContain("keyring");
-    expect(cargo).toMatch(/target_os = "macos".*\n.*keyring.*apple-native/);
-    expect(cargo).toMatch(/target_os = "windows".*\n.*keyring.*windows-native/);
-    expect(cargo).toMatch(/target_os = "linux".*\n.*keyring.*sync-secret-service/);
+  it("uses keyring 4, which picks the store of each system itself, with the default features", () => {
+    // keyring 4 in its default mode: Keychain on macOS, Credential Manager on Windows, Secret
+    // Service (zbus) on Linux. No store is forced for all systems and the old 3.x features are gone.
+    expect(cargo).toMatch(/^keyring = "4"$/m);
+    expect(cargo).not.toMatch(/apple-native|windows-native|sync-secret-service/);
+    expect(cargo).not.toMatch(/keyring = \{/);
   });
 });
 

@@ -1,14 +1,4 @@
 # Read by `cargo audit` (DEPS_CMD in .devflow/qa.conf). Every entry needs a reason and an owner decision.
+# No advisory is ignored. keyring 4 brought zbus 5.19.2, which has the fix.
 [advisories]
-ignore = [
-    # zbus 4.4.0, denial of service on D-Bus. It is in Cargo.lock only as an optional part of keyring
-    # (async-secret-service), which this app does not use, so it is not compiled on any platform:
-    # `cargo tree --target all -i zbus@4.4.0` prints nothing. Remove this entry when keyring moves to a
-    # patched zbus, or if that command starts to print a tree. Owner decision, 2026-12-29.
-    "RUSTSEC-2026-0724",
-    # zbus 4.4.0 and zvariant 4.2.0 (used by zbus only), denial of service on D-Bus. Same case as above:
-    # not compiled on any platform, `cargo tree --target all -e all -i` prints nothing for both, and no
-    # compatible update exists. Remove them together with the entry above. Owner decision, 2026-12-30.
-    "RUSTSEC-2026-0740",
-    "RUSTSEC-2026-0741",
-]
+ignore = []

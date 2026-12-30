@@ -114,4 +114,24 @@ mod tests {
         Keychain.delete(account).unwrap();
         assert_eq!(Keychain.get(account), Ok(None));
     }
+
+    /// A secret that an older build saved is found, replaced and removed. The account and the
+    /// secret come from the environment (a gate test seeds them with `security`); touches the real
+    /// keychain, so it only runs on request.
+    #[test]
+    #[ignore = "uses the real macOS Keychain"]
+    fn E21_C7_a_secret_saved_by_keyring_3_is_read_replaced_and_removed() {
+        let account =
+            std::env::var("E21_C7_ACCOUNT").unwrap_or_else(|_| "e21-c7-throwaway".to_owned());
+        let old = std::env::var("E21_C7_SECRET").unwrap_or_else(|_| "written-by-v3".to_owned());
+
+        assert_eq!(Keychain.get(&account), Ok(Some(old)));
+        Keychain.set(&account, "replaced-by-v4").unwrap();
+        assert_eq!(
+            Keychain.get(&account),
+            Ok(Some("replaced-by-v4".to_owned()))
+        );
+        Keychain.delete(&account).unwrap();
+        assert_eq!(Keychain.get(&account), Ok(None));
+    }
 }
