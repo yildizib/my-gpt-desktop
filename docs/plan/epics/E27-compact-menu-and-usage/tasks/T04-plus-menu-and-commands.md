@@ -5,7 +5,7 @@ title: The "+" menu and the "/" command list
 status: completed
 issue: 182
 branch: feature/182/plus-menu-and-commands
-pr:
+pr: 56
 ---
 ## Goal
 Compaction is reached from the message box: from a "+" menu next to file attaching, and from a list that "/" opens.

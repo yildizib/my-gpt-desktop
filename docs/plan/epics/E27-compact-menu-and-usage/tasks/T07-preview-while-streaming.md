@@ -5,7 +5,7 @@ title: A finished block can be previewed while the answer still streams (bug)
 status: completed
 issue: 184
 branch: feature/184/preview-while-streaming
-pr:
+pr: 58
 ---
 ## Goal
 A math, diagram, html or markdown block whose closing fence has arrived shows its Preview while the rest of the answer is still streaming. Today every block is held in Code, with Code and Preview disabled, until the whole answer is done.

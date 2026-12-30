@@ -5,7 +5,7 @@ title: A very long streamed answer stays drawn and light (bug)
 status: completed
 issue: 186
 branch: feature/186/long-answer-stays-drawn
-pr:
+pr: 59
 ---
 ## Goal
 A very long answer, with many formulas or code blocks, streams without the screen going white and without memory growing with every delta. Today every delta parses and draws the whole answer again (markdown, highlighting, KaTeX), so the work grows with the square of its length; the window stays white while it scrolls.
