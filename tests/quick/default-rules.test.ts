@@ -434,6 +434,13 @@ describe("E20_C29 the value group", () => {
       { kind: "DESK", text: "12", start: 8, end: 10 },
     ]);
   });
+  it("masks the named part, not the same text later in the match", () => {
+    const first = { ...rule, pattern: "(?<value>\\d+) of \\d+" };
+    expect(applyRules("desk 7 of 7", [first], createPreviewVault())).toBe("desk <DESK_1> of 7");
+    expect(findWithRules("desk 7 of 7", [first])).toEqual([
+      { kind: "DESK", text: "7", start: 5, end: 6 },
+    ]);
+  });
   it("never puts a placeholder where the named part is empty", () => {
     const empty = { ...rule, pattern: "desk(?<value>\\d*)" };
     expect(applyRules("desk", [empty], createPreviewVault())).toBe("desk");

@@ -22,8 +22,17 @@ const KIND = /^[A-Z][A-Z0-9]{0,19}$/;
 const PLACEHOLDER_SPLIT = /(<[A-Z][A-Z0-9]*_\d+>)/;
 const EMPTY_MATCH_PROBES = ["", "a b 1 - _ . @ x1"];
 
+/** "d" tells where a group starts. A web view that does not know it must still mask. */
+const FLAGS = (() => {
+  try {
+    return new RegExp("", "gid").flags;
+  } catch {
+    return "gi";
+  }
+})();
+
 function compile(pattern: string): RegExp {
-  return new RegExp(pattern, "gi");
+  return new RegExp(pattern, FLAGS);
 }
 
 type RuleText = Pick<MaskingRule, "name" | "kind" | "pattern">;
@@ -70,7 +79,8 @@ export function validateRule(rule: RuleText): string | null {
 function* hits(text: string, expression: RegExp): Generator<{ value: string; start: number }> {
   for (const match of text.matchAll(expression)) {
     const value = match.groups?.value ?? match[0];
-    if (value !== "") yield { value, start: match.index + match[0].lastIndexOf(value) };
+    const start = match.indices?.groups?.value?.[0] ?? match.index + match[0].lastIndexOf(value);
+    if (value !== "") yield { value, start };
   }
 }
 
