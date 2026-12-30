@@ -2,9 +2,9 @@
 id: T03
 epic: E27
 title: Token use in the strip and the info panel
-status: created
+status: completed
 issue: 181
-branch:
+branch: feature/181/usage-strip-and-panel
 pr:
 ---
 ## Goal
