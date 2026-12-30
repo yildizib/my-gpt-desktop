@@ -1,6 +1,6 @@
 ---
 id: E26
-title: Layered compaction, /compact, General settings and a paged message list (v0.2.8)
+title: Layered compaction, /compact, General settings and a paged message list
 status: in_progress        # created | in_progress | blocked | completed
 issue: 171
 ---
@@ -28,7 +28,10 @@ A long chat compacts by itself in small steps (only the new part is summarized),
 - T03 `/compact` and the header cleanup (#174)
 - T04 General settings tab (#175)
 - T05 paged message list (#176)
-- T06 release v0.2.8 (#177), only when the owner says so
+- (T06 release v0.2.8, #177, moved to E27 by the owner's decision of 2026-12-31: v0.2.8 ships E26 and E27 together. Its criterion E26-C15 is now E27-C12.)
+
+## Later changes
+- E27 replaces the success note above the message box (E26-C7) with a summary card in the chat, by the owner's decision of 2026-12-31; the E26-C7 test is replaced by the E27-C10 one when that lands.
 
 ## Out of scope
 - Editing or deleting a segment by hand, saving `/compact` text as a setting, a fixed token cap, other slash commands, search across chats.
