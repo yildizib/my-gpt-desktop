@@ -22,16 +22,14 @@ test("E23_C9 the model picker groups models under OpenAI, Gemini, Claude and Oll
     ),
   );
   await page.goto("/");
-  const groups = page.getByLabel("Model").locator("optgroup");
-  await expect(groups).toHaveCount(4);
-  expect(await groups.evaluateAll((all) => all.map((el) => el.getAttribute("label")))).toEqual([
-    "OpenAI",
-    "Gemini",
-    "Claude",
-    "Ollama",
+  await page.getByRole("combobox", { name: "Model" }).click();
+  await expect(page.locator(".combo-group")).toHaveText(["OpenAI", "Gemini", "Claude", "Ollama"]);
+  await expect(page.getByRole("option")).toHaveText([
+    "GPT-5",
+    "Gemini Flash",
+    "Claude Sonnet 5.5",
+    "llama3.2:3b (local)",
   ]);
-  await expect(groups.nth(2).locator("option")).toHaveText(["Claude Sonnet 5.5"]);
-  await expect(groups.nth(3).locator("option")).toHaveText(["llama3.2:3b (local)"]);
 });
 
 test("E23_C10 a provider that is not added shows no group", async ({ page }) => {
@@ -40,7 +38,6 @@ test("E23_C10 a provider that is not added shows no group", async ({ page }) => 
     models: [{ id: "gpt-5", name: "GPT-5" }],
   });
   await page.goto("/");
-  const groups = page.getByLabel("Model").locator("optgroup");
-  await expect(groups).toHaveCount(1);
-  await expect(groups.first()).toHaveAttribute("label", "OpenAI");
+  await page.getByRole("combobox", { name: "Model" }).click();
+  await expect(page.locator(".combo-group")).toHaveText(["OpenAI"]);
 });

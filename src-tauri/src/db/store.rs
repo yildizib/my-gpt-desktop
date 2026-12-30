@@ -287,6 +287,32 @@ impl Store {
         Ok(changed > 0)
     }
 
+    /// Saves the summary of the older messages and the id of the last message it covers, replacing
+    /// an earlier one. The messages themselves are never touched (E25-C13).
+    pub fn set_summary(&self, chat_id: &str, text: &str, upto: i64) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE chats SET summary = ?1, summary_upto = ?2 WHERE id = ?3",
+            params![text, upto, chat_id],
+        )?;
+        Ok(())
+    }
+
+    /// The saved summary of a chat and the id of the last message it covers, if there is one.
+    pub fn get_summary(&self, chat_id: &str) -> rusqlite::Result<Option<(String, i64)>> {
+        let row: Option<(Option<String>, Option<i64>)> = self
+            .connection
+            .query_row(
+                "SELECT summary, summary_upto FROM chats WHERE id = ?1",
+                params![chat_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        Ok(match row {
+            Some((Some(text), Some(upto))) => Some((text, upto)),
+            _ => None,
+        })
+    }
+
     /// Saves the exact request sent for a user message, replacing an earlier one.
     pub fn save_outbound_snapshot(&self, message_id: i64, payload: &str) -> rusqlite::Result<()> {
         self.connection.execute(
@@ -457,6 +483,30 @@ mod tests {
             .map(|message| message.text)
             .collect();
         assert_eq!(texts, ["one", "two", "three"]);
+    }
+
+    /// E25-C2: how long the core takes to read a big chat. Run by hand, it prints the time:
+    /// `cargo test E25_C2 -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn E25_C2_reading_a_big_chat_is_timed() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("Big", None, "GPT-5").unwrap();
+        for index in 0..2000 {
+            let text = if index % 50 == 49 {
+                "x".repeat(50_000)
+            } else {
+                format!("Message {index}")
+            };
+            store.add_message(&chat.id, "user", &text).unwrap();
+        }
+        let started = std::time::Instant::now();
+        let messages = store.list_messages(&chat.id).unwrap();
+        println!(
+            "E25 list_messages: {} messages in {:?}",
+            messages.len(),
+            started.elapsed()
+        );
     }
 
     #[test]
@@ -715,5 +765,28 @@ mod tests {
         store.rename_chat(&chat.id, "Mine").unwrap();
         assert!(!store.set_auto_title(&chat.id, "Third").unwrap());
         assert_eq!(store.get_chat(&chat.id).unwrap().unwrap().title, "Mine");
+    }
+
+    #[test]
+    fn E25_C12_a_summary_is_saved_on_the_chat_and_the_messages_stay() {
+        let store = Store::open_in_memory().unwrap();
+        let chat = store.create_chat("New chat", None, "").unwrap();
+        assert_eq!(store.get_summary(&chat.id).unwrap(), None);
+        let first = store.add_message(&chat.id, "user", "hello").unwrap();
+        store
+            .set_summary(&chat.id, "They said hello.", first.id)
+            .unwrap();
+        assert_eq!(
+            store.get_summary(&chat.id).unwrap(),
+            Some(("They said hello.".to_string(), first.id))
+        );
+        store.set_summary(&chat.id, "Newer.", first.id + 5).unwrap();
+        assert_eq!(
+            store.get_summary(&chat.id).unwrap(),
+            Some(("Newer.".to_string(), first.id + 5))
+        );
+        // the original message is untouched (E25-C13)
+        assert_eq!(store.list_messages(&chat.id).unwrap()[0].text, "hello");
+        assert_eq!(store.get_summary("missing").unwrap(), None);
     }
 }

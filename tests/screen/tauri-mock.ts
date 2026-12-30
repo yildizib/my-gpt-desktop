@@ -108,6 +108,7 @@ export const message = (
 export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
+    const summaries = new Map<string, [string, number]>();
     let folders = [...(initial.folders ?? [])];
     let projects = (initial.projectNames ?? []).map((name, index) => ({
       id: `p${index}`,
@@ -473,6 +474,11 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
                 : item,
             );
             return null;
+          case "set_summary":
+            summaries.set(String(args.chatId), [String(args.text), Number(args.upto)]);
+            return null;
+          case "get_summary":
+            return summaries.get(String(args.chatId)) ?? null;
           case "set_auto_title": {
             const target = chats.find((item) => item.id === args.id);
             if (!target || target.titleSource !== "default" || !String(args.title).trim()) {

@@ -1809,6 +1809,44 @@ table.map td {
   color: var(--muted);
 }
 
+.combo-group {
+  padding: 8px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* the composer's compact box: a rounded pill whose list opens upwards */
+.combo.pill {
+  display: inline-block;
+  width: 230px;
+}
+
+.combo.pill input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 5px 28px 5px 12px;
+  text-overflow: ellipsis;
+  outline: 0;
+}
+
+.combo.pill input:focus {
+  border-color: var(--accent);
+}
+
+.combo.up .combo-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 340px;
+}
+
 /* the line is always there, so a problem that appears does not move the buttons below */
 .form-note {
   min-height: 18px;
@@ -1935,4 +1973,49 @@ table.map td {
   font-size: 13px;
   word-break: break-all;
   user-select: all;
+}
+
+.clip-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 8px;
+  font: inherit;
+}
+
+/* context use in the chat header and the summary marker (E25-C15, C16) */
+.ctx-use {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #e5e7eb);
+  white-space: nowrap;
+}
+.ctx-use.warn {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+.summary-marker {
+  margin: 12px auto;
+  max-width: 760px;
+  text-align: center;
+}
+.summary-toggle {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+  background: none;
+  border: 1px dashed var(--line, #d1d5db);
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.summary-text {
+  text-align: left;
+  white-space: pre-wrap;
+  font-size: 13px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--panel, #f9fafb);
 }

@@ -2,7 +2,7 @@
 id: T04
 epic: E23
 title: Publish v0.2.6
-status: in_progress
+status: completed
 issue: 157
 branch: feature/157/release-v026
 pr:

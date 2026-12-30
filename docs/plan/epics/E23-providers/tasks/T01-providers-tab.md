@@ -2,7 +2,7 @@
 id: T01
 epic: E23
 title: Providers tab
-status: in_progress
+status: completed
 issue: 154
 branch: feature/154/providers-tab
 pr:

@@ -91,7 +91,9 @@ test("E02_C32 the model and project pickers sit under the message box, not in th
   await page.goto("/");
 
   await expect(page.locator(".composer").getByLabel("Model")).toBeVisible();
-  await expect(page.locator(".composer").getByLabel("Move to project")).toBeVisible();
+  await expect(
+    page.locator(".composer").getByRole("combobox", { name: "Move to project" }),
+  ).toBeVisible();
   await expect(page.locator(".head").getByLabel("Model")).toHaveCount(0);
   await expect(page.locator(".head").getByLabel("Move to project")).toHaveCount(0);
   await expect(page.locator(".head").getByLabel("Delete chat")).toBeVisible();
@@ -120,29 +122,24 @@ test("E02_C33 clicking the title renames the chat; Escape cancels; empty is refu
   await expect(page.locator(".head h1")).toHaveText("Trip plan");
 });
 
-test("E02_C34 the project picker shows five projects, searches the rest and offers No project", async ({
+test("E02_C34 the project box lists No project and every project, and searches them", async ({
   page,
 }) => {
   const names = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Research notes"];
   await installTauriMock(page, { chats: [chat("c1", "First chat")], projectNames: names });
   await page.goto("/");
+  const box = page.getByRole("combobox", { name: "Move to project" });
+  const list = page.getByRole("listbox", { name: "Projects" });
 
-  await page.getByLabel("Move to project").click();
-  await expect(page.getByRole("listbox", { name: "Projects" }).getByRole("option")).toHaveCount(6); // No project + 5
-  await expect(page.getByText("2 more, type to search")).toBeVisible();
+  await box.click();
+  await expect(list.getByRole("option")).toHaveCount(8); // No project + 7
 
-  await page.getByLabel("Search projects").fill("research");
-  await expect(page.getByRole("listbox", { name: "Projects" }).getByRole("option")).toHaveCount(1);
-  await page
-    .getByRole("listbox", { name: "Projects" })
-    .getByRole("option", { name: "Research notes" })
-    .click();
-  await expect(page.getByLabel("Move to project")).toContainText("Research notes");
+  await box.fill("research");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await list.getByRole("option", { name: "Research notes" }).click();
+  await expect(box).toHaveValue("Research notes");
 
-  await page.getByLabel("Move to project").click();
-  await page
-    .getByRole("listbox", { name: "Projects" })
-    .getByRole("option", { name: "No project" })
-    .click();
-  await expect(page.getByLabel("Move to project")).toContainText("No project");
+  await box.click();
+  await list.getByRole("option", { name: "No project" }).click();
+  await expect(box).toHaveValue("No project");
 });

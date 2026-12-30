@@ -98,6 +98,9 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX attachments_chat ON attachments(chat_id);",
     // 8: the message a file was sent with (empty while the file still waits in the message box)
     "ALTER TABLE attachments ADD COLUMN message_id INTEGER REFERENCES messages(id) ON DELETE CASCADE;",
+    // 9: the summary of the older messages of a chat and the id of the last message it covers (E25-C12)
+    "ALTER TABLE chats ADD COLUMN summary TEXT;
+    ALTER TABLE chats ADD COLUMN summary_upto INTEGER;",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

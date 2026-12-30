@@ -14,6 +14,9 @@ export function ChatView() {
   const messages = useAppStore((state) =>
     state.activeChatId ? (state.messagesByChat[state.activeChatId] ?? NO_MESSAGES) : NO_MESSAGES,
   );
+  const summary = useAppStore((state) =>
+    state.activeChatId ? state.summaryByChat[state.activeChatId] : undefined,
+  );
   const streaming = useAppStore(
     (state) => state.activeChatId !== null && state.answeringChatIds.includes(state.activeChatId),
   );
@@ -33,7 +36,12 @@ export function ChatView() {
       {messages.length === 0 ? (
         <EmptyChat key={`empty-${chat.id}`} onPick={(prompt) => void sendWithReview(prompt)} />
       ) : (
-        <MessageList key={`list-${chat.id}`} messages={messages} modelName={chat.model} />
+        <MessageList
+          key={`list-${chat.id}`}
+          messages={messages}
+          modelName={chat.model}
+          summary={summary}
+        />
       )}
       <Composer
         key={chat.id}
