@@ -716,6 +716,7 @@ button.chip:hover {
 }
 
 .box {
+  position: relative;
   border: 1px solid var(--line);
   background: var(--bg);
   border-radius: 16px;
@@ -1550,11 +1551,110 @@ table.map td {
   border-style: dashed;
 }
 
-.attach-btn {
-  border: 0;
+/* the "+" menu of the message box (E27-C7) */
+.plus {
+  position: relative;
+}
+
+.plus-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
   background: none;
-  cursor: pointer;
+  color: var(--muted);
   font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.plus-btn:hover,
+.plus-btn[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.plus-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.plus-menu button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.plus-menu button:hover:not(:disabled) {
+  background: var(--bg3);
+}
+
+.plus-menu button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.plus-icon {
+  width: 18px;
+  text-align: center;
+}
+
+.plus-why {
+  flex-basis: 100%;
+  padding-left: 26px;
+  font-size: 11px;
+}
+
+/* the "/" command list above the box (E27-C8) */
+.commands {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.command {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.command.active {
+  background: var(--bg3);
+}
+
+.command-name {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+
+.command-hint {
+  color: var(--muted);
 }
 
 /* settings: sub-tabs, item lists and forms */

@@ -21,3 +21,22 @@ export function compactCommand(text: string): string | null {
   const match = /^\/compact(?:\s+([\s\S]*))?$/.exec(text.trim());
   return match ? (match[1] ?? "").trim() : null;
 }
+
+/** A command the "/" list offers (E27-C8). */
+export interface ComposerCommand {
+  name: string;
+  hint: string;
+}
+
+export const COMPOSER_COMMANDS: readonly ComposerCommand[] = [
+  { name: "/compact", hint: "Summarize the earlier messages; text after it guides the summary" },
+];
+
+/**
+ * The commands the list offers for the box's text: only while the text is a "/" word at the very
+ * start with nothing after it, and only the commands that begin with it.
+ */
+export function matchingCommands(text: string): readonly ComposerCommand[] {
+  if (!/^\/\S*$/.test(text)) return [];
+  return COMPOSER_COMMANDS.filter((command) => command.name.startsWith(text));
+}
