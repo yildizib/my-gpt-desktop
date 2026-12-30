@@ -1,8 +1,5 @@
 //! Secrets live in the encrypted vault only: never in the database, the settings or the logs.
 
-#[cfg(test)]
-const SERVICE: &str = "app.mygpt.desktop";
-
 pub trait SecretStore: Send + Sync {
     fn get(&self, account: &str) -> Result<Option<String>, String>;
     fn set(&self, account: &str, secret: &str) -> Result<(), String>;
@@ -26,42 +23,7 @@ impl SecretStore for VaultStore {
     }
 }
 
-/// The old OS keychain store; only the tests of the old entries use it until `keyring` goes (E22-T05).
-#[cfg(test)]
-pub struct Keychain;
-
-#[cfg(test)]
-impl Keychain {
-    fn entry(account: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, account).map_err(|_| "the keychain is unavailable".to_owned())
-    }
-}
-
-#[cfg(test)]
-impl SecretStore for Keychain {
-    fn get(&self, account: &str) -> Result<Option<String>, String> {
-        match Self::entry(account)?.get_password() {
-            Ok(secret) => Ok(Some(secret)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err("the key could not be read from the keychain".to_owned()),
-        }
-    }
-
-    fn set(&self, account: &str, secret: &str) -> Result<(), String> {
-        Self::entry(account)?
-            .set_password(secret)
-            .map_err(|_| "the key could not be saved to the keychain".to_owned())
-    }
-
-    fn delete(&self, account: &str) -> Result<(), String> {
-        match Self::entry(account)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => Err("the key could not be removed from the keychain".to_owned()),
-        }
-    }
-}
-
-/// Keeps secrets in memory; used by tests so they never touch the real keychain.
+/// Keeps secrets in memory; used by tests so they never touch the real vault file.
 #[cfg(test)]
 #[derive(Default)]
 pub struct MemorySecrets(std::sync::Mutex<std::collections::HashMap<String, String>>);
@@ -176,36 +138,5 @@ mod tests {
 
         let bytes = std::fs::read(&path).unwrap();
         assert!(!String::from_utf8_lossy(&bytes).contains(key));
-    }
-
-    /// Touches the real keychain, so it only runs on request: `cargo test -- --ignored keychain`.
-    #[test]
-    #[ignore = "uses the real macOS Keychain"]
-    fn E04_C5_keychain_round_trip() {
-        let account = "e02-test-account";
-        Keychain.set(account, "secret").unwrap();
-        assert_eq!(Keychain.get(account), Ok(Some("secret".to_owned())));
-        Keychain.delete(account).unwrap();
-        assert_eq!(Keychain.get(account), Ok(None));
-    }
-
-    /// A secret that an older build saved is found, replaced and removed. The account and the
-    /// secret come from the environment (a gate test seeds them with `security`); touches the real
-    /// keychain, so it only runs on request.
-    #[test]
-    #[ignore = "uses the real macOS Keychain"]
-    fn E21_C7_a_secret_saved_by_keyring_3_is_read_replaced_and_removed() {
-        let account =
-            std::env::var("E21_C7_ACCOUNT").unwrap_or_else(|_| "e21-c7-throwaway".to_owned());
-        let old = std::env::var("E21_C7_SECRET").unwrap_or_else(|_| "written-by-v3".to_owned());
-
-        assert_eq!(Keychain.get(&account), Ok(Some(old)));
-        Keychain.set(&account, "replaced-by-v4").unwrap();
-        assert_eq!(
-            Keychain.get(&account),
-            Ok(Some("replaced-by-v4".to_owned()))
-        );
-        Keychain.delete(&account).unwrap();
-        assert_eq!(Keychain.get(&account), Ok(None));
     }
 }

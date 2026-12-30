@@ -2,10 +2,10 @@
 id: T05
 epic: E22
 title: Remove keyring and the Keychain store
-status: created
+status: completed
 issue: 152
 branch: feature/152/remove-keyring
-pr:
+pr: 29
 ---
 ## Goal
 Nothing in the app uses the OS keychain any more.
