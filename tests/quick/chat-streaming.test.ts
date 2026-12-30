@@ -38,7 +38,7 @@ describe("Streaming a reply", () => {
     expect(seen).toEqual(["Hel", "Hello ", "Hello world"]);
     expect(texts(store)).toEqual(["user:Hi", "assistant:Hello world"]);
     expect(api.saved.map((message) => message.text)).toEqual(["Hi", "Hello world"]);
-    expect(store.getState().streamingChatId).toBeNull();
+    expect(store.getState().answeringChatIds).toEqual([]);
   });
 
   it("E02_C15 stopping a stream keeps and saves the partial answer", async () => {
@@ -48,14 +48,14 @@ describe("Streaming a reply", () => {
 
     const sending = store.getState().sendMessage("Tell me");
     await until(() => lastMessage(store.getState().messagesByChat.c1)?.text === "Partial");
-    expect(store.getState().streamingChatId).toBe("c1");
+    expect(store.getState().answeringChatIds).toEqual(["c1"]);
     store.getState().stopStreaming();
     await sending;
 
     expect(texts(store)).toEqual(["user:Tell me", "assistant:Partial"]);
     expect(api.saved.map((message) => message.text)).toEqual(["Tell me", "Partial"]);
-    expect(store.getState().streamingChatId).toBeNull();
-    expect(store.getState().error).toBeNull();
+    expect(store.getState().answeringChatIds).toEqual([]);
+    expect(store.getState().answerErrors).toEqual({});
   });
 
   it("E02_C15 a stream that fails keeps what arrived and reports the error", async () => {
@@ -66,8 +66,8 @@ describe("Streaming a reply", () => {
     await store.getState().sendMessage("Hi");
 
     expect(api.saved.map((message) => message.text)).toEqual(["Hi", "Half"]);
-    expect(store.getState().error).toBe("connection lost");
-    expect(store.getState().streamingChatId).toBeNull();
+    expect(store.getState().answerErrors.c1).toBe("connection lost");
+    expect(store.getState().answeringChatIds).toEqual([]);
   });
 
   it("a stream that produced nothing leaves no empty answer behind", async () => {
@@ -84,7 +84,8 @@ describe("Streaming a reply", () => {
     const { api, store } = await openChatWith(scriptedStreamer(["A"], { holdOpen: true }));
 
     const sending = store.getState().sendMessage("First");
-    await until(() => store.getState().streamingChatId === "c1");
+    await until(() => texts(store).includes("assistant:A"));
+    expect(store.getState().answeringChatIds).toEqual(["c1"]);
     await store.getState().sendMessage("Second");
     store.getState().stopStreaming();
     await sending;

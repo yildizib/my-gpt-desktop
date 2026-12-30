@@ -4,7 +4,9 @@ import { useAppStore } from "../../store/use-app-store";
 
 /** Stops a send that carries private values: lists what was found per file and lets the user choose. */
 export function SensitiveDialog() {
-  const review = useAppStore((state) => state.pendingReview);
+  const review = useAppStore((state) =>
+    state.activeChatId ? state.reviewByChat[state.activeChatId] : undefined,
+  );
   const answer = useAppStore((state) => state.answerReview);
   const [shown, setShown] = useState(false);
   if (!review) return null;

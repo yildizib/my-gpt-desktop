@@ -44,6 +44,9 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
   const searchQuery = useAppStore((state) => state.searchQuery);
   const matchingChatIds = useAppStore((state) => state.matchingChatIds);
   const tagFilter = useAppStore((state) => state.tagFilter);
+  const answeringChatIds = useAppStore((state) => state.answeringChatIds);
+  const approvals = useAppStore((state) => state.approvals);
+  // the actions never change; reading them once keeps the tree still while answers arrive
   const {
     newChat,
     openChat,
@@ -67,7 +70,7 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     setChatFolder,
     moveChat,
     showError,
-  } = useAppStore((state) => state);
+  } = appStore.getState();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [creating, setCreating] = useState<CreateTarget | null>(null);
 
@@ -132,6 +135,8 @@ export const Sidebar = forwardRef<HTMLInputElement>(function Sidebar(_props, sea
     folders,
     chats,
     activeChatId,
+    answeringChatIds,
+    waitingChatIds: approvals.map((approval) => approval.chatId),
     tagsByChat,
     expandedFolderIds,
     searching,

@@ -16,6 +16,8 @@ interface ChatRowProps {
 export function ChatRow({ chat, depth, ctx }: ChatRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const active = chat.id === ctx.activeChatId;
+  const waiting = ctx.waitingChatIds.includes(chat.id);
+  const answering = ctx.answeringChatIds.includes(chat.id);
   const className = ["row", "chat-item", depth > 0 ? "nested" : "", active ? "active" : ""]
     .filter(Boolean)
     .join(" ");
@@ -52,6 +54,13 @@ export function ChatRow({ chat, depth, ctx }: ChatRowProps) {
         <span className="title">{chat.title}</span>
         <TagDots tags={ctx.tagsByChat[chat.id] ?? []} />
       </button>
+      {waiting ? (
+        <span className="chat-state" role="img" aria-label="Waits for your approval">
+          ✋
+        </span>
+      ) : (
+        answering && <span className="chat-state busy" role="img" aria-label="Being answered" />
+      )}
       <button
         type="button"
         className={`icon-only ${chat.pinned ? "on" : ""}`}

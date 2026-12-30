@@ -14,6 +14,9 @@ export interface TreeContext {
   folders: Folder[];
   chats: Chat[];
   activeChatId: string | null;
+  /** The chats that are being answered, and those of them that wait for a tool approval. */
+  answeringChatIds: string[];
+  waitingChatIds: string[];
   /** The tags of each chat, by chat id. */
   tagsByChat: Record<string, Tag[]>;
   expandedFolderIds: string[];

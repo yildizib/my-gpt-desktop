@@ -303,6 +303,19 @@ kbd {
   white-space: nowrap;
 }
 
+.chat-state {
+  flex: none;
+  font-size: 11px;
+}
+
+.chat-state.busy {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: blink 1.2s ease-in-out infinite;
+}
+
 kbd {
   font:
     11px ui-monospace,

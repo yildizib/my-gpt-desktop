@@ -39,7 +39,7 @@ describe("E08_C26 the sent message shows at once while the local model is still 
       ["user", "tell Dana Reyes", false],
       ["assistant", "", true],
     ]);
-    expect(store.getState().streamingChatId).toBe("c1");
+    expect(store.getState().answeringChatIds).toEqual(["c1"]);
 
     release("[]");
     await sending;
@@ -47,7 +47,7 @@ describe("E08_C26 the sent message shows at once while the local model is still 
       "tell Dana Reyes",
       "answer",
     ]);
-    expect(store.getState().streamingChatId).toBeNull();
+    expect(store.getState().answeringChatIds).toEqual([]);
   });
 
   it("sends nothing when Stop is pressed while the local model is still working", async () => {
@@ -60,7 +60,7 @@ describe("E08_C26 the sent message shows at once while the local model is still 
     await sending;
 
     expect(requests).toHaveLength(0);
-    expect(store.getState().streamingChatId).toBeNull();
+    expect(store.getState().answeringChatIds).toEqual([]);
     expect((store.getState().messagesByChat.c1 ?? []).map((message) => message.text)).toEqual([
       "tell Dana Reyes",
     ]);

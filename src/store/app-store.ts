@@ -90,6 +90,9 @@ export interface Lifecycle {
 
 /** A tool call that waits for the user: the form the model used and the real form. */
 export interface ToolApproval {
+  id: string;
+  /** The chat whose answer made the call. */
+  chatId: string;
   name: string;
   maskedArguments: unknown;
   realArguments: unknown;
@@ -146,15 +149,24 @@ export interface AppState {
   messagesByChat: Record<string, ChatMessage[]>;
   /** The files waiting to be sent with the next message, per chat. */
   attachmentsByChat: Record<string, Attachment[]>;
-  /** Why files were refused in the last add (shown next to the chips). */
-  attachmentErrors: string[];
-  /** The chat whose answer is streaming right now, if any. */
-  streamingChatId: string | null;
-  /** The tool call waiting for the user's decision, if any. */
+  /** Why files were refused in the last add, per chat (shown next to the chips). */
+  attachmentErrorsByChat: Record<string, string[]>;
+  /** The chats that are being answered right now, in the order they were asked. */
+  answeringChatIds: string[];
+  /** Why the last answer of a chat failed, by chat; kept until its next message or a dismissal. */
+  answerErrors: Record<string, string>;
+  /** The tool calls waiting for the user's decision, of all chats, the oldest first. */
+  approvals: ToolApproval[];
+  /** The first of them: the one the dialog shows. */
   pendingApproval: ToolApproval | null;
-  /** The check of the waiting files before a send; the dialog shows it. */
-  pendingReview: SensitiveReview | null;
-  answerApproval(approved: boolean): void;
+  /** The check of the waiting files before a send, per chat; the dialog shows the open chat's. */
+  reviewByChat: Record<string, SensitiveReview>;
+  /** What is typed but not sent, per chat, so it is still there after a look at another chat. */
+  draftTexts: Record<string, string>;
+  setDraftText(chatId: string, text: string): void;
+  /** Answers the call with this id, or the first one; an id that no longer waits is ignored. */
+  answerApproval(approved: boolean, id?: string): void;
+  clearAnswerError(chatId: string): void;
   load(): Promise<void>;
   /** Reloads the model list, e.g. after signing in or out. */
   refreshModels(): Promise<void>;
@@ -208,7 +220,7 @@ export interface AppState {
   /** Attaches files to the open chat; a refused file adds its reason, the others still attach. */
   addFiles(files: File[]): Promise<void>;
   removeAttachment(id: string): Promise<void>;
-  clearAttachmentErrors(): void;
+  clearAttachmentErrors(chatId: string): void;
   /** Saves a chat where the user chooses; "cancelled" when the save window is closed. */
   exportChat(chatId: string, options: ExportOptions): Promise<"saved" | "cancelled">;
   /** Saves a whole folder or project as a ZIP where the user chooses. */
@@ -218,13 +230,24 @@ export interface AppState {
   closeExport(): void;
   clearExportNotice(): void;
   /** Checks the waiting files for private values; "cancel" when the user stops the send. */
-  reviewFiles(): Promise<ReviewDecision>;
-  answerReview(decision: ReviewDecision): void;
+  reviewFiles(chatId?: string | null): Promise<ReviewDecision>;
+  answerReview(decision: ReviewDecision, chatId?: string | null): void;
   /** Checks the waiting files, then sends; false when the user cancelled (the message stays). */
   sendWithReview(text: string): Promise<boolean>;
-  sendMessage(text: string): Promise<void>;
-  stopStreaming(): void;
+  /** Sends to the given chat, or to the open one; ignored while that chat is being answered. */
+  sendMessage(text: string, chatId?: string | null): Promise<void>;
+  /** Stops the answer of the given chat, or of the open one. */
+  stopStreaming(chatId?: string | null): void;
 }
+
+/** A copy of the record without the key; the same record when it is not there. */
+function without<T>(record: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in record)) return record;
+  const { [key]: _removed, ...rest } = record;
+  return rest;
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Builds the application store on top of a storage API, so tests can use an in-memory fake. */
 export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?: Lifecycle) {
@@ -249,21 +272,65 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
     // development) cannot create two starting chats.
     let loading: Promise<void> | null = null;
 
-    let streamController: AbortController | null = null;
-    let resolveApproval: ((approved: boolean) => void) | null = null;
+    // the running answers by chat; a chat is in here from the moment its message is sent
+    const answers = new Map<string, AbortController>();
+    // how many messages were sent in a chat, so a read that began before a send can be told apart
+    const turns = new Map<string, number>();
+    // chats that are being deleted or are gone: their ending answer is not saved and not reported
+    const deletedChats = new Set<string>();
 
-    function askApproval(approval: ToolApproval): Promise<boolean> {
+    function startAnswer(chatId: string): AbortController {
+      const controller = new AbortController();
+      answers.set(chatId, controller);
+      turns.set(chatId, (turns.get(chatId) ?? 0) + 1);
+      set({
+        answeringChatIds: [...answers.keys()],
+        answerErrors: without(get().answerErrors, chatId),
+        error: null,
+      });
+      return controller;
+    }
+
+    function endAnswer(chatId: string) {
+      answers.delete(chatId);
+      set({ answeringChatIds: [...answers.keys()] });
+    }
+
+    const approvalAnswers = new Map<string, (approved: boolean) => void>();
+    let nextApproval = 1;
+
+    function setApprovals(approvals: ToolApproval[]) {
+      set({ approvals, pendingApproval: approvals[0] ?? null });
+    }
+
+    function askApproval(approval: Omit<ToolApproval, "id">): Promise<boolean> {
+      const id = `approval-${nextApproval++}`;
       return new Promise((resolve) => {
-        resolveApproval = resolve;
-        set({ pendingApproval: approval });
+        approvalAnswers.set(id, resolve);
+        setApprovals([...get().approvals, { id, ...approval }]);
       });
     }
 
-    function settleApproval(approved: boolean) {
-      const resolve = resolveApproval;
-      resolveApproval = null;
-      if (get().pendingApproval) set({ pendingApproval: null });
-      resolve?.(approved);
+    function settleApproval(id: string | undefined, approved: boolean) {
+      const resolve = id === undefined ? undefined : approvalAnswers.get(id);
+      if (id === undefined || !resolve) return;
+      approvalAnswers.delete(id);
+      setApprovals(get().approvals.filter((item) => item.id !== id));
+      resolve(approved);
+    }
+
+    /** Ends the waiting calls of one chat without running them. */
+    function denyApprovalsOf(chatId: string) {
+      for (const item of get().approvals.filter((waiting) => waiting.chatId === chatId)) {
+        settleApproval(item.id, false);
+      }
+    }
+
+    function setAttachmentErrors(chatId: string, errors: string[]) {
+      const others = without(get().attachmentErrorsByChat, chatId);
+      set({
+        attachmentErrorsByChat: errors.length > 0 ? { ...others, [chatId]: errors } : others,
+      });
     }
 
     function setMessages(chatId: string, messages: ChatMessage[]) {
@@ -352,7 +419,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         if (unmasker) reply += unmasker.end();
         const title = cleanTitle(reply);
         if (title === "") return;
-        if (await api.setAutoTitle(chatId, title)) await refreshChats();
+        if (!(await api.setAutoTitle(chatId, title))) return;
+        // only this chat is replaced: a whole list read here could undo what another chat just did
+        const named = (await api.listChats()).find((item) => item.id === chatId);
+        if (named) set({ chats: get().chats.map((item) => (item.id === chatId ? named : item)) });
       } catch {
         // a missing title is not worth an error; the next answer tries again
       }
@@ -361,15 +431,18 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
     // what the user chose for a file that was checked: send it as it is, or (the default) masked
     const fileMode = new Map<string, "raw" | "masked">();
     const fileFindings = new Map<string, ScanFinding[]>();
-    let reviewDecision: ((decision: ReviewDecision) => void) | null = null;
-    let reviewScan: AbortController | null = null;
+    // the running file checks by chat
+    const reviews = new Map<
+      string,
+      { scan: AbortController; decide(decision: ReviewDecision): void }
+    >();
 
-    function settleReview(decision: ReviewDecision) {
-      reviewScan?.abort();
-      reviewScan = null;
-      reviewDecision?.(decision);
-      reviewDecision = null;
-      if (get().pendingReview) set({ pendingReview: null });
+    function settleReview(chatId: string, decision: ReviewDecision) {
+      const review = reviews.get(chatId);
+      if (!review) return;
+      review.scan.abort();
+      review.decide(decision);
+      set({ reviewByChat: without(get().reviewByChat, chatId) });
     }
 
     // what was read from the attached files, so a later request does not read them again
@@ -463,6 +536,196 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       else await action();
     }
 
+    /** Sends the message and takes in the answer; a failure is thrown and becomes the chat's error. */
+    async function answer(chatId: string, trimmed: string, controller: AbortController) {
+      // sent before the chat was read: the model still gets the whole conversation
+      if (!get().messagesByChat[chatId]) {
+        const [messages, files] = await Promise.all([
+          api.listMessages(chatId),
+          api.listAttachments(chatId),
+        ]);
+        set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
+        setMessages(chatId, messages);
+      }
+
+      // the waiting files are checked and read before anything is saved or sent
+      const waiting = (get().attachmentsByChat[chatId] ?? []).filter(
+        (item) => item.messageId === null,
+      );
+      const tooBig = requestFilesTooBig(get().attachmentsByChat[chatId] ?? []);
+      if (tooBig) {
+        setAttachmentErrors(chatId, [tooBig]);
+        return;
+      }
+      try {
+        await Promise.all(waiting.map(contentOf));
+      } catch (error) {
+        setAttachmentErrors(chatId, [messageOf(error)]);
+        return;
+      }
+
+      let streamError: unknown = null;
+      const userMessage = await api.addMessage(chatId, "user", trimmed);
+      if (waiting.length > 0) {
+        await api.linkAttachments(
+          waiting.map((item) => item.id),
+          userMessage.id,
+        );
+        set({
+          attachmentsByChat: {
+            ...get().attachmentsByChat,
+            [chatId]: (get().attachmentsByChat[chatId] ?? []).map((item) =>
+              waiting.some((w) => w.id === item.id) ? { ...item, messageId: userMessage.id } : item,
+            ),
+          },
+        });
+        setAttachmentErrors(chatId, []);
+      }
+      const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
+
+      // the user's message and the waiting answer appear at once, before the request is prepared
+      const draft: ChatMessage = {
+        id: -1,
+        chatId,
+        role: "assistant",
+        text: "",
+        streaming: true,
+      };
+      setMessages(chatId, [...history, draft]);
+      const aborted = new Promise<void>((resolve) => {
+        if (controller.signal.aborted) resolve();
+        controller.signal.addEventListener("abort", () => resolve());
+      });
+
+      // a local chat stays on this computer, so there is nothing to mask and no local helper to ask
+      const local = isLocalModel(get().chats.find((chat) => chat.id === chatId)?.model ?? "");
+
+      // the request that leaves the machine: masked when masking is on, refused by a gate or sent
+      let vault: MaskVault | null = null;
+      let outbound:
+        | {
+            messages: OutboundMessage[];
+            turnMessageId: number;
+            images: { index: number; mime: string; data: string }[];
+          }
+        | undefined;
+      try {
+        vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
+        if (vault) {
+          const filesByMessage = await filesOfHistory(chatId, history);
+          const building = buildOutbound({
+            history,
+            vault,
+            maskingEnabled: get().maskingEnabled && !local,
+            localModel: local ? null : (lifecycle?.localModel?.() ?? null),
+            rules: lifecycle?.maskingRules?.(),
+          });
+          building.catch(() => undefined); // a failure after Stop must not become unhandled
+          // Stop works while the request is still being prepared (the local model may be slow)
+          const messages = await Promise.race([building, aborted.then(() => null)]);
+          if (messages) {
+            const masking = get().maskingEnabled && !local;
+            const rules = lifecycle?.maskingRules?.() ?? DEFAULT_RULES;
+            const withFiles = appendFiles(messages, history, filesByMessage, (file) =>
+              !masking || fileMode.get(file.id) === "raw" || file.text === undefined
+                ? (file.text ?? "")
+                : maskFileText(
+                    file.text,
+                    fileFindings.get(file.id) ?? [],
+                    rules,
+                    vault as MaskVault,
+                  ),
+            );
+            outbound = {
+              messages: withFiles.messages,
+              turnMessageId: userMessage.id,
+              images: withFiles.images,
+            };
+          }
+        }
+      } catch (error) {
+        replaceDraft(chatId, null); // the message is saved and shown, but nothing was sent
+        throw error;
+      }
+      if (vault) set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
+      if (controller.signal.aborted) {
+        replaceDraft(chatId, null); // stopped while the request was being prepared: nothing is sent
+        return;
+      }
+      const unmasker = vault ? new StreamUnmasker(vault) : null;
+
+      let received = "";
+      const onDelta = (delta: string) => {
+        if (controller.signal.aborted) return;
+        received += unmasker ? unmasker.push(delta) : delta;
+        replaceDraft(chatId, { ...draft, text: received });
+      };
+      // one request to the model; the tool calls it makes come back with the turn
+      const callModel = async (messages: LoopMessage[]): Promise<ModelTurn> => {
+        if (controller.signal.aborted) throw new Error("Stopped.");
+        const toolCalls: ToolCall[] = [];
+        await streamer.stream(
+          {
+            chatId,
+            history,
+            outbound: outbound
+              ? {
+                  messages: messages.map(toOutboundMessage),
+                  turnMessageId: userMessage.id,
+                  images: outbound.images,
+                }
+              : undefined,
+          },
+          controller.signal,
+          onDelta,
+          (call) =>
+            toolCalls.push({ id: call.id, name: call.name, arguments: parseArguments(call) }),
+        );
+        return { text: "", toolCalls };
+      };
+      const streaming: Promise<unknown> =
+        outbound && vault
+          ? runToolLoop(outbound.messages.map(toLoopMessage), {
+              callModel,
+              runTool: (name, args) =>
+                lifecycle?.runTool?.(name, JSON.stringify(args)) ??
+                Promise.reject(new Error("Tools are not available.")),
+              // a stopped answer asks for nothing more
+              approve: async (call) =>
+                !controller.signal.aborted &&
+                askApproval({
+                  chatId,
+                  name: call.name,
+                  maskedArguments: call.arguments,
+                  realArguments: argumentsToRun(call, vault),
+                }),
+              vault,
+              maxIterations: lifecycle?.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS,
+              rules: lifecycle?.maskingRules?.(),
+            })
+          : callModel([]);
+      streaming.catch(() => undefined); // a failure after Stop must not become unhandled
+
+      try {
+        await Promise.race([streaming, aborted]);
+      } catch (error) {
+        streamError = error;
+      }
+      denyApprovalsOf(chatId); // Stop (or a failure) while a call waits for the user ends the wait
+
+      // a placeholder that never completed is shown as it came
+      if (unmasker) received += unmasker.end();
+
+      // Keep and save whatever arrived, also after Stop or a failure.
+      if (received === "" || deletedChats.has(chatId)) replaceDraft(chatId, null);
+      else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
+      // the first answer names the chat, as long as the title is still the starting one
+      if (!streamError && !controller.signal.aborted && received !== "") {
+        void makeTitle(chatId, trimmed, received);
+      }
+      if (streamError) throw streamError;
+    }
+
     return {
       projects: [],
       folders: [],
@@ -492,12 +755,25 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
       exportProgress: null,
       messagesByChat: {},
       attachmentsByChat: {},
-      attachmentErrors: [],
-      streamingChatId: null,
+      attachmentErrorsByChat: {},
+      answeringChatIds: [],
+      answerErrors: {},
+      approvals: [],
       pendingApproval: null,
-      pendingReview: null,
+      reviewByChat: {},
+      draftTexts: {},
 
-      answerApproval: (approved) => settleApproval(approved),
+      setDraftText: (chatId, text) =>
+        set({
+          draftTexts:
+            text === ""
+              ? without(get().draftTexts, chatId)
+              : { ...get().draftTexts, [chatId]: text },
+        }),
+
+      answerApproval: (approved, id = get().approvals[0]?.id) => settleApproval(id, approved),
+
+      clearAnswerError: (chatId) => set({ answerErrors: without(get().answerErrors, chatId) }),
 
       load: () => {
         loading ??= run(async () => {
@@ -812,8 +1088,20 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
 
       deleteChat: (id) =>
         run(async () => {
-          if (get().streamingChatId === id) streamController?.abort();
-          await api.deleteChat(id);
+          deletedChats.add(id);
+          answers.get(id)?.abort();
+          settleReview(id, "cancel");
+          try {
+            await api.deleteChat(id);
+          } catch (error) {
+            deletedChats.delete(id);
+            throw error;
+          }
+          set({
+            answerErrors: without(get().answerErrors, id),
+            attachmentErrorsByChat: without(get().attachmentErrorsByChat, id),
+            draftTexts: without(get().draftTexts, id),
+          });
           await refreshChats();
           if (get().activeChatId !== id) return;
           const next = get().chats[0];
@@ -861,10 +1149,10 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
               },
             });
           } catch (error) {
-            errors.push(error instanceof Error ? error.message : String(error));
+            errors.push(messageOf(error));
           }
         }
-        set({ attachmentErrors: errors });
+        setAttachmentErrors(chatId, errors);
       },
 
       removeAttachment: (id) =>
@@ -877,7 +1165,7 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
           set({ attachmentsByChat: next });
         }),
 
-      clearAttachmentErrors: () => set({ attachmentErrors: [] }),
+      clearAttachmentErrors: (chatId) => setAttachmentErrors(chatId, []),
 
       clearExportNotice: () => set({ exportNotice: null }),
       openExport: (target) => set({ exportTarget: target }),
@@ -995,10 +1283,13 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }
       },
 
-      answerReview: (decision) => settleReview(decision),
+      answerReview: (decision, chatId = get().activeChatId) => {
+        if (chatId) settleReview(chatId, decision);
+      },
 
-      reviewFiles: async () => {
-        const chatId = get().activeChatId;
+      reviewFiles: async (chatId = get().activeChatId) => {
+        // a check or an answer of this chat is running: a second Enter starts nothing
+        if (chatId && (reviews.has(chatId) || answers.has(chatId))) return "cancel";
         const chat = get().chats.find((item) => item.id === chatId);
         const waiting = (get().attachmentsByChat[chatId ?? ""] ?? []).filter(
           (item) => item.messageId === null,
@@ -1011,18 +1302,19 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
         }
         const tooBig = requestFilesTooBig(get().attachmentsByChat[chat.id] ?? []);
         if (tooBig) {
-          set({ attachmentErrors: [tooBig] });
+          setAttachmentErrors(chat.id, [tooBig]);
           return "cancel";
         }
         const controller = new AbortController();
-        reviewScan = controller;
+        const show = (review: SensitiveReview) =>
+          set({ reviewByChat: { ...get().reviewByChat, [chat.id]: review } });
         const files: ReviewFile[] = [];
         let imagesChecked = 0;
         try {
-          set({ pendingReview: { phase: "scanning", progress: null, files: [], canMask: false } });
           const decision = new Promise<ReviewDecision>((resolve) => {
-            reviewDecision = resolve;
+            reviews.set(chat.id, { scan: controller, decide: resolve });
           });
+          show({ phase: "scanning", progress: null, files: [], canMask: false });
           const scanning = (async () => {
             for (const file of waiting) {
               const content = await contentOf(file);
@@ -1067,15 +1359,15 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
                 rules: lifecycle?.maskingRules?.() ?? DEFAULT_RULES,
                 local,
                 signal: controller.signal,
-                onProgress: (done, total) =>
-                  set({
-                    pendingReview: {
-                      phase: "scanning",
-                      progress: { done, total },
-                      files: [],
-                      canMask: false,
-                    },
-                  }),
+                onProgress: (done, total) => {
+                  if (controller.signal.aborted) return;
+                  show({
+                    phase: "scanning",
+                    progress: { done, total },
+                    files: [],
+                    canMask: false,
+                  });
+                },
               });
               if (result.cancelled) return "cancel" as const;
               // values the chat's vault knows would be masked silently: list them as well
@@ -1108,245 +1400,69 @@ export function createAppStore(api: ChatApi, streamer: ReplyStreamer, lifecycle?
             for (const file of waiting) fileMode.set(file.id, "masked");
             return "send";
           }
-          set({
-            pendingReview: {
-              phase: "decide",
-              progress: null,
-              files,
-              // an image cannot be masked, and without the local model the choice is only Cancel / Send
-              canMask:
-                lifecycle?.localModel?.() != null && files.every((item) => item.note === null),
-            },
+          show({
+            phase: "decide",
+            progress: null,
+            files,
+            // an image cannot be masked, and without the local model the choice is only Cancel / Send
+            canMask: lifecycle?.localModel?.() != null && files.every((item) => item.note === null),
           });
           const chosen = await decision;
           for (const file of waiting) fileMode.set(file.id, chosen === "send" ? "raw" : "masked");
           return chosen;
         } catch (error) {
-          set({ attachmentErrors: [error instanceof Error ? error.message : String(error)] });
+          setAttachmentErrors(chat.id, [messageOf(error)]);
           return "cancel";
         } finally {
-          reviewScan = null;
-          reviewDecision = null;
-          set({ pendingReview: null });
+          reviews.delete(chat.id);
+          set({ reviewByChat: without(get().reviewByChat, chat.id) });
         }
       },
 
       sendWithReview: async (text) => {
-        if ((await get().reviewFiles()) === "cancel") return false;
-        await get().sendMessage(text);
+        // the chat of the click: the user may open another one while the files are checked
+        const chatId = get().activeChatId;
+        if ((await get().reviewFiles(chatId)) === "cancel") return false;
+        await get().sendMessage(text, chatId);
         return true;
       },
 
       loadMessages: (chatId) =>
         run(async () => {
-          if (get().streamingChatId === chatId) return;
+          if (answers.has(chatId)) return;
+          const turn = turns.get(chatId);
           const [messages, files] = await Promise.all([
             api.listMessages(chatId),
             api.listAttachments(chatId),
           ]);
+          // a message was sent while this was read: what is shown is newer
+          if (turns.get(chatId) !== turn) return;
           set({ attachmentsByChat: { ...get().attachmentsByChat, [chatId]: files } });
           setMessages(chatId, messages);
         }),
 
-      sendMessage: async (text) => {
-        const chatId = get().activeChatId;
+      sendMessage: async (text, chatId = get().activeChatId) => {
         const trimmed = text.trim();
-        if (!chatId || trimmed === "" || get().streamingChatId) return;
+        if (!chatId || trimmed === "" || answers.has(chatId)) return;
         // nothing is sent while no model is available
         if (get().chats.find((item) => item.id === chatId)?.model === NO_MODEL) return;
 
-        // the waiting files are checked and read before anything is saved or sent
-        const waiting = (get().attachmentsByChat[chatId] ?? []).filter(
-          (item) => item.messageId === null,
-        );
-        const tooBig = requestFilesTooBig(get().attachmentsByChat[chatId] ?? []);
-        if (tooBig) {
-          set({ attachmentErrors: [tooBig] });
-          return;
-        }
+        // from here on the chat counts as being answered, so a second Enter sends nothing
+        const controller = startAnswer(chatId);
         try {
-          await Promise.all(waiting.map(contentOf));
+          await answer(chatId, trimmed, controller);
         } catch (error) {
-          set({ attachmentErrors: [error instanceof Error ? error.message : String(error)] });
-          return;
+          if (!deletedChats.has(chatId)) {
+            set({ answerErrors: { ...get().answerErrors, [chatId]: messageOf(error) } });
+          }
+        } finally {
+          endAnswer(chatId);
         }
-
-        let streamError: unknown = null;
-        await run(async () => {
-          const userMessage = await api.addMessage(chatId, "user", trimmed);
-          if (waiting.length > 0) {
-            await api.linkAttachments(
-              waiting.map((item) => item.id),
-              userMessage.id,
-            );
-            set({
-              attachmentsByChat: {
-                ...get().attachmentsByChat,
-                [chatId]: (get().attachmentsByChat[chatId] ?? []).map((item) =>
-                  waiting.some((w) => w.id === item.id)
-                    ? { ...item, messageId: userMessage.id }
-                    : item,
-                ),
-              },
-              attachmentErrors: [],
-            });
-          }
-          const history = [...(get().messagesByChat[chatId] ?? []), userMessage];
-
-          // the user's message and the waiting answer appear at once, before the request is prepared
-          const draft: ChatMessage = {
-            id: -1,
-            chatId,
-            role: "assistant",
-            text: "",
-            streaming: true,
-          };
-          setMessages(chatId, [...history, draft]);
-          set({ streamingChatId: chatId });
-          const controller = new AbortController();
-          streamController = controller;
-          const aborted = new Promise<void>((resolve) =>
-            controller.signal.addEventListener("abort", () => resolve()),
-          );
-          const finish = () => {
-            streamController = null;
-            set({ streamingChatId: null });
-          };
-
-          // a local chat stays on this computer, so there is nothing to mask and no local helper to ask
-          const local = isLocalModel(get().chats.find((chat) => chat.id === chatId)?.model ?? "");
-
-          // the request that leaves the machine: masked when masking is on, refused by a gate or sent
-          let vault: MaskVault | null = null;
-          let outbound:
-            | {
-                messages: OutboundMessage[];
-                turnMessageId: number;
-                images: { index: number; mime: string; data: string }[];
-              }
-            | undefined;
-          try {
-            vault = lifecycle ? await lifecycle.registry.vaultFor(chatId) : null;
-            if (vault) {
-              const filesByMessage = await filesOfHistory(chatId, history);
-              const building = buildOutbound({
-                history,
-                vault,
-                maskingEnabled: get().maskingEnabled && !local,
-                localModel: local ? null : (lifecycle?.localModel?.() ?? null),
-                rules: lifecycle?.maskingRules?.(),
-              });
-              building.catch(() => undefined); // a failure after Stop must not become unhandled
-              // Stop works while the request is still being prepared (the local model may be slow)
-              const messages = await Promise.race([building, aborted.then(() => null)]);
-              if (messages) {
-                const masking = get().maskingEnabled && !local;
-                const rules = lifecycle?.maskingRules?.() ?? DEFAULT_RULES;
-                const withFiles = appendFiles(messages, history, filesByMessage, (file) =>
-                  !masking || fileMode.get(file.id) === "raw" || file.text === undefined
-                    ? (file.text ?? "")
-                    : maskFileText(
-                        file.text,
-                        fileFindings.get(file.id) ?? [],
-                        rules,
-                        vault as MaskVault,
-                      ),
-                );
-                outbound = {
-                  messages: withFiles.messages,
-                  turnMessageId: userMessage.id,
-                  images: withFiles.images,
-                };
-              }
-            }
-          } catch (error) {
-            replaceDraft(chatId, null); // the message is saved and shown, but nothing was sent
-            finish();
-            throw error;
-          }
-          if (vault) set({ vaultByChat: { ...get().vaultByChat, [chatId]: vault.entries() } });
-          if (controller.signal.aborted) {
-            replaceDraft(chatId, null); // stopped while the request was being prepared: nothing is sent
-            finish();
-            return;
-          }
-          const unmasker = vault ? new StreamUnmasker(vault) : null;
-
-          let received = "";
-          const onDelta = (delta: string) => {
-            if (controller.signal.aborted) return;
-            received += unmasker ? unmasker.push(delta) : delta;
-            replaceDraft(chatId, { ...draft, text: received });
-          };
-          // one request to the model; the tool calls it makes come back with the turn
-          const callModel = async (messages: LoopMessage[]): Promise<ModelTurn> => {
-            if (controller.signal.aborted) throw new Error("Stopped.");
-            const toolCalls: ToolCall[] = [];
-            await streamer.stream(
-              {
-                chatId,
-                history,
-                outbound: outbound
-                  ? {
-                      messages: messages.map(toOutboundMessage),
-                      turnMessageId: userMessage.id,
-                      images: outbound.images,
-                    }
-                  : undefined,
-              },
-              controller.signal,
-              onDelta,
-              (call) =>
-                toolCalls.push({ id: call.id, name: call.name, arguments: parseArguments(call) }),
-            );
-            return { text: "", toolCalls };
-          };
-          const streaming: Promise<unknown> =
-            outbound && vault
-              ? runToolLoop(outbound.messages.map(toLoopMessage), {
-                  callModel,
-                  runTool: (name, args) =>
-                    lifecycle?.runTool?.(name, JSON.stringify(args)) ??
-                    Promise.reject(new Error("Tools are not available.")),
-                  approve: (call) =>
-                    askApproval({
-                      name: call.name,
-                      maskedArguments: call.arguments,
-                      realArguments: argumentsToRun(call, vault),
-                    }),
-                  vault,
-                  maxIterations: lifecycle?.maxToolRounds ?? DEFAULT_MAX_TOOL_ROUNDS,
-                  rules: lifecycle?.maskingRules?.(),
-                })
-              : callModel([]);
-          streaming.catch(() => undefined); // a failure after Stop must not become unhandled
-
-          try {
-            await Promise.race([streaming, aborted]);
-          } catch (error) {
-            streamError = error;
-          }
-          settleApproval(false); // Stop (or a failure) while a call waits for the user ends the wait
-
-          // a placeholder that never completed is shown as it came
-          if (unmasker) received += unmasker.end();
-
-          // Keep and save whatever arrived, also after Stop or a failure.
-          try {
-            if (received === "") replaceDraft(chatId, null);
-            else replaceDraft(chatId, await api.addMessage(chatId, "assistant", received));
-          } finally {
-            finish();
-          }
-          // the first answer names the chat, as long as the title is still the starting one
-          if (!streamError && !controller.signal.aborted && received !== "") {
-            void makeTitle(chatId, trimmed, received);
-          }
-          if (streamError) throw streamError;
-        });
       },
 
-      stopStreaming: () => streamController?.abort(),
+      stopStreaming: (chatId = get().activeChatId) => {
+        if (chatId) answers.get(chatId)?.abort();
+      },
     };
   });
 }
