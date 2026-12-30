@@ -5,6 +5,7 @@ import { AttachmentChips } from "./AttachmentChips";
 import { compactCommand, composerKeyAction } from "./composer-keys";
 import { ModelPicker } from "./ModelPicker";
 import { ProjectPicker } from "./ProjectPicker";
+import { UsageInfo } from "./UsageInfo";
 
 interface ComposerProps {
   chatId: string;
@@ -153,6 +154,7 @@ export function Composer({ chatId, modelName, streaming, onSend, onStop }: Compo
               <span>· messages are sent as typed</span>
             </>
           )}
+          <UsageInfo chatId={chatId} model={modelName} />
         </div>
       </div>
     </div>

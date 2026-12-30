@@ -85,6 +85,8 @@ export interface MockOptions {
   vault?: { state: "none" | "locked" | "unlocked"; password?: string; recoveryKey?: string };
   /** What the model answers when it is asked for a chat title (none when not given). */
   titleReply?: string;
+  /** The token use the provider reports at the end of each answer (none when not given). */
+  streamUsage?: { input: number; output: number };
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -260,6 +262,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       for (const text of initial.streamChunks ?? []) {
         await wait(initial.streamDelayMs ?? 20);
         send?.({ index: index++, message: { type: "text_delta", text } });
+      }
+      if (initial.streamUsage) {
+        send?.({
+          index: index++,
+          message: {
+            type: "usage",
+            input_tokens: initial.streamUsage.input,
+            output_tokens: initial.streamUsage.output,
+          },
+        });
       }
       send?.({ index: index++, message: { type: "done" } });
     }
