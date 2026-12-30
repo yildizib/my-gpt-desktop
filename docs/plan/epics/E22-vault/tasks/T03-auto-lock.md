@@ -2,10 +2,10 @@
 id: T03
 epic: E22
 title: Lock the vault on screen lock and sleep
-status: in_progress
+status: completed
 issue: 150
 branch: feature/150/auto-lock
-pr:
+pr: 27
 ---
 ## Goal
 The vault locks itself when the screen locks or the computer sleeps.
