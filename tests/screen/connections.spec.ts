@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { chat, installTauriMock } from "./tauri-mock";
+import { chooseKind, kindOptions } from "./provider-kind";
 
 test.beforeEach(async ({ page }) => {
   // Gemini and Claude are switched off by default (E07); these tests switch them on
@@ -14,7 +15,7 @@ const row = (page: Page, title: string) =>
 
 async function addKey(page: Page, kind: string, key: string) {
   await page.getByRole("button", { name: "Add provider" }).click();
-  await page.getByLabel("Kind").selectOption({ label: kind });
+  await chooseKind(page, kind);
   await page.getByLabel("API key").fill(key);
   await page.getByRole("button", { name: "Save key" }).click();
 }
@@ -23,7 +24,7 @@ test("E04_C19 the Connections tab offers every kind and shows what is connected"
   page,
 }) => {
   await page.getByRole("button", { name: "Add provider" }).click();
-  const kinds = await page.getByLabel("Kind").locator("option").allTextContents();
+  const kinds = await (await kindOptions(page)).allTextContents();
   expect(kinds).toEqual(["OpenAI OAuth", "OpenAI API", "Gemini OAuth", "Claude API", "Ollama API"]);
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator(".badge.ok")).toHaveCount(0);
