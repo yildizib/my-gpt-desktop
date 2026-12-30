@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VList, type VListHandle } from "virtua";
 import type { ChatMessage, SummarySegment } from "../../lib/chat-types";
 import { MessageItem } from "./MessageItem";
@@ -11,7 +11,16 @@ interface MessageListProps {
   summaries?: readonly SummarySegment[];
   /** How many items to render when there is no layout yet (server rendering and tests). */
   initialRenderCount?: number;
+  /** Whether the chat has messages older than the list holds (E26-C12). */
+  hasOlder?: boolean;
+  /** Asks for the page before the first message; called near the top of the list. */
+  onLoadOlder?: () => void;
+  /** Asks for a long list to be cut to its last page; called when the view follows the bottom. */
+  onTrim?: () => void;
 }
+
+/** How close to the top, in pixels, the older page is asked for. */
+const LOAD_OLDER_MARGIN = 600;
 
 /** Virtualized list: only the messages near the viewport are mounted, however long the chat is. */
 export function MessageList({
@@ -19,6 +28,9 @@ export function MessageList({
   modelName,
   summaries = [],
   initialRenderCount,
+  hasOlder = false,
+  onLoadOlder,
+  onTrim,
 }: MessageListProps) {
   const listRef = useRef<VListHandle>(null);
   // Whether the view follows the newest text. Scrolling up by hand turns it off at once: the
@@ -28,12 +40,53 @@ export function MessageList({
   const userScrolledDown = useRef(false);
   const last = messages[messages.length - 1];
 
+  // Messages added or cut at the start keep the view where it is (virtua's `shift`): it is on
+  // only for the render in which the first message changed, never when one is added at the end.
+  const firstId = messages.find((message) => message.id > 0)?.id;
+  const shownFirst = useRef(firstId);
+  const shift = shownFirst.current !== undefined && firstId !== shownFirst.current;
+  useEffect(() => {
+    shownFirst.current = firstId;
+  }, [firstId]);
+
+  // the latest props, for the scroll and wheel handlers
+  const paging = useRef({ hasOlder, onLoadOlder, onTrim, firstId });
+  paging.current = { hasOlder, onLoadOlder, onTrim, firstId };
+  // One page per arrival near the top: a fast scroll reaches the top again before the list has
+  // moved back to its place, and without this every scroll event would ask for one more page.
+  // Leaving the top, the end of a scroll, or a wheel up once the page is in asks again.
+  const armed = useRef(true);
+  const askedAt = useRef<number | undefined>(undefined);
+  const nearTop = useCallback(() => {
+    const list = listRef.current;
+    if (!list || !armed.current || !paging.current.hasOlder) return;
+    if (list.scrollOffset < LOAD_OLDER_MARGIN) {
+      armed.current = false;
+      askedAt.current = paging.current.firstId;
+      paging.current.onLoadOlder?.();
+    }
+  }, []);
+  const atBottom = useCallback(() => {
+    if (following.current) paging.current.onTrim?.();
+  }, []);
+
+  // a page too short to scroll cannot reach the top by scrolling: the older page is asked at once
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checked again when the list changes
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (list && hasOlder && list.scrollSize <= list.viewportSize) onLoadOlder?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages.length, hasOlder]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when a message is added or its text grows
   useEffect(() => {
     // sending a message always brings the conversation back to the bottom
     if (last?.role === "user") following.current = true;
     if (following.current) {
       listRef.current?.scrollToIndex(messages.length - 1, { align: "end" });
+      if (last?.role === "user") atBottom();
     }
   }, [messages.length, last?.text]);
 
@@ -42,8 +95,11 @@ export function MessageList({
       event.target instanceof Element && event.target.closest(".messages") !== null;
     function onWheel(event: WheelEvent) {
       if (!insideList(event)) return;
-      if (event.deltaY < 0) following.current = false;
-      else if (event.deltaY > 0) userScrolledDown.current = true;
+      if (event.deltaY < 0) {
+        following.current = false;
+        if (paging.current.firstId !== askedAt.current) armed.current = true;
+        nearTop();
+      } else if (event.deltaY > 0) userScrolledDown.current = true;
     }
     function onPointerDown(event: Event) {
       // a drag on the scrollbar or a touch can go either way; the scroll position decides
@@ -55,22 +111,29 @@ export function MessageList({
       document.removeEventListener("wheel", onWheel, { capture: true });
       document.removeEventListener("pointerdown", onPointerDown, { capture: true });
     };
-  }, []);
+  }, [nearTop]);
 
   return (
     <VList
       ref={listRef}
       className="messages"
       ssrCount={initialRenderCount}
+      shift={shift}
+      onScrollEnd={() => {
+        armed.current = true;
+      }}
       onScroll={(offset) => {
         const list = listRef.current;
         if (!list) return;
+        if (offset >= LOAD_OLDER_MARGIN) armed.current = true;
         if (!isNearBottom(offset, list.viewportSize, list.scrollSize)) {
           following.current = false;
+          nearTop();
         } else if (userScrolledDown.current) {
           // the user reached the bottom again
           following.current = true;
           userScrolledDown.current = false;
+          atBottom();
         }
       }}
     >

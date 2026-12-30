@@ -2,10 +2,10 @@
 id: T05
 epic: E26
 title: Paged message list
-status: created
+status: in_progress
 issue: 176
-branch:
-pr:
+branch: feature/176/paged-message-list
+pr: 52
 ---
 ## Goal
 An open chat keeps only a window of its messages in memory and loads older ones when the user scrolls up.
@@ -18,3 +18,8 @@ An open chat keeps only a window of its messages in memory and loads older ones 
 
 ## Out of scope
 - Search inside a chat.
+
+## Notes
+- A page is 50 messages (`PAGE_SIZE`); a window over 300 (`MAX_WINDOW`) is cut to its last page when the user scrolls back to the bottom.
+- The list asks for one page per arrival near the top: a fast scroll reaches the top before the list has moved back to its place, and asking on every scroll event read the whole chat. Leaving the top, the end of a scroll, or a wheel up after the page arrived asks again.
+- The send path, `/compact` and export already read the chat from the core, so they do not depend on the window.
