@@ -12,7 +12,7 @@ Publish the clearer settings screens as v0.2.4.
 
 ## Acceptance criteria
 - E20-C21: The version is 0.2.4 in package.json, tauri.conf.json and Cargo.toml and the release notes describe the new settings screens.
-- E20-C22 [manual]: In the installed v0.2.4, the owner adds an SSH host, an MCP server and a masking rule, finds the screens understandable, and sees the entries saved with v0.2.3 unchanged.
+- E20-C22 [manual]: In the installed v0.2.4, the owner adds an SSH host, an MCP server, a masking rule and a tag, finds the screens understandable, and sees the entries saved with v0.2.3 unchanged.
 
 ## Out of scope
 - Other features and fixes.

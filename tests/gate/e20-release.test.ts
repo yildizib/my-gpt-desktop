@@ -11,12 +11,13 @@ describe("E20_C21 the version is 0.2.4 everywhere and the release notes describe
     expect([pkg, tauri, cargo]).toEqual(["0.2.4", "0.2.4", "0.2.4"]);
   });
 
-  it("describes the three screens and what to check in the release notes", () => {
+  it("describes the four screens and what to check in the release notes", () => {
     const notes = read("docs/releases/v0.2.4.md");
     expect(notes).toContain("## What is new");
     expect(notes).toContain("SSH hosts");
     expect(notes).toContain("MCP servers");
     expect(notes).toContain("Masking rules");
+    expect(notes).toContain("Add tag");
     expect(notes).toContain("## What to check on a real machine");
   });
 });
