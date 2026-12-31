@@ -2,9 +2,9 @@
 id: T08
 epic: E27
 title: The chat stays at the bottom when it is scrolled to the end (bug)
-status: created
+status: completed
 issue: 185
-branch:
+branch: feature/185/scroll-stays-at-bottom
 pr:
 ---
 ## Goal
@@ -18,3 +18,4 @@ When the user scrolls a chat to its end, the view stays there. Today it sometime
 
 ## Notes
 - Reported by the owner on 2026-12-31. Not reproduced yet in the screen tests (Chromium): wheel and scrollbar to the end, short and tall messages, diagrams, a streaming answer, older pages read with a delay, and the trim of a long window all keep the view at the bottom. The real app runs in WebKit; the exact steps are asked from the owner.
+- 2026-12-31: the owner no longer sees the jump in the app after the T09 fix (a long answer was parsed whole on every delta and the window stopped drawing). No code change was needed. `tests/screen/scroll-stays-at-bottom.spec.ts` keeps E27-C14 as a regression test: back at the end by wheel or scrollbar with four older pages loaded (read with a delay, as over IPC), and while an answer streams. A streamed part is followed on the next frame, so one check right after a part arrives can see the view away from the end; the test allows one such check in a row and fails on a longer gap or a move to the upper half of the list. The screen test mock gains `pageDelayMs` for this.
