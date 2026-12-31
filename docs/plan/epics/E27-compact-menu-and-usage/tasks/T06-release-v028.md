@@ -24,7 +24,7 @@ It follows the v0.2.7 release (PRs #45, #46, #47).
 
 **Before the release**
 1. The owner checks E27-C11 (compact a real chat from "+" and with `/compact`) and E27-C16 (a very long answer with formulas) in a dev build of `develop`.
-2. The owner decides T08 (#185, the chat jumping to the top): fix it first (red test, then the fix) if it can be reproduced, or move it to v0.2.9 by decision.
+2. T08 (#185) is done: the owner no longer sees the jump after the T09 fix; a regression test keeps E27-C14.
 
 **Version and notes (this branch, into `develop`)**
 3. Set 0.2.8 in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`.
@@ -32,7 +32,7 @@ It follows the v0.2.7 release (PRs #45, #46, #47).
    - What is new: layered compaction (summaries of summaries, only the new part is summarized); `/compact [instructions]`; the "+" menu with Attach files and Compact; the "/" command list; the "Compacting" line with a live percentage and Stop; the summary card; the provider's sent and received tokens in the strip and the ⓘ context panel; Settings › General with auto compaction; a long chat opens with its last 50 messages and loads older ones on scroll.
    - Fixes: preview of a finished block while the answer streams; a very long answer no longer turns the window white.
    - Removed: the token use and "Compact now" in the chat header.
-   - What to check on a real machine: E27-C11, E27-C16 (and T08 if it ships).
+   - What to check on a real machine: E27-C11, E27-C16.
 5. Move `tests/gate/e24-release.test.ts` to `tests/gate/e27-release.test.ts` with the test named `E27_C12` (version 0.2.8 or later in all four files; the notes describe compaction, `/compact`, the token strip and paging).
 6. `quick.sh`, commit, PR into `develop`, squash merge.
 
