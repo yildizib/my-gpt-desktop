@@ -5,7 +5,7 @@ title: The chat stays at the bottom when it is scrolled to the end (bug)
 status: completed
 issue: 185
 branch: feature/185/scroll-stays-at-bottom
-pr:
+pr: 61
 ---
 ## Goal
 When the user scrolls a chat to its end, the view stays there. Today it sometimes jumps back to the top of the chat by itself.
