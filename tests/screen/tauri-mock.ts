@@ -90,6 +90,8 @@ export interface MockOptions {
   /** A summary streamed in these parts, one every `summaryDelayMs`, instead of `titleReply`. */
   summaryChunks?: string[];
   summaryDelayMs?: number;
+  /** How long a page read takes, as the real core over IPC (none when not given). */
+  pageDelayMs?: number;
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -579,6 +581,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
               beforeId: args.beforeId === null ? null : Number(args.beforeId),
               limit: Number(args.limit),
             });
+            if (initial.pageDelayMs) await wait(initial.pageDelayMs);
             const before = args.beforeId === null ? Infinity : Number(args.beforeId);
             const older = messages.filter(
               (item) => item.chatId === args.chatId && item.id < before,
