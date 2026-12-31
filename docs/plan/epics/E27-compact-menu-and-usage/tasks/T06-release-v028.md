@@ -2,10 +2,10 @@
 id: T06
 epic: E27
 title: Release v0.2.8
-status: created
+status: completed
 issue: 177
 branch: feature/177/release-v028
-pr:
+pr: 64
 ---
 ## Goal
 v0.2.8 with E26 and E27 is published, only when the owner says so.

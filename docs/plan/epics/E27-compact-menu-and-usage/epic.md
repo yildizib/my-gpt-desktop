@@ -1,7 +1,7 @@
 ---
 id: E27
 title: Compact from a menu, live compaction progress and provider token use (v0.2.8)
-status: in_progress        # created | in_progress | blocked | completed
+status: completed          # created | in_progress | blocked | completed
 issue: 178
 ---
 ## Goal

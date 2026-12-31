@@ -1,0 +1,247 @@
+{
+  "epic": "E27",
+  "tag": "epic-E27-rc2",
+  "commit": "3063bfc",
+  "date": "2026-12-31 03:36",
+  "criteria": {
+    "E27-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "An answer's sent and received tokens are saved on its message, and a chat's totals (answers and compactions apart) and last answer's use come from one query; another chat's use is not counted, and deleting a chat removes its records.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "my-gpt-desktop.db::usage::tests::E27_C1_answer_use_is_kept_and_summed_per_chat"
+      ],
+      "test_file": [
+        "src-tauri/src/commands.rs",
+        "src-tauri/src/db/usage.rs",
+        "src-tauri/src/db/migrations.rs"
+      ]
+    },
+    "E27-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "A compaction record keeps the message it follows, the tokens before and after, the summary text and the request's token use; the records of a chat are listed in order from a given message on.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "my-gpt-desktop.db::usage::tests::E27_C2_compactions_are_kept_in_order_from_a_message_on"
+      ],
+      "test_file": [
+        "src-tauri/src/commands.rs",
+        "src-tauri/src/db/usage.rs",
+        "src-tauri/src/db/migrations.rs"
+      ]
+    },
+    "E27-C3": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "An answer's token use, summed over its tool rounds, is saved with the answer and becomes the chat's last use; an answer without a report saves none.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "tests/quick/usage-flow.test.ts.E27_C3 an answer's token use is saved with it and becomes the chat's last use > sums the use over the tool rounds of one answer",
+        "tests/quick/usage-flow.test.ts.E27_C3 an answer's token use is saved with it and becomes the chat's last use > the newest answer is the last use, and an answer without a report saves none",
+        "tests/quick/usage-flow.test.ts.E27_C3 an answer's token use is saved with it and becomes the chat's last use > reads the chat's use when the chat is opened"
+      ],
+      "test_file": [
+        "tests/quick/usage-flow.test.ts"
+      ]
+    },
+    "E27-C4": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A compaction saves a record with the message it follows, the tokens before and after, the summary text and the summed token use of its requests.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "tests/quick/usage-flow.test.ts.E27_C4 a compaction saves a record with its size change and summed use > keeps the record after the newest message, on send and on /compact",
+        "tests/quick/usage-flow.test.ts.E27_C4 a compaction saves a record with its size change and summed use > sums the use of the summary and the roll-up requests of one /compact",
+        "tests/quick/usage-flow.test.ts.E27_C4 a compaction saves a record with its size change and summed use > saves no record when nothing was summarized"
+      ],
+      "test_file": [
+        "tests/quick/usage-flow.test.ts"
+      ]
+    },
+    "E27-C5": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The right end of the strip shows the last answer's ↑sent and ↓received tokens and an ⓘ icon; a chat without a report shows only the icon.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "usage.spec.ts.E27_C5 the strip shows the last answer's sent and received tokens and the ⓘ icon",
+        "usage.spec.ts.E27_C5 a chat without a report shows only the icon"
+      ],
+      "test_file": [
+        "tests/screen/usage.spec.ts"
+      ]
+    },
+    "E27-C6": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The ⓘ panel shows the context fill against the model's limit with the compaction threshold, the estimate of the next request, the summary segments, the chat's totals (compactions apart), and the provider and model; an estimated fill is marked as such; Esc or a click outside closes it.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "usage.spec.ts.E27_C6 the ⓘ panel shows the fill, threshold, next request, segments, totals and model",
+        "tests/quick/usage-info.test.ts.E27_C6 the panel's figures > takes the fill from the provider's report of the last request",
+        "tests/quick/usage-info.test.ts.E27_C6 the panel's figures > marks the fill as estimated when there is no report yet",
+        "tests/quick/usage-info.test.ts.E27_C6 the panel's figures > estimates the next request from the segments and the messages after them"
+      ],
+      "test_file": [
+        "tests/quick/usage-info.test.ts",
+        "tests/screen/usage.spec.ts"
+      ]
+    },
+    "E27-C7": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "The \"+\" button opens a menu with \"Attach files\" and \"Compact\"; Compact compacts the chat at once, and it is disabled with a reason while an answer streams or no model is available.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "composer-menu.spec.ts.E27_C7 the + menu holds Attach files and Compact, and Compact compacts at once",
+        "composer-menu.spec.ts.E27_C7 Compact is disabled with the reason while an answer streams",
+        "composer-menu.spec.ts.E27_C7 Compact is disabled with the reason when no model is available"
+      ],
+      "test_file": [
+        "tests/screen/composer-menu.spec.ts"
+      ]
+    },
+    "E27-C8": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "Typing \"/\" at the start of the box opens the command list; arrows and Enter or Tab pick `/compact`, Esc closes it, and `/compact <text>` still passes its text.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "composer-menu.spec.ts.E27_C8 '/' opens the command list; Enter picks /compact and its text still passes",
+        "composer-menu.spec.ts.E27_C8 Tab completes the command and Esc closes the list",
+        "tests/quick/composer-commands.test.ts.E27_C8 the '/' list offers the commands that begin with the typed word > opens on a '/' word at the very start and filters by it",
+        "tests/quick/composer-commands.test.ts.E27_C8 the '/' list offers the commands that begin with the typed word > stays closed for other text, a word with no command, and once text follows"
+      ],
+      "test_file": [
+        "tests/quick/composer-commands.test.ts",
+        "tests/screen/composer-menu.spec.ts"
+      ]
+    },
+    "E27-C9": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "While a chat compacts, its last line reads \"Compacting…\" with a percentage that grows as the summary arrives (an estimate against the summary's length cap, \"Merging summaries…\" for a roll-up); Stop ends it and saves nothing (a stop during the roll-up keeps the new level-0 segment, as a failed roll-up does).",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "compacting.spec.ts.E27_C9 the last line reads Compacting with a growing percentage, then the card follows",
+        "compacting.spec.ts.E27_C9 Stop ends the compaction and leaves no card or marker",
+        "tests/quick/compacting.test.ts.E27_C9 a compaction shows its progress and can be stopped > grows its percentage as the summary arrives and ends the line when done",
+        "tests/quick/compacting.test.ts.E27_C9 a compaction shows its progress and can be stopped > says Merging summaries during a roll-up",
+        "tests/quick/compacting.test.ts.E27_C9 a compaction shows its progress and can be stopped > Stop ends it, saves nothing and shows no error",
+        "tests/quick/compacting.test.ts.E27_C9 a compaction shows its progress and can be stopped > a stop on send ends only the compaction: the message still goes, uncompacted"
+      ],
+      "test_file": [
+        "tests/quick/compacting.test.ts",
+        "tests/screen/compacting.spec.ts"
+      ]
+    },
+    "E27-C10": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "When it is done, a card after that line shows the tokens before and after and the summary text, as if it had been sent; it is still there after the chat is opened again, it is never sent to the model, and an automatic compaction on send shows the same.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "compacting.spec.ts.E27_C10 the card is still there when the chat is opened again",
+        "tests/quick/compacting.test.ts.E27_C10 a compaction leaves a card that stays and is never sent > keeps the card after the newest message, also after the chat is opened again",
+        "tests/quick/compacting.test.ts.E27_C10 a compaction leaves a card that stays and is never sent > the next request carries the summary once and no card",
+        "tests/quick/compacting.test.ts.E27_C10 a compaction leaves a card that stays and is never sent > an automatic compaction on send leaves the same card"
+      ],
+      "test_file": [
+        "tests/quick/compacting.test.ts",
+        "tests/screen/compaction-ui.spec.ts",
+        "tests/screen/compacting.spec.ts"
+      ]
+    },
+    "E27-C11": {
+      "kind": "manual",
+      "subtask": "T05",
+      "text": "The owner compacts a real chat from the \"+\" menu and with \"/\", sees the percentage move and the card, and checks the token numbers against the provider.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:37",
+      "note": "Owner checked on 2026-12-31 in a dev build of develop: compacting a real chat from the + menu and with /compact works, the percentage moves, the card appears and the token numbers match the provider."
+    },
+    "E27-C12": {
+      "kind": "automatic",
+      "subtask": "T06",
+      "text": "The version is 0.2.8 everywhere it is written and `docs/releases/v0.2.8.md` lists the changes.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "tests/gate/e27-release.test.ts.E27_C12 the version is 0.2.8 everywhere and the release notes describe the release > has the same version, 0.2.8 or later, in all four files",
+        "tests/gate/e27-release.test.ts.E27_C12 the version is 0.2.8 everywhere and the release notes describe the release > describes compaction, /compact, the token strip and the paged chat"
+      ],
+      "test_file": [
+        "tests/gate/e27-release.test.ts"
+      ]
+    },
+    "E27-C13": {
+      "kind": "automatic",
+      "subtask": "T07",
+      "text": "While an answer streams, a block whose closing fence (or closing `$$`) has arrived shows its Preview and Code and Preview can be switched; a block still open shows its code only, as before (E10-C5, E10-C12, E10-C17 stay true).",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "streaming-preview.spec.ts.E27_C13 a block whose fence has closed is previewed while the answer still streams",
+        "tests/quick/block-source.test.ts.E27_C13 a streamed block is complete once its end has arrived > a fence is complete only with its closing line",
+        "tests/quick/block-source.test.ts.E27_C13 a streamed block is complete once its end has arrived > a display formula is complete with its closing $$"
+      ],
+      "test_file": [
+        "tests/quick/block-source.test.ts",
+        "tests/screen/streaming-preview.spec.ts"
+      ]
+    },
+    "E27-C14": {
+      "kind": "automatic",
+      "subtask": "T08",
+      "text": "After scrolling up and back to the end of a chat (by wheel or by the scrollbar, with or without older pages loaded, while an answer streams or not), the view stays at the bottom and does not move to the top.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "scroll-stays-at-bottom.spec.ts.E27_C14 back at the end by the wheel, with older pages loaded, the view stays at the bottom",
+        "scroll-stays-at-bottom.spec.ts.E27_C14 back at the end by the scrollbar, with older pages loaded, the view stays at the bottom",
+        "scroll-stays-at-bottom.spec.ts.E27_C14 scrolled up and back to the end while an answer streams, the view stays at the bottom"
+      ],
+      "test_file": [
+        "tests/screen/scroll-stays-at-bottom.spec.ts"
+      ]
+    },
+    "E27-C15": {
+      "kind": "automatic",
+      "subtask": "T09",
+      "text": "While a long answer with formulas streams (400 parts), the screen keeps drawing: the longest frame gap in the last third of the stream stays under 100 ms, and the parts already finished are not parsed again on each delta.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:36",
+      "tests": [
+        "long-stream.spec.ts.E27_C15 a long answer with formulas streams without freezing the screen",
+        "tests/quick/block-source.test.ts.E27_C15 a long answer is parsed in parts that never change once finished > splits at blank lines and the parts join back to the text",
+        "tests/quick/block-source.test.ts.E27_C15 a long answer is parsed in parts that never change once finished > keeps a code fence and a display formula with blank lines whole",
+        "tests/quick/block-source.test.ts.E27_C15 a long answer is parsed in parts that never change once finished > keeps an indented paragraph with its list item, and text with definitions whole",
+        "tests/quick/block-source.test.ts.E27_C15 a long answer is parsed in parts that never change once finished > a growing text keeps its finished parts the same"
+      ],
+      "test_file": [
+        "tests/quick/block-source.test.ts",
+        "tests/screen/long-stream.spec.ts"
+      ]
+    },
+    "E27-C16": {
+      "kind": "manual",
+      "subtask": "T09",
+      "text": "The owner streams a very long answer with formulas in the real app; the text stays drawn while it arrives and while scrolling.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:37",
+      "note": "Owner checked on 2026-12-31 in a dev build of develop: a very long answer with formulas stays drawn while it streams and while scrolling."
+    }
+  }
+}
