@@ -27,7 +27,15 @@ test("E21_C22 the local model settings live in the Masking tab and nothing of th
 }) => {
   await open(page);
   const names = await page.getByRole("tab").allTextContents();
-  expect(names).toEqual(["Providers", "Masking", "Tools", "Tags", "Vault", "Appearance"]);
+  expect(names).toEqual([
+    "General",
+    "Providers",
+    "Masking",
+    "Tools",
+    "Tags",
+    "Vault",
+    "Appearance",
+  ]);
   await expect(page.locator(".wrap")).not.toContainText("Mask with a local model");
   await expect(page.getByLabel("Ollama address")).toHaveCount(0);
   await tab(page).click();

@@ -5,12 +5,16 @@ import type {
   Chat,
   ChatApi,
   ChatTag,
+  ChatUsage,
+  Compaction,
   Folder,
   GoogleStatus,
   Message,
+  MessagePage,
   Model,
   OAuthStatus,
   Project,
+  SummarySegment,
   Tag,
 } from "./chat-types";
 import { localModels } from "./local-models";
@@ -44,11 +48,28 @@ export const tauriChatApi: ChatApi = {
   outboundSnapshot: (messageId) => invoke<string | null>("outbound_snapshot", { messageId }),
   renameChat: (id, title) => invoke<void>("rename_chat", { id, title }),
   setAutoTitle: (id, title) => invoke<boolean>("set_auto_title", { id, title }),
-  setSummary: (chatId, text, upto) => invoke<void>("set_summary", { chatId, text, upto }),
-  getSummary: async (chatId) => {
-    const found = await invoke<[string, number] | null>("get_summary", { chatId });
-    return found ? { text: found[0], upto: found[1] } : null;
-  },
+  listSummaries: (chatId) => invoke<SummarySegment[]>("list_summaries", { chatId }),
+  addSummary: (chatId, fromId, upto, text) =>
+    invoke<SummarySegment>("add_summary", { chatId, fromId, upto, text }),
+  mergeSummaries: (chatId, ids, text) =>
+    invoke<SummarySegment>("merge_summaries", { chatId, ids, text }),
+  listMessagesPage: (chatId, beforeId, limit) =>
+    invoke<MessagePage>("list_messages_page", { chatId, beforeId, limit }),
+  listMessagesAfter: (chatId, afterId) =>
+    invoke<Message[]>("list_messages_after", { chatId, afterId }),
+  setMessageUsage: (chatId, messageId, usage) =>
+    invoke<void>("set_message_usage", { chatId, messageId, usage }),
+  chatUsage: (chatId) => invoke<ChatUsage>("chat_usage", { chatId }),
+  addCompaction: (chatId, afterId, beforeTokens, afterTokens, text, usage) =>
+    invoke<Compaction>("add_compaction", {
+      chatId,
+      afterId,
+      beforeTokens,
+      afterTokens,
+      text,
+      usage,
+    }),
+  listCompactions: (chatId, fromId) => invoke<Compaction[]>("list_compactions", { chatId, fromId }),
   setPinned: (id, pinned) => invoke<void>("set_pinned", { id, pinned }),
   deleteChat: (id) => invoke<void>("delete_chat", { id }),
   addAttachment: (chatId, name, bytes) =>

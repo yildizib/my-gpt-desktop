@@ -85,6 +85,13 @@ export interface MockOptions {
   vault?: { state: "none" | "locked" | "unlocked"; password?: string; recoveryKey?: string };
   /** What the model answers when it is asked for a chat title (none when not given). */
   titleReply?: string;
+  /** The token use the provider reports at the end of each answer (none when not given). */
+  streamUsage?: { input: number; output: number };
+  /** A summary streamed in these parts, one every `summaryDelayMs`, instead of `titleReply`. */
+  summaryChunks?: string[];
+  summaryDelayMs?: number;
+  /** How long a page read takes, as the real core over IPC (none when not given). */
+  pageDelayMs?: number;
 }
 
 export const chat = (id: string, title: string): MockChat => ({
@@ -108,7 +115,21 @@ export const message = (
 export async function installTauriMock(page: Page, options: MockOptions = {}) {
   await page.addInitScript((initial: MockOptions) => {
     let chats = [...(initial.chats ?? [])];
-    const summaries = new Map<string, [string, number]>();
+    let summaries: {
+      id: number;
+      chatId: string;
+      level: number;
+      fromId: number;
+      upto: number;
+      text: string;
+      mergedInto: number | null;
+    }[] = [];
+    let nextSummary = 1;
+    const activeSummaries = (chatId: string) =>
+      summaries
+        .filter((item) => item.chatId === chatId && item.mergedInto === null)
+        .sort((a, b) => a.upto - b.upto)
+        .map(({ id, level, fromId, upto, text }) => ({ id, level, fromId, upto, text }));
     let folders = [...(initial.folders ?? [])];
     let projects = (initial.projectNames ?? []).map((name, index) => ({
       id: `p${index}`,
@@ -176,16 +197,36 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
     (window as unknown as Record<string, unknown>).__titleRequests = titleRequests;
     (window as unknown as Record<string, unknown>).__toolRuns = toolRuns;
     (window as unknown as Record<string, unknown>).__sentRequests = sentRequests;
+    // the reads of a chat's messages: a page (E26-C11) or the whole chat
+    const pageReads: { chatId: string; beforeId: number | null; limit: number }[] = [];
+    let fullReads = 0;
+    (window as unknown as Record<string, unknown>).__pageReads = pageReads;
+    (window as unknown as Record<string, unknown>).__fullReads = () => fullReads;
     const messages = [...(initial.messages ?? [])];
     let nextId = 1;
     let nextMessageId = 1000;
+    // the provider's token use of the answers and the compaction records (E27)
+    type Use = { input: number; output: number };
+    const messageUsage = new Map<number, Use>();
+    let compactions: {
+      id: number;
+      chatId: string;
+      afterId: number;
+      beforeTokens: number;
+      afterTokens: number;
+      text: string;
+      usage: Use | null;
+    }[] = [];
     const callbacks = new Map<number, (raw: unknown) => void>();
     let nextCallback = 1;
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // the streams a stop cancelled; a cancelled summary sends nothing more
+    const cancelled = new Set<string>();
 
     async function streamReply(args: {
       chatId: string;
+      streamId: string;
       outbound?: { messages: unknown[]; turnMessageId?: number; withoutTools?: boolean };
       onEvent: { id: number };
     }) {
@@ -193,6 +234,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
         // the request for a title: answered with the scripted title, not counted as a message sent
         const send = callbacks.get(args.onEvent.id);
         titleRequests.push(args.outbound.messages);
+        if (initial.summaryChunks) {
+          let part = 0;
+          for (const text of initial.summaryChunks) {
+            await wait(initial.summaryDelayMs ?? 20);
+            if (cancelled.has(args.streamId)) break;
+            send?.({ index: part++, message: { type: "text_delta", text } });
+          }
+          send?.({ index: part, message: { type: "done" } });
+          return;
+        }
         if (initial.titleReply) {
           send?.({ index: 0, message: { type: "text_delta", text: initial.titleReply } });
         }
@@ -229,6 +280,16 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
       for (const text of initial.streamChunks ?? []) {
         await wait(initial.streamDelayMs ?? 20);
         send?.({ index: index++, message: { type: "text_delta", text } });
+      }
+      if (initial.streamUsage) {
+        send?.({
+          index: index++,
+          message: {
+            type: "usage",
+            input_tokens: initial.streamUsage.input,
+            output_tokens: initial.streamUsage.output,
+          },
+        });
       }
       send?.({ index: index++, message: { type: "done" } });
     }
@@ -294,6 +355,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return projects;
           case "delete_chat":
             chats = chats.filter((item) => item.id !== args.id);
+            compactions = compactions.filter((item) => item.chatId !== args.id);
             chatTags = chatTags.filter((item) => item.chatId !== args.id);
             return null;
           case "delete_project": {
@@ -437,6 +499,7 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return created;
           }
           case "list_messages":
+            fullReads++;
             return messages.filter((item) => item.chatId === args.chatId);
           case "add_message": {
             const added = {
@@ -474,11 +537,107 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
                 : item,
             );
             return null;
-          case "set_summary":
-            summaries.set(String(args.chatId), [String(args.text), Number(args.upto)]);
+          case "list_summaries":
+            return activeSummaries(String(args.chatId));
+          case "add_summary": {
+            const made = {
+              id: nextSummary++,
+              chatId: String(args.chatId),
+              level: 0,
+              fromId: Number(args.fromId),
+              upto: Number(args.upto),
+              text: String(args.text),
+              mergedInto: null,
+            };
+            summaries.push(made);
+            return { ...made, chatId: undefined, mergedInto: undefined };
+          }
+          case "merge_summaries": {
+            const ids = args.ids as number[];
+            const parts = activeSummaries(String(args.chatId)).filter((item) =>
+              ids.includes(item.id),
+            );
+            const first = parts[0];
+            const last = parts[parts.length - 1];
+            if (!first || !last) throw "nothing to merge";
+            const made = {
+              id: nextSummary++,
+              chatId: String(args.chatId),
+              level: first.level + 1,
+              fromId: first.fromId,
+              upto: last.upto,
+              text: String(args.text),
+              mergedInto: null,
+            };
+            summaries = summaries.map((item) =>
+              ids.includes(item.id) ? { ...item, mergedInto: made.id } : item,
+            );
+            summaries.push(made);
+            return { ...made, chatId: undefined, mergedInto: undefined };
+          }
+          case "list_messages_page": {
+            pageReads.push({
+              chatId: String(args.chatId),
+              beforeId: args.beforeId === null ? null : Number(args.beforeId),
+              limit: Number(args.limit),
+            });
+            if (initial.pageDelayMs) await wait(initial.pageDelayMs);
+            const before = args.beforeId === null ? Infinity : Number(args.beforeId);
+            const older = messages.filter(
+              (item) => item.chatId === args.chatId && item.id < before,
+            );
+            const limit = Number(args.limit);
+            return { messages: older.slice(-limit), hasOlder: older.length > limit };
+          }
+          case "set_message_usage": {
+            const found = messages.find(
+              (item) => item.id === Number(args.messageId) && item.chatId === args.chatId,
+            );
+            if (!found) throw "no such message in this chat";
+            messageUsage.set(found.id, args.usage as Use);
             return null;
-          case "get_summary":
-            return summaries.get(String(args.chatId)) ?? null;
+          }
+          case "chat_usage": {
+            const sum = (uses: Use[]) =>
+              uses.reduce(
+                (total, use) => ({
+                  input: total.input + use.input,
+                  output: total.output + use.output,
+                }),
+                { input: 0, output: 0 },
+              );
+            const answers = messages
+              .filter((item) => item.chatId === args.chatId && messageUsage.has(item.id))
+              .map((item) => messageUsage.get(item.id) as Use);
+            const own = compactions.filter((item) => item.chatId === args.chatId);
+            return {
+              answers: sum(answers),
+              compactions: sum(own.flatMap((item) => (item.usage ? [item.usage] : []))),
+              last: answers[answers.length - 1] ?? null,
+            };
+          }
+          case "add_compaction": {
+            const made = {
+              id: compactions.length + 1,
+              chatId: String(args.chatId),
+              afterId: Number(args.afterId),
+              beforeTokens: Number(args.beforeTokens),
+              afterTokens: Number(args.afterTokens),
+              text: String(args.text),
+              usage: (args.usage as Use | null) ?? null,
+            };
+            compactions.push(made);
+            return { ...made, chatId: undefined };
+          }
+          case "list_compactions":
+            return compactions
+              .filter((item) => item.chatId === args.chatId && item.afterId >= Number(args.fromId))
+              .sort((a, b) => a.afterId - b.afterId || a.id - b.id)
+              .map((item) => ({ ...item, chatId: undefined }));
+          case "list_messages_after":
+            return messages.filter(
+              (item) => item.chatId === args.chatId && item.id > Number(args.afterId),
+            );
           case "set_auto_title": {
             const target = chats.find((item) => item.id === args.id);
             if (!target || target.titleSource !== "default" || !String(args.title).trim()) {
@@ -672,6 +831,9 @@ export async function installTauriMock(page: Page, options: MockOptions = {}) {
             return "ran";
           case "stream_reply":
             return streamReply(args as never);
+          case "cancel_stream":
+            cancelled.add(String(args.streamId));
+            return null;
           default:
             return null;
         }

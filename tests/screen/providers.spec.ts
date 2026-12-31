@@ -131,5 +131,13 @@ test("E23_C4 a provider that cannot be reached shows why", async ({ page }) => {
 test("E23_C5 the Connections and Ollama tabs are gone", async ({ page }) => {
   await open(page);
   const names = await page.getByRole("tab").allTextContents();
-  expect(names).toEqual(["Providers", "Masking", "Tools", "Tags", "Vault", "Appearance"]);
+  expect(names).toEqual([
+    "General",
+    "Providers",
+    "Masking",
+    "Tools",
+    "Tags",
+    "Vault",
+    "Appearance",
+  ]);
 });

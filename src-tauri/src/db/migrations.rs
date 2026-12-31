@@ -101,6 +101,39 @@ const MIGRATIONS: &[&str] = &[
     // 9: the summary of the older messages of a chat and the id of the last message it covers (E25-C12)
     "ALTER TABLE chats ADD COLUMN summary TEXT;
     ALTER TABLE chats ADD COLUMN summary_upto INTEGER;",
+    // 10: the layered summary of a chat (E26-C2): segments with a level and the range of messages
+    // they cover. The single summary of version 9 becomes one level-0 segment; its columns stay
+    // unused (an old migration is never edited).
+    "CREATE TABLE chat_summaries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        level INTEGER NOT NULL DEFAULT 0,
+        from_id INTEGER NOT NULL,
+        upto INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        merged_into INTEGER REFERENCES chat_summaries(id) ON DELETE SET NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX chat_summaries_chat ON chat_summaries(chat_id, upto);
+    INSERT INTO chat_summaries (chat_id, level, from_id, upto, text, created_at)
+        SELECT id, 0, 0, summary_upto, summary, updated_at FROM chats
+        WHERE summary IS NOT NULL AND summary_upto IS NOT NULL;",
+    // 11: the token use the provider reported for an answer (E27-C1), and a record of every
+    // compaction of a chat: where it sits in the list, its size change and its own use (E27-C2)
+    "ALTER TABLE messages ADD COLUMN input_tokens INTEGER;
+    ALTER TABLE messages ADD COLUMN output_tokens INTEGER;
+    CREATE TABLE chat_compactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        after_id INTEGER NOT NULL,
+        before_tokens INTEGER NOT NULL,
+        after_tokens INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX chat_compactions_chat ON chat_compactions(chat_id, after_id);",
 ];
 
 /// Brings the database to the latest schema. Safe to run more than once.

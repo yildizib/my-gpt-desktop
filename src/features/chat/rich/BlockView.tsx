@@ -1,24 +1,28 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 
-/** True while the answer is still arriving: a block is not drawn before it is complete. */
+/** True while the answer is still arriving: a block is not drawn before its end has arrived. */
 export const StreamingContext = createContext(false);
 
 type Mode = "code" | "preview";
 
 /**
  * One block of an answer with a "Code" and a "Preview" view and a copy button. Blocks that cannot
- * be drawn only show the code. Preview is the first view once the answer is complete.
+ * be drawn only show the code. Preview is the first view once the block is complete, even while the
+ * rest of the answer still streams (E27-C13).
  */
 export function BlockView({
   label,
   code,
   preview,
+  complete = false,
   children,
 }: {
   label: string;
   code: string;
   /** What "Preview" shows; leave out for a block that is only code. */
   preview?: ReactNode;
+  /** Whether the block's end (its closing fence) has arrived; a streamed block is drawn from then on. */
+  complete?: boolean;
   /** The code, already highlighted. */
   children: ReactNode;
 }) {
@@ -26,7 +30,8 @@ export function BlockView({
   const [chosen, setChosen] = useState<Mode | null>(null);
   const [copied, setCopied] = useState(false);
   const canPreview = preview !== undefined;
-  const mode: Mode = canPreview && !streaming ? (chosen ?? "preview") : "code";
+  const drawable = canPreview && (complete || !streaming);
+  const mode: Mode = drawable ? (chosen ?? "preview") : "code";
 
   async function copy() {
     await navigator.clipboard.writeText(code);
@@ -47,7 +52,7 @@ export function BlockView({
                 type="button"
                 className={mode === view ? "on" : ""}
                 aria-pressed={mode === view}
-                disabled={streaming}
+                disabled={!drawable}
                 onClick={() => setChosen(view)}
               >
                 {view === "code" ? "Code" : "Preview"}

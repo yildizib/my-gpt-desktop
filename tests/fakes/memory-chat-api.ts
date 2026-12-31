@@ -3,11 +3,14 @@ import type {
   Chat,
   ChatApi,
   ChatTag,
+  Compaction,
   Folder,
   Message,
   Project,
   ReplyStreamer,
+  SummarySegment,
   Tag,
+  TokenUse,
 } from "../../src/lib/chat-types";
 
 /** In-memory ChatApi for tests. Newest chat first, like the real list. */
@@ -27,7 +30,8 @@ export function createMemoryChatApi(
   let chatTags: ChatTag[] = [...(seed.chatTags ?? [])];
   let projects = [...(seed.projects ?? [])];
   let chats = [...(seed.chats ?? [])];
-  const summaries = new Map<string, { text: string; upto: number }>();
+  let summaries: (SummarySegment & { chatId: string; mergedInto: number | null })[] = [];
+  let nextSummary = 1;
   let nextId = 1;
   let attachments: Attachment[] = [];
   let nextAttachment = 1;
@@ -43,6 +47,8 @@ export function createMemoryChatApi(
   const savedKeys = new Set<string>();
   const searchable = new Map<string, string>();
   const messages: Message[] = [];
+  const messageUsage = new Map<number, TokenUse>();
+  let compactions: (Compaction & { chatId: string })[] = [];
 
   const api: ChatApi & {
     setSearchText(chatId: string, text: string): void;
@@ -145,11 +151,59 @@ export function createMemoryChatApi(
         chat.id === id ? { ...chat, title, titleSource: "user" } : chat,
       );
     },
-    async setSummary(chatId, text, upto) {
-      summaries.set(chatId, { text, upto });
+    async listSummaries(chatId) {
+      return summaries
+        .filter((item) => item.chatId === chatId && item.mergedInto === null)
+        .sort((a, b) => a.upto - b.upto)
+        .map(({ id, level, fromId, upto, text }) => ({ id, level, fromId, upto, text }));
     },
-    async getSummary(chatId) {
-      return summaries.get(chatId) ?? null;
+    async addSummary(chatId, fromId, upto, text) {
+      const active = await api.listSummaries(chatId);
+      const newest = active[active.length - 1];
+      if (upto < fromId || (newest && fromId <= newest.upto)) {
+        throw new Error("the segment overlaps an active one");
+      }
+      const made = { id: nextSummary++, chatId, level: 0, fromId, upto, text, mergedInto: null };
+      summaries.push(made);
+      return { id: made.id, level: 0, fromId, upto, text };
+    },
+    async mergeSummaries(chatId, ids, text) {
+      const active = await api.listSummaries(chatId);
+      const parts = active.filter((item) => ids.includes(item.id));
+      const first = parts[0];
+      const last = parts[parts.length - 1];
+      const start = active.findIndex((item) => item.id === first?.id);
+      const consecutive = parts.every((item, i) => active[start + i]?.id === item.id);
+      if (!first || !last || parts.length < 2 || parts.length !== ids.length || !consecutive) {
+        throw new Error("only consecutive active segments merge");
+      }
+      if (parts.some((item) => item.level !== first.level)) {
+        throw new Error("only segments of one level merge");
+      }
+      const level = first.level + 1;
+      const made = {
+        id: nextSummary++,
+        chatId,
+        level,
+        fromId: first.fromId,
+        upto: last.upto,
+        text,
+        mergedInto: null,
+      };
+      summaries = summaries.map((item) =>
+        ids.includes(item.id) ? { ...item, mergedInto: made.id } : item,
+      );
+      summaries.push(made);
+      return { id: made.id, level, fromId: made.fromId, upto: made.upto, text };
+    },
+    async listMessagesPage(chatId, beforeId, limit) {
+      const older = messages.filter(
+        (message) => message.chatId === chatId && (beforeId === null || message.id < beforeId),
+      );
+      return { messages: older.slice(-limit), hasOlder: older.length > limit };
+    },
+    async listMessagesAfter(chatId, afterId) {
+      return messages.filter((message) => message.chatId === chatId && message.id > afterId);
     },
     async setAutoTitle(id, title) {
       const target = chats.find((chat) => chat.id === id);
@@ -166,6 +220,42 @@ export function createMemoryChatApi(
     },
     async deleteChat(id) {
       chats = chats.filter((chat) => chat.id !== id);
+      compactions = compactions.filter((item) => item.chatId !== id);
+    },
+    async setMessageUsage(chatId, messageId, usage) {
+      const found = messages.find((item) => item.id === messageId && item.chatId === chatId);
+      if (!found) throw new Error("no such message in this chat");
+      messageUsage.set(messageId, usage);
+    },
+    async chatUsage(chatId) {
+      const sum = (uses: TokenUse[]) =>
+        uses.reduce(
+          (total, use) => ({
+            input: total.input + use.input,
+            output: total.output + use.output,
+          }),
+          { input: 0, output: 0 },
+        );
+      const answers = messages
+        .filter((item) => item.chatId === chatId && messageUsage.has(item.id))
+        .map((item) => messageUsage.get(item.id) as TokenUse);
+      const own = compactions.filter((item) => item.chatId === chatId);
+      return {
+        answers: sum(answers),
+        compactions: sum(own.flatMap((item) => (item.usage ? [item.usage] : []))),
+        last: answers[answers.length - 1] ?? null,
+      };
+    },
+    async addCompaction(chatId, afterId, beforeTokens, afterTokens, text, usage) {
+      const made = { id: compactions.length + 1, afterId, beforeTokens, afterTokens, text, usage };
+      compactions.push({ ...made, chatId });
+      return made;
+    },
+    async listCompactions(chatId, fromId) {
+      return compactions
+        .filter((item) => item.chatId === chatId && item.afterId >= fromId)
+        .sort((a, b) => a.afterId - b.afterId || a.id - b.id)
+        .map(({ chatId: _chat, ...item }) => item);
     },
     async searchChatIds(query) {
       const needle = query.toLowerCase();
@@ -328,14 +418,15 @@ export function chat(id: string, title: string, overrides: Partial<Chat> = {}): 
 /** Emits the given deltas, then optionally stays open until the signal is aborted (like a live stream). */
 export function scriptedStreamer(
   deltas: string[],
-  options: { holdOpen?: boolean; failWith?: Error } = {},
+  options: { holdOpen?: boolean; failWith?: Error; usage?: TokenUse[] } = {},
 ): ReplyStreamer {
   return {
-    async stream(_request, signal, onDelta) {
+    async stream(_request, signal, onDelta, _onToolCall, onUsage) {
       for (const delta of deltas) {
         await Promise.resolve();
         onDelta(delta);
       }
+      for (const use of options.usage ?? []) onUsage?.(use);
       if (options.failWith) throw options.failWith;
       if (options.holdOpen) {
         await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));

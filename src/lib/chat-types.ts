@@ -70,6 +70,44 @@ export interface Message {
   text: string;
 }
 
+/** A summary of the messages `fromId..=upto`; level 0 is made from messages, higher levels merge segments. */
+export interface SummarySegment {
+  id: number;
+  level: number;
+  fromId: number;
+  upto: number;
+  text: string;
+}
+
+/** The tokens one request sent and received, as the provider reported them. */
+export interface TokenUse {
+  input: number;
+  output: number;
+}
+
+/** What a chat used so far: answers and compactions apart, and the newest answer's use. */
+export interface ChatUsage {
+  answers: TokenUse;
+  compactions: TokenUse;
+  last: TokenUse | null;
+}
+
+/** One compaction of a chat; it is shown after the message `afterId`. */
+export interface Compaction {
+  id: number;
+  afterId: number;
+  beforeTokens: number;
+  afterTokens: number;
+  text: string;
+  usage: TokenUse | null;
+}
+
+/** A page of a chat's messages and whether older ones exist. */
+export interface MessagePage {
+  messages: Message[];
+  hasOlder: boolean;
+}
+
 /** A message as shown in the chat view; the unsaved answer being streamed has `streaming` set. */
 export interface ChatMessage extends Message {
   streaming?: boolean;
@@ -97,6 +135,8 @@ export interface ReplyStreamer {
     onDelta: (text: string) => void,
     /** Called for each tool call the model made; the arguments are the JSON text it wrote. */
     onToolCall?: (call: OutboundToolCall) => void,
+    /** Called with each token use the provider reports for the request. */
+    onUsage?: (usage: TokenUse) => void,
   ): Promise<void>;
 }
 
@@ -140,10 +180,31 @@ export interface ChatApi {
   renameChat(id: string, title: string): Promise<void>;
   /** Gives a chat the title the AI made; false when the title is not the starting one any more. */
   setAutoTitle(id: string, title: string): Promise<boolean>;
-  /** Saves the summary of the older messages and the id of the last message it covers (E25-C12). */
-  setSummary(chatId: string, text: string, upto: number): Promise<void>;
-  /** The saved summary of a chat, if there is one. */
-  getSummary(chatId: string): Promise<{ text: string; upto: number } | null>;
+  /** The active summary segments of a chat, oldest first (E26-C2). */
+  listSummaries(chatId: string): Promise<SummarySegment[]>;
+  /** Saves a level-0 segment over the messages `fromId..=upto`, newer than every active one. */
+  addSummary(chatId: string, fromId: number, upto: number, text: string): Promise<SummarySegment>;
+  /** Merges consecutive active segments of one level into one segment a level up. */
+  mergeSummaries(chatId: string, ids: number[], text: string): Promise<SummarySegment>;
+  /** The newest `limit` messages before `beforeId` (all the newest when null), oldest first. */
+  listMessagesPage(chatId: string, beforeId: number | null, limit: number): Promise<MessagePage>;
+  /** The messages after `afterId`, oldest first. */
+  listMessagesAfter(chatId: string, afterId: number): Promise<Message[]>;
+  /** Keeps the token use the provider reported for an answer. */
+  setMessageUsage(chatId: string, messageId: number, usage: TokenUse): Promise<void>;
+  /** A chat's token use: answers and compactions apart, and the newest answer's use. */
+  chatUsage(chatId: string): Promise<ChatUsage>;
+  /** Keeps a record of a compaction that follows the message `afterId`. */
+  addCompaction(
+    chatId: string,
+    afterId: number,
+    beforeTokens: number,
+    afterTokens: number,
+    text: string,
+    usage: TokenUse | null,
+  ): Promise<Compaction>;
+  /** The compactions that follow the message `fromId` or a later one, in order. */
+  listCompactions(chatId: string, fromId: number): Promise<Compaction[]>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   deleteChat(id: string): Promise<void>;
   /** Copies a file under the chat; rejects with the reason when the file is refused. */

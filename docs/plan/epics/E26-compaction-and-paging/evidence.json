@@ -1,0 +1,213 @@
+{
+  "epic": "E26",
+  "tag": "epic-E26-rc",
+  "commit": "119812e",
+  "date": "2026-12-31 02:57",
+  "criteria": {
+    "E26-C1": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "`list_messages_page` returns at most `limit` messages before a given id (the newest when none is given) in ascending order, and says whether older ones exist; `list_messages_after` returns the messages after an id.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "my-gpt-desktop.db::store::tests::E26_C1_a_chat_is_read_a_page_at_a_time_and_after_an_id"
+      ],
+      "test_file": [
+        "src-tauri/src/commands.rs",
+        "src-tauri/src/db/store.rs"
+      ]
+    },
+    "E26-C2": {
+      "kind": "automatic",
+      "subtask": "T01",
+      "text": "Summary segments are stored per chat with a level and a range; adding one and merging the oldest ones into a higher level keeps the active segments in order and without overlap; migration 10 moves an existing chat summary into one level-0 segment.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "my-gpt-desktop.db::summaries::tests::E26_C2_segments_stay_in_order_without_overlap_and_merge_a_level_up",
+        "my-gpt-desktop.db::summaries::tests::E26_C2_an_old_chat_summary_becomes_one_level_zero_segment"
+      ],
+      "test_file": [
+        "src-tauri/src/commands.rs",
+        "src-tauri/src/db/summaries.rs",
+        "src-tauri/src/db/migrations.rs"
+      ]
+    },
+    "E26-C3": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "The history sent is the active segments (oldest first, labelled with their range) and the messages after the newest one, read from the core and not from the screen.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "tests/quick/compaction.test.ts.E26_C3 the segments and the messages after them are sent, read from the core > labels each active segment with its range, oldest first",
+        "tests/quick/compaction.test.ts.E26_C3 the segments and the messages after them are sent, read from the core > sends what the core holds, not the messages on the screen"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts"
+      ]
+    },
+    "E26-C4": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "A compaction keeps the newest messages up to 25 % of the budget word for word (at least 2, no split pair) and summarizes only the older part of the delta, with the last segment as context and a length cap.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "tests/quick/compaction.test.ts.E26_C4 only the delta is summarized and the newest messages stay > keeps at least two messages and never cuts a question from its answer",
+        "tests/quick/compaction.test.ts.E26_C4 only the delta is summarized and the newest messages stay > keeps by tokens: the newest messages up to the share stay word for word",
+        "tests/quick/compaction.test.ts.E26_C4 only the delta is summarized and the newest messages stay > summarizes the new part with the last segment as context and a length cap"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts"
+      ]
+    },
+    "E26-C5": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Over 4 segments on a level, or over 20 % of the budget, the oldest 4 merge into one segment a level up, from the segment texts only.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "tests/quick/compaction.test.ts.E26_C5 crowded levels are rolled up from the segment texts > plans the oldest four of a level over four, or over a fifth of the budget",
+        "tests/quick/compaction.test.ts.E26_C5 crowded levels are rolled up from the segment texts > merges the oldest four segments one level up after five compactions"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts"
+      ]
+    },
+    "E26-C6": {
+      "kind": "automatic",
+      "subtask": "T02",
+      "text": "Right after a compaction the next request does not compact again; a failed summary sends the request unchanged and shows the error.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "tests/quick/compaction.test.ts.E26_C6 no compaction right after one, and a failure sends the request as it was > does not compact again on the next turns",
+        "tests/quick/compaction.test.ts.E26_C6 no compaction right after one, and a failure sends the request as it was > keeps the new segment and shows the error when only the roll-up fails"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts"
+      ]
+    },
+    "E26-C7": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "Sending `/compact` sends nothing to the model as a chat message, compacts the chat and shows the tokens before and after (since E27 on the summary card in the chat, not in a note).",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "compaction-ui.spec.ts.E26_C7 /compact summarizes, sends no message and shows the tokens",
+        "tests/quick/compaction.test.ts.E26_C7 /compact summarizes at once and keeps the tokens before and after > summarizes without sending a turn and keeps the summary for the marker",
+        "tests/quick/compaction.test.ts.E26_C7 /compact summarizes at once and keeps the tokens before and after > says so when there are too few messages"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts",
+        "tests/screen/compaction-ui.spec.ts"
+      ]
+    },
+    "E26-C8": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The text after `/compact` reaches the summary instruction of that run, masked like any outbound text; `/compact` while an answer streams is refused with a note.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "tests/quick/compaction.test.ts.E26_C8 the words after /compact reach that run's request, masked > reads the command and its instructions, and nothing else",
+        "tests/quick/compaction.test.ts.E26_C8 the words after /compact reach that run's request, masked > adds the instructions to the summary request of this run only, masked",
+        "tests/quick/compaction.test.ts.E26_C8 the words after /compact reach that run's request, masked > refuses while an answer streams, with a note"
+      ],
+      "test_file": [
+        "tests/quick/compaction.test.ts"
+      ]
+    },
+    "E26-C9": {
+      "kind": "automatic",
+      "subtask": "T03",
+      "text": "The chat header shows neither the token use nor \"Compact now\"; each active segment has a marker that opens its text.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "compaction-ui.spec.ts.E26_C9 the header has no token use or Compact now, and a marker opens its segment"
+      ],
+      "test_file": [
+        "tests/screen/compaction-ui.spec.ts"
+      ]
+    },
+    "E26-C10": {
+      "kind": "automatic",
+      "subtask": "T04",
+      "text": "Settings has a General tab; its switch and ratio are saved and used by the next send; the Appearance tab no longer has them.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "compaction-ui.spec.ts.E26_C10 the compaction settings sit in General, not in Appearance"
+      ],
+      "test_file": [
+        "tests/screen/compaction-ui.spec.ts"
+      ]
+    },
+    "E26-C11": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "Opening a big chat loads only its last 50 messages.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "paging.spec.ts.E26_C11 opening a big chat reads only its last page",
+        "tests/quick/paging.test.ts.E26_C11 opening a big chat loads only its last page > holds the last 50 messages and knows there are older ones",
+        "tests/quick/paging.test.ts.E26_C11 opening a big chat loads only its last page > a short chat is read whole and has nothing older"
+      ],
+      "test_file": [
+        "tests/quick/paging.test.ts",
+        "tests/quick/parallel-chats.test.ts",
+        "tests/screen/paging.spec.ts",
+        "tests/screen/tauri-mock.ts"
+      ]
+    },
+    "E26-C12": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "Scrolling to the top loads the next 50 older messages without the view jumping; back at the bottom, a window over 300 messages is cut to the last 50.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "paging.spec.ts.E26_C12 the top loads older pages without a jump; the bottom cuts a long window",
+        "tests/quick/paging.test.ts.E26_C12 older pages are added at the start, a long window is cut back > adds the page before the window, then stops at the first message",
+        "tests/quick/paging.test.ts.E26_C12 older pages are added at the start, a long window is cut back > two calls at once read the older page only once",
+        "tests/quick/paging.test.ts.E26_C12 older pages are added at the start, a long window is cut back > cuts a window over 300 to its last page and leaves a smaller one"
+      ],
+      "test_file": [
+        "tests/quick/paging.test.ts",
+        "tests/screen/paging.spec.ts"
+      ]
+    },
+    "E26-C13": {
+      "kind": "automatic",
+      "subtask": "T05",
+      "text": "Sending, compacting and exporting work while only one page is loaded.",
+      "result": "GREEN",
+      "date": "2026-12-31 02:57",
+      "tests": [
+        "paging.spec.ts.E26_C13 a message sent with one page loaded takes the whole chat to the model",
+        "tests/quick/paging.test.ts.E26_C13 send, compact and export work with one page loaded > the model gets the messages before the window, read from the core",
+        "tests/quick/paging.test.ts.E26_C13 send, compact and export work with one page loaded > a chat sent to before it was opened shows only its last page",
+        "tests/quick/paging.test.ts.E26_C13 send, compact and export work with one page loaded > /compact summarizes the messages before the window",
+        "tests/quick/paging.test.ts.E26_C13 send, compact and export work with one page loaded > the export holds every message, not just the window"
+      ],
+      "test_file": [
+        "tests/quick/paging.test.ts",
+        "tests/screen/paging.spec.ts"
+      ]
+    },
+    "E26-C14": {
+      "kind": "manual",
+      "subtask": "T05",
+      "text": "The owner's longest real chat opens fast, scrolls up smoothly, and `/compact` works on it.",
+      "result": "GREEN",
+      "date": "2026-12-31 03:06",
+      "note": "Owner checked their longest real chat in the app on 2026-12-31: it opens with 50 messages, older ones load on scroll without a jump, and /compact works on it."
+    }
+  }
+}
