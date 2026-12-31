@@ -2,7 +2,7 @@
 id: T05
 epic: E26
 title: Paged message list
-status: in_progress
+status: completed
 issue: 176
 branch: feature/176/paged-message-list
 pr: 52

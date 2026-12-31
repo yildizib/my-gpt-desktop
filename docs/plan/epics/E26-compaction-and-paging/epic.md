@@ -1,7 +1,7 @@
 ---
 id: E26
 title: Layered compaction, /compact, General settings and a paged message list
-status: in_progress        # created | in_progress | blocked | completed
+status: completed        # created | in_progress | blocked | completed
 issue: 171
 ---
 ## Goal
